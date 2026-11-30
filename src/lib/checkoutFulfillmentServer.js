@@ -1,6 +1,7 @@
 import { applyOrderAccess } from './checkoutAccessServer.js'
 import { randomInt } from 'node:crypto'
 import { PaymentError } from './pagarme.js'
+import { isReservationProduct } from './checkoutProductPolicy.js'
 import { enviarEmailBoasVindas } from './enviarEmailBoasVindas.js'
 import { enviarEmailRenovacao } from './enviarEmailRenovacao.js'
 import { notifyAccessPabbly } from './checkoutAccessPabblyServer.js'
@@ -32,8 +33,10 @@ export async function loadPurchasedPlans(db, order) {
     const request = await checked(db.from('webhook_events').select('payload').eq('pagarme_event_id', `request:${order.event_id.slice(9)}`).maybeSingle())
     const snapshot = request?.payload?.items
     if (snapshot) {
-      if (!Array.isArray(snapshot) || snapshot.length !== items.length || snapshot.some(item => !item.plan_id || !items.some(purchased => purchased.product_id === item.product_id && purchased.offer_id === item.offer_id && purchased.kind === item.kind))) throw new PaymentError('Os planos não correspondem aos itens comprados.', 409)
-      planIds = [...new Set(snapshot.map(item => item.plan_id))]
+      if (!Array.isArray(snapshot) || !snapshot.length || snapshot.length !== items.length || items.some(purchased => !snapshot.some(item => purchased.product_id === item.product_id && purchased.offer_id === item.offer_id && purchased.kind === item.kind))) throw new PaymentError('Os planos não correspondem aos itens comprados.', 409)
+      const accessItems = snapshot.filter(item => !isReservationProduct(item.product_id))
+      if (accessItems.some(item => !item.plan_id)) throw new PaymentError('Os planos não correspondem aos itens comprados.', 409)
+      planIds = [...new Set(accessItems.map(item => item.plan_id))]
     }
   }
   if (!planIds) {
@@ -43,10 +46,13 @@ export async function loadPurchasedPlans(db, order) {
       const offer = await checked(db.from('offers').select('product_id').eq('id', order.offer_id).single())
       productIds = [offer.product_id]
     }
+    productIds = productIds.filter(id => !isReservationProduct(id))
+    if (!productIds.length) return []
     const products = await checked(db.from('products').select('id,plan_id').in('id', productIds))
     if (products.length !== productIds.length || products.some(product => !product.plan_id)) throw new PaymentError('Um produto comprado está sem plano.', 409)
     planIds = [...new Set(products.map(product => product.plan_id))]
   }
+  if (!planIds.length) return []
   const plans = await checked(db.from('plans').select('id,period_days').in('id', planIds))
   if (!plans.length || plans.length !== planIds.length) throw new PaymentError('Plano comprado não encontrado.', 409)
   return plans.map(plan => ({ ...plan, expires_at: accessExpiration(order.paid_at, plan.period_days) }))
@@ -74,6 +80,13 @@ export async function fulfillPaidOrder(db, orderId) {
   try {
     const customer = await checked(db.from('customers').select('*').eq('id', order.customer_id).single())
     const plans = await loadPurchasedPlans(db, order)
+    if (!plans.length) {
+      await checked(db.from('webhook_events').update({
+        processed_at: new Date().toISOString(), error: null,
+        payload: { order_id: order.id, plan_ids: [] },
+      }).eq('id', event.id))
+      return { fulfillment: 'completed' }
+    }
     const expiration = plans.map(plan => plan.expires_at).sort().at(-1)
     let profile = await checked(db.from('perfis').select('id,acesso_expira_em').eq('email', customer.email).maybeSingle())
     let password

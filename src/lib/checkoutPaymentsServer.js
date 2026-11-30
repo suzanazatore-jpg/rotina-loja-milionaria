@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { PaymentError, normalizeCustomer, cardReference, orderPayload, confirmedOrderState, pagarme, digest, subscriptionPlanPayload } from './pagarme.js'
 
 import { loadOrderBumps, buildCheckoutCart, normalizeBumpSelection } from './checkoutCart.js'
+import { isReservationProduct } from './checkoutProductPolicy.js'
 
 async function result(query) {
   const { data, error } = await query
@@ -23,7 +24,7 @@ export async function createPayment(db, input, key, tracking = null, { requireAd
   const offer = await result(db.from('offers').select('*').eq('id', input.offer_id).single())
   const product = await result(db.from('products').select('*').eq('id', offer.product_id).single())
   if ((product.marketplace_id || 'pagarme') !== 'pagarme') throw new PaymentError('Marketplace ainda não disponível para pagamentos.')
-  if (!product.plan_id) throw new PaymentError('Vincule um plano do app antes de vender o produto.')
+  if (!product.plan_id && !isReservationProduct(product.id)) throw new PaymentError('Vincule um plano do app antes de vender o produto.')
   const customer = normalizeCustomer(input.customer, { requireAddress: input.payment_method !== 'pix' || requireAddress })
   const billingAddress = { ...customer.address }
   for (const [field, limit] of [['street', 128], ['number', 32], ['district', 64]]) {

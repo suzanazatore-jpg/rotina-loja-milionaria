@@ -53,9 +53,10 @@ test('customer normalization whitelists fields', () => {
   assert.throws(() => normalizeCustomer({name:'Ana'}))
 })
 
-const cartSource = readFileSync(new URL('../src/lib/checkoutCart.js', import.meta.url), 'utf8').replace("'./pagarme.js'", JSON.stringify(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`))
+const productPolicyUrl = JSON.stringify(new URL('../src/lib/checkoutProductPolicy.js', import.meta.url).href)
+const cartSource = readFileSync(new URL('../src/lib/checkoutCart.js', import.meta.url), 'utf8').replace("'./pagarme.js'", JSON.stringify(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)).replace("'./checkoutProductPolicy.js'", productPolicyUrl)
 const cartUrl = `data:text/javascript;base64,${Buffer.from(cartSource).toString('base64')}`
-const paymentsSource = readFileSync(new URL('../src/lib/checkoutPaymentsServer.js', import.meta.url), 'utf8').replace("'./pagarme.js'", JSON.stringify(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)).replace("'./checkoutCart.js'", JSON.stringify(cartUrl))
+const paymentsSource = readFileSync(new URL('../src/lib/checkoutPaymentsServer.js', import.meta.url), 'utf8').replace("'./pagarme.js'", JSON.stringify(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)).replace("'./checkoutCart.js'", JSON.stringify(cartUrl)).replace("'./checkoutProductPolicy.js'", productPolicyUrl)
 const { createPayment, syncPayment } = await import(`data:text/javascript;base64,${Buffer.from(paymentsSource).toString('base64')}`)
 function scriptedDatabase(steps) {
   return { from(table) {

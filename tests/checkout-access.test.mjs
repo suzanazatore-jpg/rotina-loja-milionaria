@@ -44,6 +44,30 @@ test('renewal uses original plan snapshot and anchors duration on the new paymen
  const plans=await loadPurchasedPlans(db(steps),{event_id:'cycle:charge',parent_order_id:'origin',customer_id:'buyer',offer_id:'offer',paid_at:'2026-11-15T00:00:00Z'})
  assert.equal(plans[0].id,'original-plan');assert.equal(plans[0].expires_at,'2026-12-15T00:00:00.000Z');assert.equal(steps.length,0)
 })
+test('an approved reservation completes without an access grant and its refund has no access to revoke',async()=>enabled(async()=>{
+ const previous=process.env.CHECKOUT_FULFILLMENT_ENABLED
+ process.env.CHECKOUT_FULFILLMENT_ENABLED='true'
+ const order={id:'order',event_id:'checkout:key',status:'paid',paid_at:'2026-10-15T00:00:00Z',customer_id:'buyer',offer_id:'offer'}
+ const item={product_id:'245ec1c1-4c8a-49c1-bb5d-a4bfa2926672',offer_id:'offer',kind:'main'}
+ let marker
+ const steps=[
+   {table:'orders',data:order},{table:'webhook_events',data:null},{table:'webhook_events',data:{id:'event',error:'ready'}},{table:'webhook_events',data:[{id:'event'}]},
+   {table:'customers',data:{id:'buyer',email:'buyer@example.com'}},{table:'order_items',data:[item]},
+   {table:'webhook_events',data:{payload:{items:[{...item,plan_id:'accidentally-linked'}]}}},
+   {table:'webhook_events',data:null,check(ops){marker=ops.find(row=>row[0]==='update')[1];assert.deepEqual(marker.payload,{order_id:'order',plan_ids:[]});assert.ok(marker.processed_at)}},
+ ]
+ try {
+   assert.equal((await fulfillPaidOrder(db(steps),'order')).fulfillment,'completed')
+   assert.equal(steps.length,0)
+   const reversal=[
+     {table:'orders',data:{...order,status:'refunded'}},{table:'checkout_access_grants',data:null},{table:'webhook_events',data:marker},
+     {table:'webhook_events',data:null,check(ops){assert.equal(ops.find(row=>row[0]==='upsert')[1].payload.reason,'not_granted')}},
+   ]
+   assert.equal((await reverseOrderAccess(db(reversal),'order')).access_reversal,'completed')
+   assert.equal(reversal.length,0)
+   assert.deepEqual(await loadPurchasedPlans(db([{table:'order_items',data:[]},{table:'offers',data:{product_id:item.product_id}}]),{...order,event_id:'legacy'}),[])
+ } finally {if(previous===undefined)delete process.env.CHECKOUT_FULFILLMENT_ENABLED;else process.env.CHECKOUT_FULFILLMENT_ENABLED=previous}
+}))
 test('ledger fulfillment routes plan grants through transaction and does not merge legacy enrollments directly',async()=>enabled(async()=>{
  const old=process.env.CHECKOUT_FULFILLMENT_ENABLED;process.env.CHECKOUT_FULFILLMENT_ENABLED='true'
  const steps=[{table:'orders',data:{id:'order',event_id:'checkout:key',status:'paid',paid_at:'2026-10-15T00:00:00Z',customer_id:'buyer',total_cents:4700}},{table:'webhook_events',data:null},{table:'webhook_events',data:{id:'event',error:'ready'}},{table:'webhook_events',data:[{id:'event'}]},{table:'customers',data:{id:'buyer',email:'buyer@example.com',name:'Buyer'}},{table:'order_items',data:[{product_id:'product',offer_id:'offer',kind:'main'}]},{table:'webhook_events',data:{payload:{items:[{product_id:'product',offer_id:'offer',kind:'main',plan_id:'plan'}]}}},{table:'plans',data:[{id:'plan',period_days:30}]},{table:'perfis',data:{id:'profile'}},{table:'profiles',data:null},{rpc:'checkout_apply_access',data:{status:'completed'},check(args){assert.deepEqual(args.p_plans,['plan'])}},{table:'customers',data:null},{table:'webhook_events',data:null}]
