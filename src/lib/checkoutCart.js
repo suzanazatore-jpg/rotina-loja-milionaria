@@ -1,4 +1,5 @@
 import { PaymentError, calculatePayment } from './pagarme.js'
+import { isReservationProduct } from './checkoutProductPolicy.js'
 
 export function normalizeBumpSelection(value = []) {
   if (!Array.isArray(value) || value.length > 20 || value.some(id => typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) throw new PaymentError('Seleção de adicionais inválida.')
@@ -24,7 +25,7 @@ export async function loadOrderBumps(db, mainOfferId) {
   return links.flatMap(link => {
     const offer = offers.find(item => item.id === link.bump_offer_id)
     const product = products.find(item => item.id === offer?.product_id)
-    if (!offer || !product?.plan_id || (product.marketplace_id || 'pagarme') !== 'pagarme' || seen.has(offer.id)) return []
+    if (!offer || !product || (!product.plan_id && !isReservationProduct(product.id)) || (product.marketplace_id || 'pagarme') !== 'pagarme' || seen.has(offer.id)) return []
     seen.add(offer.id)
     return [{ offer, product, headline: link.headline || 'Adicione também', description: link.description || '', position: link.position }]
   })
@@ -41,9 +42,13 @@ export function buildCheckoutCart(offer, product, available, selection, method, 
   const wanted = new Set(ids)
   const selected = available.filter(bump => wanted.has(bump.offer.id))
   if (selected.length !== ids.length) throw new PaymentError('Um adicional selecionado não está disponível nesta oferta.')
-  const line = (itemOffer, itemProduct, kind, amounts) => ({ offer_id: itemOffer.id, product_id: itemProduct.id, plan_id: itemProduct.plan_id, name: itemProduct.name, kind, ...amounts })
+  const line = (itemOffer, itemProduct, kind, amounts) => ({
+    offer_id: itemOffer.id, product_id: itemProduct.id,
+    plan_id: isReservationProduct(itemProduct.id) ? null : itemProduct.plan_id,
+    name: itemProduct.name, kind, ...amounts,
+  })
   const items = [line(offer, product, 'main', calculatePayment(offer, product, method, installments)), ...selected.map(bump => line(bump.offer, bump.product, 'bump', quoteBump(offer, bump, method, installments)))]
-  if (items.some(item => !item.plan_id)) throw new PaymentError('Vincule um plano do app a todos os produtos da compra.')
+  if (items.some(item => !item.plan_id && !isReservationProduct(item.product_id))) throw new PaymentError('Vincule um plano do app a todos os produtos da compra.')
   const amount = items.reduce((totals, item) => {
     for (const key of Object.keys(totals)) totals[key] += item[key]
     return totals

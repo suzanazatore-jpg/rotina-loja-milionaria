@@ -15,9 +15,9 @@ export async function reverseOrderAccess(db, orderId) {
   let result = { status: 'review_required', reason: 'missing_provenance' }
   if (grants) result = await applyOrderAccess(db, order.id, grants.profile_id)
   else {
-    const prior = await db.from('webhook_events').select('processed_at').eq('pagarme_event_id', `access:${order.id}`).maybeSingle()
+    const prior = await db.from('webhook_events').select('processed_at,payload').eq('pagarme_event_id', `access:${order.id}`).maybeSingle()
     if (prior.error) throw new PaymentError('Não foi possível consultar a liberação.', 503)
-    if (!prior.data) result = { status: 'completed', reason: 'not_granted' }
+    if (!prior.data || (prior.data.processed_at && prior.data.payload?.plan_ids?.length === 0)) result = { status: 'completed', reason: 'not_granted' }
   }
   const saved = await db.from('webhook_events').upsert({ pagarme_event_id: `revoke:${order.id}`, type: 'checkout.access_reversal', payload: { order_id: order.id, status: result.status, reason: result.reason || order.status }, processed_at: result.status === 'completed' ? new Date().toISOString() : null, error: result.status === 'review_required' ? 'review_required' : null }, { onConflict: 'pagarme_event_id' })
   if (saved.error) throw new PaymentError('Não foi possível registrar a revisão de acesso.', 503)

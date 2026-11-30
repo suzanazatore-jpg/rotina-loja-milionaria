@@ -37,6 +37,7 @@ test('a new paid order uses the same six-digit password for login, email and Wha
  const source = readFileSync(new URL('../src/lib/checkoutFulfillmentServer.js', import.meta.url), 'utf8')
   .replace("import { applyOrderAccess } from './checkoutAccessServer.js'", "const applyOrderAccess = async () => ({status:'completed'})")
   .replace("import { PaymentError } from './pagarme.js'", 'const PaymentError = Error')
+  .replace("'./checkoutProductPolicy.js'", JSON.stringify(new URL('../src/lib/checkoutProductPolicy.js', import.meta.url).href))
   .replace("import { enviarEmailBoasVindas } from './enviarEmailBoasVindas.js'", 'export const deliveries = {}; const enviarEmailBoasVindas = async ({senha}) => { deliveries.email = senha }')
   .replace("import { enviarEmailRenovacao } from './enviarEmailRenovacao.js'", "const enviarEmailRenovacao = async () => { throw Error('Unexpected renewal') }")
   .replace("import { notifyAccessPabbly } from './checkoutAccessPabblyServer.js'", 'const notifyAccessPabbly = async (_db, {password}) => { deliveries.whatsapp = password }')

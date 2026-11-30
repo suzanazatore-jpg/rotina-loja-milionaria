@@ -12,6 +12,7 @@ const {loadPurchasedPlans,fulfillPaidOrder}=await import(url('checkoutFulfillmen
 const main={id:'00000000-0000-4000-8000-000000000001',active:true,price_cents:4700,payment_methods:['pix','credit_card'],pix_discount_pct:10,max_installments:12,free_installments:3,monthly_interest_pct:2}
 const product={id:'main-product',name:'Protocolo',active:true,type:'one_time',plan_id:'plan-main'}
 const bump={offer:{...main,id:'00000000-0000-4000-8000-000000000002',price_cents:3700,pix_discount_pct:0},product:{...product,id:'bump-product',name:'Equipe',plan_id:'plan-bump'}}
+const reservation={...product,id:'245ec1c1-4c8a-49c1-bb5d-a4bfa2926672',name:'Reserva Mentoria (Pre Check)',plan_id:null}
 function database(steps){return {from(table){const ops=[];const query=new Proxy({}, {get(_object,method){if(method==='then')return (resolve,reject)=>{try{const step=steps.shift();assert.ok(step,`Unexpected ${table}`);assert.equal(step.table,table);step.check?.(ops);resolve({data:step.data,error:step.error||null})}catch(error){reject(error)}};return (...args)=>{ops.push([method,...args]);return query}}});return query}}}
 
 test('only selected bumps are charged, with accurate Pix and item totals',()=>{
@@ -58,6 +59,63 @@ test('delivery rejects a plan snapshot including an unpurchased additional',asyn
   const steps=[{table:'order_items',data:[cart.items[0]]},{table:'webhook_events',data:{payload:{items:cart.items}}}]
   await assert.rejects(()=>loadPurchasedPlans(database(steps),{id:'order',event_id:'checkout:abc',paid_at:'2026-10-14T12:00:00Z'}),/não correspondem/)
   assert.equal(steps.length,0)
+})
+test('a reservation keeps its price and grants only the plan of a separately purchased additional',async()=>{
+  const offer={...main,price_cents:80000,pix_discount_pct:0}
+  const order={id:'order',event_id:'checkout:abc',paid_at:'2026-10-14T12:00:00Z'}
+  const versions=[{...reservation,plan_id:'accidentally-linked'},reservation]
+  for (const reservationProduct of versions) {
+    for (const method of ['pix','credit_card']) {
+      const {items,amount}=buildCheckoutCart(offer,reservationProduct,[],[],method)
+      assert.equal(amount.total_cents,80000)
+      assert.equal(items[0].plan_id,null)
+    }
+  }
+  const {items}=buildCheckoutCart(offer,reservation,[bump],[bump.offer.id],'pix')
+  const steps=[
+    {table:'order_items',data:items},
+    {table:'webhook_events',data:{payload:{items}}},
+    {table:'plans',data:[{id:'plan-bump',period_days:90}],check(ops){assert.deepEqual(ops.find(row=>row[0]==='in'),['in','id',['plan-bump']])}},
+  ]
+  assert.deepEqual((await loadPurchasedPlans(database(steps),order)).map(plan=>plan.id),['plan-bump'])
+  assert.equal(steps.length,0)
+  assert.throws(()=>buildCheckoutCart(offer,{...reservation,id:product.id},[],[],'pix'),/plano/)
+})
+test('the main payment endpoint sends a reservation to the gateway without an app plan',async t=>{
+  const {createPayment}=await import(url('checkoutPaymentsServer'))
+  const offer={...main,product_id:reservation.id,price_cents:80000,pix_discount_pct:0}
+  const customer={name:'Ana',email:'ana@example.com',document:'12345678901',phone:'84981236393',address:{line_1:'Rua 1, 10',zip_code:'59000000',city:'Natal',state:'RN'}}
+  const previousKey=process.env.PAGARME_SECRET_KEY
+  process.env.PAGARME_SECRET_KEY='sk_test_mock'
+  t.after(()=>{if(previousKey===undefined)delete process.env.PAGARME_SECRET_KEY;else process.env.PAGARME_SECRET_KEY=previousKey})
+  for (const method of ['pix','credit_card']) {
+    let localOrder
+    const steps=[
+      {table:'offers',data:offer},{table:'products',data:reservation},
+      {table:'orders',data:null},{table:'customers',data:null},{table:'customers',data:{id:'customer'}},
+      {table:'orders',get data(){return localOrder},check(ops){localOrder=ops.find(row=>row[0]==='insert')[1]}},
+      {table:'webhook_events',data:null,check(ops){assert.equal(ops.find(row=>row[0]==='insert')[1].payload.items[0].plan_id,null)}},
+      {table:'order_items',data:null},
+      ...(method==='credit_card'?[{table:'customers',data:{id:'customer',pagarme_customer_id:'cus_test'}}]:[]),
+      {table:'orders',data:[{id:'saved'}]},
+    ]
+    const calls=t.mock.method(globalThis,'fetch',async (url,options)=>{
+      if (url.endsWith('/cards')) return Response.json({id:'card_test'})
+      assert.match(url,/\/orders$/)
+      const body=JSON.parse(options.body)
+      assert.equal(body.items[0].code,reservation.id)
+      assert.equal(body.payments[0].amount,80000)
+      assert.equal(body.payments[0].payment_method,method)
+      if (method==='credit_card') assert.equal(body.payments[0].credit_card.card_id,'card_test')
+      return Response.json({id:'or_test',code:localOrder.id,amount:80000,customer:{email:customer.email},charges:[{id:'ch_test',status:method==='pix'?'pending':'paid',last_transaction:{qr_code:'pix-test'}}]})
+    })
+    try {
+      const payment=await createPayment(database(steps),{offer_id:offer.id,customer,payment_method:method,...(method==='credit_card'?{card_token:'token_test'}:{})},'reservation-test-1234')
+      assert.equal(payment.status,method==='pix'?'waiting_payment':'paid')
+      if (method==='pix') assert.equal(payment.pix_qr_code,'pix-test')
+      assert.equal(steps.length,0)
+    } finally { calls.mock.restore() }
+  }
 })
 test('unpaid purchases do not release any main or additional plan',async()=>{
   process.env.CHECKOUT_FULFILLMENT_ENABLED='true'
