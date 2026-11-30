@@ -39,7 +39,7 @@ export default function CompactCheckoutHeader({ config, offer, product, prices, 
           {offer.trial_days > 0 && <small>Teste de {offer.trial_days} dias. Acesso após o pagamento.</small>}
         </div>
       </section>
-      <CompactTrustStrip config={config} subscription={subscription} />
+      <CompactTrustStrip config={config} subscription={subscription} productId={product.id} />
     </>
   )
 }

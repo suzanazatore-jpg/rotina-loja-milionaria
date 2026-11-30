@@ -17,8 +17,8 @@ function TrustIcon({ name }) {
   )
 }
 
-export function CompactTrustStrip({ config, subscription }) {
-  const { afterSignature, label, detail } = checkoutAccessDetails(config)
+export function CompactTrustStrip({ config, subscription, productId }) {
+  const { afterSignature, label, detail } = checkoutAccessDetails(config, productId)
   return (
     <ul className="compact-trust" aria-label="Segurança, acesso e pagamento">
       <li><TrustIcon name="shield" /><span>Compra segura</span></li>

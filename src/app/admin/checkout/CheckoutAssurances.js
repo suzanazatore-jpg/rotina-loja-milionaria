@@ -1,8 +1,16 @@
+import { isReservationProduct } from '@/lib/checkoutProductPolicy'
 import styles from './CheckoutAssurances.module.css'
 
 export const CHECKOUT_GUARANTEE_LABEL = '7 dias de garantia'
 
-export function checkoutAccessDetails(config) {
+export function checkoutAccessDetails(config, productId) {
+  if (isReservationProduct(productId)) {
+    return {
+      afterSignature: false,
+      label: 'Reserva de vaga',
+      detail: 'Acesso à mentoria após a quitação do valor total.',
+    }
+  }
   const afterSignature = config.contract?.required && config.contract.gate_access !== false
   return {
     afterSignature,
@@ -11,8 +19,8 @@ export function checkoutAccessDetails(config) {
   }
 }
 
-export default function CheckoutAssurances({config}) {
-  const { afterSignature, label, detail } = checkoutAccessDetails(config)
+export default function CheckoutAssurances({config, productId}) {
+  const { afterSignature, label, detail } = checkoutAccessDetails(config, productId)
 
   return (
     <ul className={styles.list} aria-label="Acesso e garantia">
