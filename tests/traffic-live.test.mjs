@@ -73,12 +73,22 @@ test('a detail page that exceeds the account total stops before further paginati
   }
   await assert.rejects(run(invalid), /não confere/)
   assert.equal(calls.filter(c => c.url.searchParams.get('level') === 'campaign').length, 1)
+  calls.length = 0
+  const result = await run(invalid, { fallbackToSummary: true })
+  assert.equal(result.snapshot.payload.details_complete, false)
+  assert.equal(result.snapshot.payload.totals.spend, 10)
+  assert.equal(result.snapshot.payload.daily.length, 2)
+  assert.deepEqual(result.snapshot.payload.campaigns, [])
+  assert.deepEqual(result.snapshot.payload.ads, [])
+  assert.match(result.warnings.join(' '), /divergiu/)
+  assert.equal(calls.filter(c => c.url.searchParams.get('level') === 'campaign').length, 1)
 })
 test('missing days are confirmed separately; failure is never zero or an empty complete snapshot', async () => {
   const missing = fixture({ missing: true }); const result = await run(missing.fetcher)
   assert.equal(result.snapshot.payload.daily.find(r => r.metric_date === to).spend, 0)
   assert.ok(missing.calls.some(c => c.url.searchParams.get('time_range') === JSON.stringify({ since: to, until: to })))
   await assert.rejects(run(fixture({ fail: 'adset' }).fetcher), error => error instanceof TrafficLiveError && !error.message.includes('test-token'))
+  await assert.rejects(run(fixture({ fail: 'account' }).fetcher, { fallbackToSummary: true }), /não tem acesso/)
 })
 test('a successful no-delivery result can show zero spend for the requested days', async () => {
   const result = await run(fixture({ empty: true }).fetcher)

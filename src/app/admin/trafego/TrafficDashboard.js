@@ -52,7 +52,7 @@ export default function TrafficDashboard({accounts=[],reports=[],clients=[],init
  const rows = accountRows.filter(row => valid && row.metric_date >= start && row.metric_date <= end && row.data_status === 'ok')
  const archived = saved.data?.current?.entities
  const entities = useMemo(() => {
-  if (!live.snapshots.length && archived) return archived
+  if ((!live.snapshots.length || live.snapshots[0].payload.details_complete === false) && archived) return archived
   const selected = trafficPeriodEntities(live.snapshots, account?.meta_account_id, start, end)
   if (!archived?.ads.length) return selected
   const archivedAds = new Map(archived.ads.map(ad => [ad.id, ad]))

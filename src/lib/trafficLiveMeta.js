@@ -5,6 +5,10 @@ export class TrafficLiveError extends Error {
   constructor(message, status = 502) { super(message); this.status = status }
 }
 
+class TrafficDetailMismatch extends TrafficLiveError {
+  constructor() { super('O detalhamento da Meta ainda não confere com o investimento total. Os dados anteriores foram mantidos.') }
+}
+
 export function livePeriod(from, to, now = new Date()) {
   const valid = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && !Number.isNaN(Date.parse(value + 'T12:00:00Z')) && new Date(value + 'T12:00:00Z').toISOString().slice(0, 10) === value
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(now)
@@ -31,20 +35,20 @@ export function metaInsight(row, currency = 'BRL') {
 
 const inflight = new Map()
 // Coalesce simultaneous identical reads only; every new visit makes a new request to Meta.
-export async function readLiveTraffic({ accountId, from, to, details = true, token, version = 'v25.0', fetcher = fetch }) {
+export async function readLiveTraffic({ accountId, from, to, details = true, fallbackToSummary = false, token, version = 'v25.0', fetcher = fetch }) {
   livePeriod(from, to)
   if (!/^\d+$/.test(accountId || '')) throw new TrafficLiveError('Conta inválida.', 400)
   if (!token) throw new TrafficLiveError('A conexão online da Meta ainda não foi configurada.', 503)
   if (!/^v\d+\.0$/.test(version)) throw new TrafficLiveError('Versão da conexão Meta inválida.', 503)
-  const key = `${accountId}:${from}:${to}:${details}`
+  const key = `${accountId}:${from}:${to}:${details}:${fallbackToSummary}`
   if (inflight.has(key)) return inflight.get(key)
   if (inflight.size >= 4) throw new TrafficLiveError('Há outras consultas em andamento. Tente novamente em alguns instantes.', 429)
-  const work = collect({ accountId, from, to, details, token, version, fetcher })
+  const work = collect({ accountId, from, to, details, fallbackToSummary, token, version, fetcher })
   inflight.set(key, work)
   try { return await work } finally { if (inflight.get(key) === work) inflight.delete(key) }
 }
 
-async function collect({ accountId, from, to, details, token, version, fetcher }) {
+async function collect({ accountId, from, to, details, fallbackToSummary, token, version, fetcher }) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 50000)
   const root = `https://graph.facebook.com/${version}/`
@@ -85,7 +89,7 @@ async function collect({ accountId, from, to, details, token, version, fetcher }
         const receivedSpend = rows.reduce((sum, row) => sum + (numeric(row.spend) || 0), 0)
         if (receivedSpend > expectedSpend + .05) {
           console.warn('traffic-meta-total-mismatch', { level: params.level, expected: expectedSpend, received: receivedSpend, rows: rows.length })
-          throw new TrafficLiveError('O detalhamento da Meta ainda não confere com o investimento total. Os dados anteriores foram mantidos.')
+          throw new TrafficDetailMismatch()
         }
       }
       if (rows.length > 20000) throw new TrafficLiveError('O relatório é muito grande. Selecione um período menor.', 422)
@@ -108,7 +112,7 @@ async function collect({ accountId, from, to, details, token, version, fetcher }
     })
     // One day has the same deduplicated total and daily row; avoid computing it twice.
     const [totals, daily] = from === to ? await insight('account').then(rows => [rows, rows]) : await Promise.all([insight('account'), insight('account', true)])
-    if (totals.length > 1) throw new TrafficLiveError('A Meta retornou totais inesperados.')
+    if (totals.length > 1 || totals.some(row => row.date_start !== from || row.date_stop !== to)) throw new TrafficLiveError('A Meta retornou totais inesperados.')
     expectedSpend = totals.length ? numeric(totals[0].spend) : 0
     for (const row of [...totals, ...daily]) if (String(row.account_id) !== accountId) throw new TrafficLiveError('Resposta de outra conta bloqueada.')
     // A successful empty account insight means no delivery in this exact interval. Failures never become zero.
@@ -116,12 +120,10 @@ async function collect({ accountId, from, to, details, token, version, fetcher }
     const days = []
     for (let date = from; date <= to; date = new Date(Date.parse(date + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10)) days.push(date)
     const rows = daily.map(row => metaInsight(row, info.currency))
-    if (rows.some(row => !row.metric_date || row.date_start !== row.date_stop)) throw new TrafficLiveError('A Meta não informou as datas do diário corretamente. A coleta anterior foi mantida.')
+    if (new Set(rows.map(row => row.metric_date)).size !== rows.length || rows.some(row => !row.metric_date || row.date_start !== row.date_stop)) throw new TrafficLiveError('A Meta não informou as datas do diário corretamente. A coleta anterior foi mantida.')
     if (!totals.length && daily.length) throw new TrafficLiveError('Os totais da Meta ficaram incompletos.')
     if (!totals.length) rows.push(...days.map(zero))
     else {
-      const dailySpend = rows.reduce((n, row) => n + (row.spend ?? 0), 0)
-      if (Math.abs(dailySpend - Number(totals[0].spend)) > .05) throw new TrafficLiveError('O diário da Meta ainda não confere com o total. Tente novamente em instantes.')
       // Confirm any absent day individually instead of assuming a zero from a partial response.
       const missing = days.filter(date => !rows.some(row => row.metric_date === date))
       for (let offset = 0; offset < missing.length; offset += 3) {
@@ -132,19 +134,34 @@ async function collect({ accountId, from, to, details, token, version, fetcher }
         }))
         rows.push(...confirmedDays)
       }
+      const dailySpend = rows.reduce((sum, row) => sum + (row.spend ?? 0), 0)
+      if (expectedSpend == null || rows.some(row => row.spend == null) || Math.abs(dailySpend - expectedSpend) > .05) {
+        throw new TrafficLiveError('O diário da Meta ainda não confere com o total. Tente novamente em instantes.')
+      }
     }
     const payload = { totals: totals.length ? metaInsight(totals[0], info.currency) : zero(from), daily: rows, campaigns: [], adsets: [], ads: [] }
     const warnings = []
+    let verifiedDetails = null
     if (details) {
       // Include every delivery status, but let Meta exclude zero-spend objects before pagination.
       const levels = [['campaign', 'campaigns'], ['adset', 'adsets'], ['ad', 'ads']]
-      const detailsByLevel = await Promise.all(levels.map(([level]) => insight(level)))
-      for (let index = 0; index < levels.length; index++) {
-        const [, kind] = levels[index], raw = detailsByLevel[index]
-        if (raw.some(row => row.account_id !== accountId)) throw new TrafficLiveError('Resposta de outra conta bloqueada.')
-        if (raw.some(row => numeric(row.spend) == null) || Math.abs(raw.reduce((n, row) => n + Number(row.spend), 0) - Number(payload.totals.spend)) > .05) throw new TrafficLiveError('O detalhamento da Meta ainda não confere com o investimento total. Os dados anteriores foram mantidos.')
-        payload[kind] = raw.map(row => metaInsight(row, info.currency)).filter(row => row.spend > 0 || row.impressions > 0)
+      try {
+        verifiedDetails = Object.fromEntries(await Promise.all(levels.map(async ([level, kind]) => {
+          const raw = await insight(level)
+          if (raw.some(row => row.account_id !== accountId)) throw new TrafficLiveError('Resposta de outra conta bloqueada.')
+          if (raw.some(row => numeric(row.spend) == null) || expectedSpend == null
+            || Math.abs(raw.reduce((sum, row) => sum + Number(row.spend), 0) - expectedSpend) > .05) {
+            throw new TrafficDetailMismatch()
+          }
+          return [kind, raw.map(row => metaInsight(row, info.currency)).filter(row => row.spend > 0 || row.impressions > 0)]
+        })))
+      } catch (error) {
+        if (!fallbackToSummary || !(error instanceof TrafficDetailMismatch)) throw error
+        warnings.push('Os totais da conta foram atualizados. O detalhamento dos anúncios da Meta divergiu e segue aguardando confirmação.')
       }
+    }
+    if (verifiedDetails) {
+      Object.assign(payload, verifiedDetails)
       // Fetch creatives by exact ad ID. Missing permission/media is explicit and never fabricated.
       for (let offset = 0; offset < payload.ads.length; offset += 50) {
         const ads = payload.ads.slice(offset, offset + 50)
@@ -158,6 +175,7 @@ async function collect({ accountId, from, to, details, token, version, fetcher }
       }
     }
     const snapshot = validateTrafficSnapshot({ meta_account_id: accountId, period_start: from, period_end: to, payload })
+    if (!verifiedDetails) snapshot.payload.details_complete = false
     return { snapshot, warnings: [...new Set(warnings)], source: 'meta_api' }
   } finally { clearTimeout(timer); controller.abort() }
 }
