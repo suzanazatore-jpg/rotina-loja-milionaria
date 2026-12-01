@@ -8,16 +8,29 @@ const daily=Array.from({length:7},(_,i)=>({metric_date:new Date(Date.parse(range
 const snapshot=()=>({meta_account_id:'123',period_start:range.from,period_end:range.to,collected_at:'2026-11-02T12:00:00Z',payload:{totals:{spend:70,impressions:700,amount_spent:{value:70,unit:'BRL'}},daily:daily.map(r=>({...r}))}})
 function memory(){
  const writes=[],rows=[]
- return {writes,from(table){let mode='read',value
-  const q={insert(v){mode='insert';value=v;return q},upsert(v){mode='upsert';value=v;return q},update(v){mode='update';value=v;return q},select(){return q},eq(){return q},gte(){return q},lte(){return q},single(){return q},then(ok,bad){if(mode!=='read')writes.push({table,mode,value});if(table==='traffic_daily_metrics'&&mode==='upsert')rows.push(...value);const data=table==='traffic_clients'?account:table==='traffic_daily_metrics'?rows:{id:'run'};return Promise.resolve({data,error:null}).then(ok,bad)}};return q}}
+ return {writes,from(table){let mode='read',value,options
+  const q={insert(v){mode='insert';value=v;return q},upsert(v,opts){mode='upsert';value=v;options=opts;return q},update(v){mode='update';value=v;return q},select(){return q},eq(){return q},gte(){return q},lte(){return q},single(){return q},then(ok,bad){if(mode!=='read')writes.push({table,mode,value,options});if(table==='traffic_daily_metrics'&&mode==='upsert')rows.push(...value);const data=table==='traffic_clients'?account:table==='traffic_daily_metrics'?rows:{id:'run'};return Promise.resolve({data,error:null}).then(ok,bad)}};return q}}
 }
 test('weekly collection verifies seven persisted days and finalizes its run without sending',async()=>{
  const db=memory();const result=await collectWeeklyAccount(db,account,range,{reader:async args=>{assert.equal(args.accountId,'123');assert.equal(args.details,true);return {snapshot:snapshot()}},env:{META_ADS_ACCESS_TOKEN:'test'}})
  assert.equal(result.status,'saved');assert.equal(db.writes.at(-1).value.status,'success');assert.equal(db.writes.filter(w=>w.table==='traffic_daily_metrics')[0].value.length,7)
  assert.ok(db.writes.every(w=>!['traffic_reports','traffic_report_deliveries','user_notifications'].includes(w.table)))
 })
+test('a pending MCP account can save reconciled totals from the direct API without replacing existing details', async () => {
+ const db = memory()
+ const value = snapshot()
+ value.payload.details_complete = false
+ const result = await collectWeeklyAccount(db, {...account, mcp_status:'pending'}, range, {reader:async args => {
+  assert.equal(args.details, false)
+  return {snapshot:value}
+ }})
+ assert.equal(result.status,'saved')
+ const saved = db.writes.find(write => write.table === 'traffic_metric_snapshots')
+ assert.equal(saved.options.ignoreDuplicates, true)
+ assert.equal(saved.value.payload.details_complete, false)
+})
 test('missing days, wrong account and inconsistent spend never replace saved data',async()=>{
- for(const mutate of [s=>s.payload.daily.pop(),s=>s.meta_account_id='456',s=>s.payload.daily[0].spend=1]){
+ for(const mutate of [s=>s.payload.daily.pop(),s=>s.meta_account_id='456',s=>s.payload.daily[0].spend=1,s=>s.payload.daily[0].impressions=1]){
   const db=memory(),value=snapshot();mutate(value);const result=await collectWeeklyAccount(db,account,range,{reader:async()=>({snapshot:value})})
   assert.equal(result.status,'failed');assert.equal(db.writes.at(-1).value.status,'failed');assert.ok(!db.writes.some(w=>w.mode==='upsert'))
  }

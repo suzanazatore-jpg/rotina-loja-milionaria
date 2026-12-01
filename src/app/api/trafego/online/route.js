@@ -22,7 +22,7 @@ export async function POST(request) {
     const account = await db.from('traffic_clients').select('id,meta_account_id').eq('id', body.client_id).eq('active', true).maybeSingle()
     if (account.error) throw account.error
     if (!account.data) return Response.json({ error: 'Conta não disponível.' }, { status: 403, headers })
-    const data = await readLiveTraffic({ accountId: account.data.meta_account_id, from, to, details: body.details !== false,
+    const data = await readLiveTraffic({ accountId: account.data.meta_account_id, from, to, details: body.details !== false, fallbackToSummary: true,
       token: process.env.META_ADS_ACCESS_TOKEN, version: process.env.TRAFFIC_META_GRAPH_VERSION || 'v25.0' })
     return Response.json({ ...data, client_id: account.data.id }, { headers })
   } catch (error) {

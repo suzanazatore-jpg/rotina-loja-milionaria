@@ -40,9 +40,21 @@ export async function runTrafficWeekly(now=new Date(),{notify=true,collectMissin
   const readSnapshot=async()=>checked(await db.from('traffic_metric_snapshots').select('period_start,period_end,payload').eq('meta_account_id',account.meta_account_id).eq('period_start',range.from).eq('period_end',range.to).maybeSingle())
   let rows=await readRows(),snapshot=await readSnapshot(),content=weeklySummary(account,rows,range,snapshot)
   let collection
-  if(collectMissing&&account.mcp_status==='enabled'&&(content.totals.days!==7||content.totals.spend==null||content.totals.impressions==null)&&Date.now()<deadline){
-   collection=await collectWeeklyAccount(db,account,range)
-   if(collection.status==='saved'){rows=await readRows();snapshot=await readSnapshot();content=weeklySummary(account,rows,range,snapshot)}
+  if (collectMissing && (content.totals.days !== 7 || content.totals.spend == null || content.totals.impressions == null) && Date.now() < deadline) {
+   let canCollect = account.mcp_status === 'enabled'
+   if (account.mcp_status === 'pending') {
+    for (const member of members) {
+     if (await loadTrafficAccess(db,member.user_id)) { canCollect = true; break }
+    }
+   }
+   if (canCollect) {
+    collection = await collectWeeklyAccount(db,account,range)
+    if (collection.status === 'saved') {
+     rows = await readRows()
+     snapshot = await readSnapshot()
+     content = weeklySummary(account,rows,range,snapshot)
+    }
+   }
   }
   // Never announce a complete weekly report while any day is missing or collection failed.
   if(content.totals.days!==7||content.totals.spend==null||content.totals.impressions==null){skipped++;pending.push({client_id:account.id,name:account.name,days:content.totals.days,reason:collection?.reason||'Coleta da semana incompleta.'});continue}
