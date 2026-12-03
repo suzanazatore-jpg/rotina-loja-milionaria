@@ -162,7 +162,7 @@ export default function Mentoria() {
       </header>
 
       {!programa ? <main className="mentoria-hub">
-        <div className="mentoria-intro"><p>MENTORIAS LIBERADAS</p><h2>Escolha sua mentoria</h2><span>Acesse as gravações disponíveis no seu plano.</span></div>
+        <div className="mentoria-intro"><p>MENTORIAS LIBERADAS</p><h2>Escolha sua mentoria</h2></div>
         <div className="mentoria-capas">{programas.map(tipo => { const curso=cursosMentoria.find(item=>item.mentorship_type===tipo); return <button key={tipo} onClick={() => abrirPrograma(tipo)} className={`mentoria-capa mentoria-capa-${tipo}`}><div className="mentoria-capa-arte">{curso?.cover_image_url ? <img src={curso.cover_image_url} alt={`Capa da ${curso.title}`} style={{width:'100%',height:'100%',objectFit:'cover',position:'absolute',inset:0}} /> : <><small>SUZANA ZATORRE</small><strong>MENTORIA<br />{tipo.toUpperCase()}</strong><span>Estratégia • Equipe • Resultados</span></>}<b>▶</b></div><div className="mentoria-capa-info"><strong>{curso?.title || `Mentoria ${tipo.toUpperCase()}`}</strong><span>{curso?.subtitle || 'Aulas e encontros liberados'}</span></div></button> })}</div>
       </main> : <div className="mentoria-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 350px', maxWidth: '1500px', margin: '0 auto' }}>
         <main style={{ padding: '26px', minWidth: 0 }}>

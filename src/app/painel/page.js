@@ -169,6 +169,8 @@ export default function Painel() {
 
   // Aulas (vindas do banco)
   const [aulas, setAulas] = useState([])
+  const [cursosLiberados, setCursosLiberados] = useState(false)
+  const [origemCursos, setOrigemCursos] = useState('conteudos')
   const [mentoriaLiberada, setMentoriaLiberada] = useState(false)
   const [assistenteLiberado, setAssistenteLiberado] = useState(false)
   const [metasLiberadas, setMetasLiberadas] = useState(false)
@@ -290,6 +292,7 @@ export default function Painel() {
 
         setMentoriaLiberada(dados.mentoria?.liberado === true)
         setAulas(dados.mentoria?.aulas || [])
+        setCursosLiberados(dados.acessos?.has_courses === true)
         setAssistenteLiberado(dados.acessos?.assistant === true)
         setMetasLiberadas(dados.acessos?.team_goals === true)
         setPrecificacaoLiberada(dados.acessos?.pricing === true)
@@ -511,6 +514,7 @@ export default function Painel() {
     if (id === 'calculadora') { router.push('/calculadora'); return }
     if (id === 'markup') { router.push('/markup'); return }
     if (id === 'mentoria') { router.push('/mentoria'); return }
+    if (id === 'cursos') setOrigemCursos(secao === 'inicio' ? 'inicio' : 'conteudos')
     if (id === 'assistente' && !assistenteLiberado) { setSecao('suporte'); setMenuMobile(false); return }
     if ((id === 'vendas' || id === 'lancar-venda') && !metasLiberadas) { setSecao('metas-bloqueadas'); setMenuMobile(false); return }
     if (id === 'precificacao' && !precificacaoLiberada) { setSecao('precificacao-bloqueada'); setMenuMobile(false); return }
@@ -593,6 +597,7 @@ export default function Painel() {
               irPara={irPara}
               tema={tema}
               setTema={alterarTema}
+              cursosLiberados={cursosLiberados}
               mentoriaLiberada={mentoriaLiberada}
               temAcessoPremium={temAcessoPremium}
               assistenteLiberado={assistenteLiberado}
@@ -630,11 +635,12 @@ export default function Painel() {
                     <SalesCenter cores={cores} ouro={ouro} ouroGrad={ouroGrad} />
                   </BlocoCascata>}
 
-                  <BlocoCascata titulo="Meus Cursos" subtitulo="Cursos liberados no seu plano" cores={cores} ouro={ouro}>
+                  <BlocoCascata titulo="Meus Cursos" subtitulo="Cursos liberados para você" cores={cores} ouro={ouro}>
                     <CursosArea cores={cores} ouro={ouro} ouroGrad={ouroGrad} authenticatedUser={usuario} />
                   </BlocoCascata>
 
-                  {mentoriaLiberada && <BlocoCascata titulo="Aulas da Mentoria" subtitulo="Gravações liberadas no seu plano" cores={cores} ouro={ouro}>
+                  {mentoriaLiberada && <BlocoCascata titulo="Aulas da Mentoria" subtitulo="Gravações liberadas para você" cores={cores} ouro={ouro}>
+                    <div className="premium-cascade-tools"><button onClick={() => irPara('mentoria')}><strong>Abrir Mentorias</strong></button></div>
                     <div className="premium-cascade-lessons">{aulas.map(aula => <button key={aula.id} onClick={() => router.push(`/mentoria?aula=${aula.id}`)}><span>{aula.ordem}</span><div><strong>{aula.titulo}</strong><small>{aula.descricao || 'Assistir aula'}</small></div><b>Assistir →</b></button>)}</div>
                   </BlocoCascata>}
 
@@ -654,6 +660,7 @@ export default function Painel() {
                     {campanhasLiberadas && <CardAcesso cores={cores} icone="quickCampaigns" titulo="Campanhas" sub="Vendas prontas" onClick={() => irPara('campanhas')} destaque ouroGrad={ouroGrad} />}
                     {calendarioLiberado && <CardAcesso cores={cores} icone="quickCalendar" titulo="Calendário" sub="Conteúdo do mês" onClick={() => irPara('calendario')} />}
                     {precificacaoLiberada && <CardAcesso cores={cores} icone="content" titulo="Precificação e Lucro" sub="Preço, margem e descontos" onClick={() => irPara('precificacao')} />}
+                    {cursosLiberados && <CardAcesso cores={cores} icone="quickCourses" titulo="Meus Cursos" sub="Aulas dos seus cursos" onClick={() => irPara('cursos')} />}
                     <CardAcesso cores={cores} icone="content" titulo="Bônus" sub="Seus PDFs de bônus" onClick={() => irPara('bonus')} />
                     {mentoriaLiberada && <CardAcesso cores={cores} icone="quickCourses" titulo="Mentorias" sub="Aulas gravadas" onClick={() => irPara('mentoria')} />}
                   </div>
@@ -711,7 +718,7 @@ export default function Painel() {
 
               {/* MENTORIA / AULAS */}
               {secao === 'bonus' && <BonusArea cores={cores} ouro={ouro} onBack={() => setSecao('inicio')} />}
-              {secao === 'cursos' && <CursosArea cores={cores} ouro={ouro} ouroGrad={ouroGrad} authenticatedUser={usuario} onBack={() => setSecao('conteudos')} />}
+              {secao === 'cursos' && <CursosArea cores={cores} ouro={ouro} ouroGrad={ouroGrad} authenticatedUser={usuario} onBack={() => setSecao(origemCursos)} />}
 
               {secao === 'mentoria' && (
                 <div style={{ maxWidth: '720px', margin: '0 auto' }}>

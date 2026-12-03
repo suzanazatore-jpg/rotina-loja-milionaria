@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { canOpenCourse } from '@/lib/courseAccess'
 
 function adminClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -19,9 +20,7 @@ async function podeAcessarAula(supabase, user, lessonId) {
   if (!curso?.comments_enabled) return null
   const { data: perfil } = await supabase.from('profiles').select('role,status').eq('id', user.id).maybeSingle()
   if (perfil?.role === 'admin' && perfil.status === 'active') return aula
-  if(curso.is_mentorship){const{data:pp}=await supabase.from('profile_plans').select('plan_id').eq('profile_id',user.id);const ids=(pp||[]).map(x=>x.plan_id);const{data:pm}=ids.length?await supabase.from('plan_mentorships').select('mentorship_type').in('plan_id',ids).eq('mentorship_type',curso.mentorship_type):{data:[]};return pm?.length?aula:null}
-  const { data: matricula } = await supabase.from('enrollments').select('id').eq('profile_id', user.id).eq('course_id', aula.course_id).eq('status', 'active').or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).maybeSingle()
-  return matricula ? aula : null
+  return await canOpenCourse(supabase, user.id, curso) ? aula : null
 }
 
 export async function GET(request) {

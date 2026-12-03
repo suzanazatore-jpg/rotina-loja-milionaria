@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { loadActiveRoutine } from '@/lib/activeRoutine'
 import { NextResponse } from 'next/server'
 import { appContentKeys } from '@/lib/appContentAccessServer'
+import { activeCourseEnrollments, isRegularCourse, loadPlanMentorshipPrograms, mentorshipPrograms } from '@/lib/courseAccess'
 import { loadStudentAccount } from '@/lib/studentAccountServer'
 import { withTutorialCoverUrl } from '@/lib/tutorialVideoCovers'
 
@@ -58,58 +59,41 @@ async function loadCritical(supabase, user) {
   const legacyProfile = legacyProfileResult.data || null
   const profile = profileResult.data || null
   const planIds = (plansResult.data || []).map(item => item.plan_id)
+  const active = isAdmin || profile?.status === 'active'
+  const courseFields = 'id,slug,title,is_published,protocol_enabled,is_mentorship,mentorship_type'
 
-  const [termAcceptanceResult, appContentsResult, mentorshipTypesResult, accountResult] = await Promise.all([
+  const [termAcceptanceResult, appContentsResult, planPrograms, accountResult, coursesResult] = await Promise.all([
     termsResult.data
       ? supabase.from('term_acceptances').select('accepted_at').eq('terms_id', termsResult.data.id).eq('user_id', user.id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     !isAdmin && planIds.length
       ? supabase.from('plan_app_contents').select('content_key').in('plan_id', planIds)
       : Promise.resolve({ data: [], error: null }),
-    !isAdmin && profile?.status === 'active' && profile?.mentoria_aplicada === true && planIds.length
-      ? supabase.from('plan_mentorships').select('mentorship_type').in('plan_id', planIds)
-      : Promise.resolve({ data: [], error: null }),
+    loadPlanMentorshipPrograms(supabase, { isAdmin, profile, planIds, legacyProfile }),
     loadStudentAccount(supabase, user.id, { lastAccessAt: accessedAt }),
+    isAdmin
+      ? supabase.from('courses').select(courseFields).eq('is_published', true)
+      : active
+        ? activeCourseEnrollments(supabase, user.id, `courses(${courseFields})`, accessedAt)
+        : Promise.resolve({ data: [], error: null }),
   ])
 
-  let programas = []
-  if (isAdmin) {
-    programas = ['evs', 'cvm']
-  } else {
-    programas = [...new Set((mentorshipTypesResult.data || []).map(item => item.mentorship_type))]
-    if (!programas.length && ['mentoria', 'implementacao'].includes(legacyProfile?.tipo_acesso)) {
-      const legacyActive = !legacyProfile.acesso_expira_em
-        || new Date(`${legacyProfile.acesso_expira_em}T23:59:59`) >= new Date()
-      if (legacyActive) programas = ['evs', 'cvm']
-    }
-  }
+  if (coursesResult.error) throw coursesResult.error
+  const courses = (coursesResult.data || []).map(item => isAdmin ? item : item.courses).filter(Boolean)
+  const programas = mentorshipPrograms(planPrograms, courses)
 
-  const lessonsResult = programas.length
-    ? await supabase.from('aulas').select('*').in('mentorship_type', programas).order('ordem', { ascending: true })
+  const lessonsResult = planPrograms.length
+    ? await supabase.from('aulas').select('*').in('mentorship_type', planPrograms).order('ordem', { ascending: true })
     : { data: [], error: null }
 
   const contents = isAdmin
     ? ['calendar', 'campaigns', 'routine', 'team_goals', 'mentorship', 'assistant', 'pricing']
     : [...new Set((appContentsResult.data || []).map(item => item.content_key))]
-  const active = isAdmin || profile?.status === 'active'
-
-  let protocolOnlySlug = null
-  let protocols = []
-  if (active) {
-    const result = isAdmin
-      ? await supabase.from('courses').select('id,slug,title,is_published,protocol_enabled').eq('is_published', true).eq('protocol_enabled', true)
-      : await supabase.from('enrollments')
-        .select('courses(id,slug,title,is_published,protocol_enabled)')
-        .eq('profile_id', user.id).eq('status', 'active')
-        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-    if (result.error) throw result.error
-    const courses = (result.data || []).map(item => isAdmin ? item : item.courses).filter(Boolean)
-    protocols = [...new Map(courses.filter(course => course.is_published && course.protocol_enabled)
-      .map(course => [course.id, { id: course.id, slug: course.slug, title: course.title }])).values()]
-    if (!isAdmin && !contents.length && !programas.length && courses.length === 1 && protocols.length === 1) {
-      protocolOnlySlug = protocols[0].slug
-    }
-  }
+  const protocols = [...new Map(courses.filter(course => course.is_published && course.protocol_enabled)
+    .map(course => [course.id, { id: course.id, slug: course.slug, title: course.title }])).values()]
+  const protocolOnlySlug = !isAdmin && !contents.length && !programas.length && courses.length === 1 && protocols.length === 1
+    ? protocols[0].slug
+    : null
 
   return {
     perfil: legacyProfile,
@@ -131,6 +115,7 @@ async function loadCritical(supabase, user) {
       pricing: active && (isAdmin || contents.includes('pricing')),
       traffic: active && (isAdmin || await loadTrafficAccess(supabase, user.id)),
       contents,
+      has_courses: courses.some(isRegularCourse),
       protocol_only_slug: protocolOnlySlug,
       protocols,
     },
