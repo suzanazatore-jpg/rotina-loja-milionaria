@@ -27,6 +27,7 @@ export default function AdminCalendario() {
   const [autorizado, setAutorizado] = useState(false)
   const [token, setToken] = useState('')
   const [itens, setItens] = useState([])
+  const [pdfs, setPdfs] = useState([])
   const [formAberto, setFormAberto] = useState(false)
   const [modoForm, setModoForm] = useState('publicar')
   const [itemEmEdicao, setItemEmEdicao] = useState(null)
@@ -56,8 +57,16 @@ export default function AdminCalendario() {
     return dados
   }
   async function carregar(accessToken = token) {
-    try { const dados = await requisicao('GET', null, accessToken); setItens(dados.calendarios || []) }
+    try {
+      const dados = await requisicao('GET', null, accessToken)
+      setItens(dados.calendarios || [])
+      setPdfs(dados.pdfs || [])
+    }
     catch (error) { setMensagem(error.message) }
+  }
+  async function enviarPdfPorFormato(form) {
+    const item = await requisicao('PATCH', form)
+    setPdfs(current => [...current.filter(pdf => pdf.mes_ano !== item.mes_ano || pdf.formato !== item.formato), item])
   }
   function limpar() { setFormAberto(false); setModoForm('publicar'); setItemEmEdicao(null); setMesAno(mesAtual()); setTitulo(''); setDescricao(''); setArquivo(null) }
   function abrirPara(item = null, modo = 'publicar') {
@@ -110,6 +119,8 @@ export default function AdminCalendario() {
       <CalendarActionsAdmin
         token={token}
         calendarios={itens}
+        pdfs={pdfs}
+        onUploadPdf={enviarPdfPorFormato}
         onEditarCalendario={item => abrirPara(item, 'editar')}
         onSubstituirCalendario={item => abrirPara(item, 'substituir')}
         onExcluirCalendario={excluir}

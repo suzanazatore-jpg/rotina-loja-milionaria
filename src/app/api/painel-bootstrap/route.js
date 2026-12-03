@@ -147,7 +147,7 @@ async function signFile(supabase, item, bucket) {
 async function loadContent(supabase, weekStart, user) {
   const keys = await appContentKeys(supabase, user)
   const empty = Promise.resolve({ data: [], error: null })
-  const [calendarResult, calendarActionsResult, campaignsResult, routineResult, bannersResult, tutorialVideosResult] = await Promise.allSettled([
+  const [calendarResult, calendarActionsResult, campaignsResult, routineResult, bannersResult, tutorialVideosResult, calendarDocumentsResult] = await Promise.allSettled([
     keys.includes('calendar') ? supabase.from('calendario').select('*').order('mes_ano', { ascending: false }) : empty,
     keys.includes('calendar') ? supabase
       .from('calendar_actions')
@@ -166,6 +166,7 @@ async function loadContent(supabase, weekStart, user) {
       .from('tutorial_videos')
       .select('module_key,title,video_url,cover_image_path')
       .eq('is_active', true),
+    keys.includes('calendar') ? supabase.from('monthly_content_documents').select('mes_ano,formato').in('formato', ['feed', 'stories']) : empty,
   ])
 
   const calendarRows = calendarResult.status === 'fulfilled' && !calendarResult.value.error
@@ -173,6 +174,9 @@ async function loadContent(supabase, weekStart, user) {
     : []
   const calendarActions = calendarActionsResult.status === 'fulfilled' && !calendarActionsResult.value.error
     ? calendarActionsResult.value.data || []
+    : []
+  const calendarDocuments = calendarDocumentsResult.status === 'fulfilled' && !calendarDocumentsResult.value.error
+    ? calendarDocumentsResult.value.data || []
     : []
   const campaignRows = campaignsResult.status === 'fulfilled' && !campaignsResult.value.error
     ? campaignsResult.value.data || []
@@ -193,7 +197,7 @@ async function loadContent(supabase, weekStart, user) {
     routine ? signFile(supabase, routine, 'rotinas') : null,
   ])
 
-  return { calendarios, acoes_calendario: calendarActions, campanhas, rotina, banners, tutorial_videos: tutorialVideos.map(video => withTutorialCoverUrl(supabase, video)) }
+  return { calendarios, acoes_calendario: calendarActions, pdfs_calendario: calendarDocuments, campanhas, rotina, banners, tutorial_videos: tutorialVideos.map(video => withTutorialCoverUrl(supabase, video)) }
 }
 
 export async function GET(request) {
