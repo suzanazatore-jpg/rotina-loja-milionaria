@@ -3,9 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-
-const coursesCache = new Map()
-const CACHE_MS = 3 * 60 * 1000
+import { activeCourseEnrollments, isRegularCourse } from '@/lib/courseAccess'
 
 export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = null, onBack = null }) {
   const router = useRouter()
@@ -13,6 +11,7 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
   const [carrosseis, setCarrosseis] = useState([])
   const [progresso, setProgresso] = useState({})
   const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState(false)
 
   useEffect(() => {
     let ativo = true
@@ -27,32 +26,24 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
         return
       }
 
-      const cached = coursesCache.get(user.id)
-      if (cached && Date.now() - cached.savedAt < CACHE_MS) {
-        if (ativo) {
-          setCursos(cached.cursos)
-          setCarrosseis(cached.carrosseis)
-          setProgresso(cached.progresso)
-          setCarregando(false)
-        }
-        return
-      }
-
-      const agora = new Date().toISOString()
       const ehAdmin = user.email === 'suporte@suzanazatorre.com.br'
+      const campos = 'id,slug,title,subtitle,description,cover_image_url,sort_order,is_published,is_mentorship,protocol_enabled'
       const cursosQuery = ehAdmin
-        ? supabase.from('courses').select('id,slug,title,subtitle,description,cover_image_url,sort_order,is_published,is_mentorship,protocol_enabled').eq('is_published', true)
-        : supabase.from('enrollments').select('course_id,expires_at,courses(id,slug,title,subtitle,description,cover_image_url,sort_order,is_published,is_mentorship,protocol_enabled)').eq('profile_id', user.id).eq('status', 'active').or(`expires_at.is.null,expires_at.gt.${agora}`)
+        ? supabase.from('courses').select(campos).eq('is_published', true)
+        : activeCourseEnrollments(supabase, user.id, `courses(${campos})`)
 
       const carrosseisPromise = fetch('/api/carrosseis', { headers: { Authorization: `Bearer ${session?.access_token}` } })
         .then(async resposta => ({ ok: resposta.ok, dados: await resposta.json() }))
 
       const [cursosResult, carrosseisResult] = await Promise.allSettled([cursosQuery, carrosseisPromise])
-      const matriculas = cursosResult.status === 'fulfilled' ? cursosResult.value.data : []
+      if (cursosResult.status === 'rejected' || cursosResult.value.error) {
+        if (ativo) { setErro(true); setCarregando(false) }
+        return
+      }
 
-      const liberados = (matriculas || [])
+      const liberados = (cursosResult.value.data || [])
         .map(item => ehAdmin ? item : item.courses)
-        .filter(curso => curso?.is_published && !curso?.is_mentorship && !curso?.protocol_enabled)
+        .filter(isRegularCourse)
         .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
 
       const carouselData = carrosseisResult.status === 'fulfilled' && carrosseisResult.value.ok
@@ -60,7 +51,6 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
         : []
       if (ativo) setCarrosseis(carouselData)
 
-      let progressMap = {}
       if (liberados.length) {
         const ids = liberados.map(curso => curso.id)
         const [{ data: aulas }, { data: concluidas }] = await Promise.all([
@@ -74,11 +64,9 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
           const feitas = lista.filter(aula => concluidasIds.has(aula.id)).length
           mapa[id] = { total: lista.length, feitas, percentual: lista.length ? Math.round((feitas / lista.length) * 100) : 0 }
         })
-        progressMap = mapa
-        if (ativo) setProgresso(progressMap)
+        if (ativo) setProgresso(mapa)
       }
-      coursesCache.set(user.id, { cursos: liberados, carrosseis: carouselData, progresso: progressMap, savedAt: Date.now() })
-      if (ativo) { setCursos(liberados); setCarregando(false) }
+      if (ativo) { setErro(false); setCursos(liberados); setCarregando(false) }
     }
     carregar()
     return () => { ativo = false }
@@ -109,7 +97,9 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
         <h2 style={{ fontSize: '22px', fontWeight: 900, margin: 0, color: cores.tx }}>🎓 Meus Cursos</h2>
       </div>
 
-      {!temCursos ? (
+      {erro ? (
+        <p role="alert" style={{ color: cores.tx2, textAlign: 'center', padding: '36px 0' }}>Não foi possível carregar seus cursos. Tente abrir a seção novamente.</p>
+      ) : !temCursos ? (
         <div style={{ background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', padding: '50px 20px', textAlign: 'center' }}>
           <div style={{ fontSize: '42px', marginBottom: '10px' }}>🔒</div>
           <h3 style={{ fontSize: '16px', color: cores.tx, margin: '0 0 6px' }}>Nenhum curso liberado ainda</h3>

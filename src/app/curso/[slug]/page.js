@@ -3,6 +3,7 @@
 import { use, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { canOpenCourse } from '@/lib/courseAccess'
 import { registerContentAccess } from '@/lib/contentAccess'
 
 const OURO = '#D4AF37'
@@ -61,15 +62,10 @@ export default function Curso({ params }) {
       if (!cursoData) { setErro('Curso não encontrado ou não publicado.'); setCarregando(false); return }
 
       const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-      if (perfil?.role !== 'admin' && user.email !== 'suporte@suzanazatorre.com.br') {
-        if (cursoData.is_mentorship) {
-          const { data: pp } = await supabase.from('profile_plans').select('plan_id').eq('profile_id', user.id)
-          const ids=(pp||[]).map(x=>x.plan_id); const {data:pm}=ids.length?await supabase.from('plan_mentorships').select('mentorship_type').in('plan_id',ids).eq('mentorship_type',cursoData.mentorship_type):{data:[]}
-          if(!pm?.length){setErro('Esta mentoria não está liberada no seu plano.');setCarregando(false);return}
-        } else {
-          const { data: matricula } = await supabase.from('enrollments').select('id').eq('profile_id', user.id).eq('course_id', cursoData.id).eq('status', 'active').or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).maybeSingle()
-          if (!matricula) { setErro('Este curso não está liberado para o seu acesso.'); setCarregando(false); return }
-        }
+      if (perfil?.role !== 'admin' && user.email !== 'suporte@suzanazatorre.com.br' && !await canOpenCourse(supabase, user.id, cursoData)) {
+        setErro(cursoData.is_mentorship ? 'Esta mentoria não está liberada para o seu acesso.' : 'Este curso não está liberado para o seu acesso.')
+        setCarregando(false)
+        return
       }
 
       if (cursoData.protocol_enabled) { router.replace(`/protocolo/${slug}`); return }
