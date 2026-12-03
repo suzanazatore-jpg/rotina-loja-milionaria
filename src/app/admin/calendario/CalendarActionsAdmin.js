@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import CalendarPdfFiles from './CalendarPdfFiles'
 
 const ouro = '#D4AF37'
 const ouroGrad = 'linear-gradient(135deg, #D4AF37, #F5D76E)'
@@ -104,6 +105,8 @@ function dataNoPlanejamento(valor, mesAno) {
 export default function CalendarActionsAdmin({
   token,
   calendarios = [],
+  pdfs = [],
+  onUploadPdf,
   onEditarCalendario,
   onSubstituirCalendario,
   onExcluirCalendario,
@@ -126,9 +129,9 @@ export default function CalendarActionsAdmin({
   const [form, setForm] = useState(() => formVazio(mesAtual()))
   const meses = useMemo(() => {
     const opcoes = new Map(mesesDisponiveis().map(item => [item.valor, item]))
-    calendarios.forEach(item => opcoes.set(item.mes_ano, { valor: item.mes_ano, rotulo: rotuloMes(item.mes_ano) }))
+    for (const item of [...calendarios, ...pdfs]) opcoes.set(item.mes_ano, { valor: item.mes_ano, rotulo: rotuloMes(item.mes_ano) })
     return [...opcoes.values()].sort((a, b) => b.valor.localeCompare(a.valor))
-  }, [calendarios])
+  }, [calendarios, pdfs])
   const calendarioDoMes = calendarios.find(item => item.mes_ano === mesAno)
   const resumoDaPrevia = useMemo(() => resumoPreparadas(acoesPreparadas, mesAno), [acoesPreparadas, mesAno])
 
@@ -327,13 +330,13 @@ export default function CalendarActionsAdmin({
           <div style={{ flex: '1 1 300px' }}>
             <small style={{ color: ouro, fontWeight: 900, letterSpacing: '.1em' }}>PLANEJAMENTO MENSAL</small>
             <h2 style={{ margin: '5px 0', fontSize: '21px' }}>{rotuloMes(mesAno)}</h2>
-            <p style={{ margin: 0, color: '#888', fontSize: '13px' }}>Um único card com o arquivo completo e todas as estratégias interativas do mês.</p>
+            <p style={{ margin: 0, color: '#888', fontSize: '13px' }}>Arquivos para download e estratégias interativas do mês.</p>
           </div>
           <label style={{ minWidth: '230px', color: '#AAA', fontSize: '12px' }}>Escolher mês<select value={mesAno} onChange={evento => selecionarMes(evento.target.value)} style={campo}>{meses.map(mes => <option key={mes.valor} value={mes.valor}>{mes.rotulo}</option>)}</select></label>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '16px' }}>
-          <span style={{ border: '1px solid #3B3B3B', background: '#0A0A0A', borderRadius: '999px', padding: '7px 10px', color: calendarioDoMes ? '#74d8aa' : '#888', fontSize: '11px', fontWeight: 800 }}>{calendarioDoMes ? '✓ PDF disponível' : '○ PDF ainda não enviado'}</span>
+          <span style={{ border: '1px solid #3B3B3B', background: '#0A0A0A', borderRadius: '999px', padding: '7px 10px', color: calendarioDoMes ? '#74d8aa' : '#888', fontSize: '11px', fontWeight: 800 }}>{calendarioDoMes ? '✓ PDF completo disponível' : '○ Sem PDF completo'}</span>
           <span style={{ border: '1px solid #3B3B3B', background: '#0A0A0A', borderRadius: '999px', padding: '7px 10px', color: acoes.length ? ouro : '#888', fontSize: '11px', fontWeight: 800 }}>{acoes.length} {acoes.length === 1 ? 'ação interativa' : 'ações interativas'}</span>
         </div>
 
@@ -346,6 +349,7 @@ export default function CalendarActionsAdmin({
           {calendarioDoMes?.arquivo_url && <a href={calendarioDoMes.arquivo_url} target="_blank" rel="noopener noreferrer" style={{ ...botao, textDecoration: 'none' }}>Visualizar PDF</a>}
           {calendarioDoMes ? <><button onClick={() => onEditarCalendario?.(calendarioDoMes)} style={botao}>Editar card</button><button onClick={() => onSubstituirCalendario?.(calendarioDoMes)} style={botao}>Substituir PDF</button><button onClick={() => onExcluirCalendario?.(calendarioDoMes)} style={{ ...botao, color: '#f99' }}>Excluir PDF</button></> : <button onClick={() => onNovoCalendario?.(mesAno)} style={botao}>Enviar somente o PDF</button>}
         </div>
+        <CalendarPdfFiles key={mesAno} mesAno={mesAno} pdfs={pdfs.filter(pdf => pdf.mes_ano === mesAno)} onUpload={onUploadPdf} buttonStyle={botao} />
       </div>
 
       {mensagem && <div style={{ background: '#18150b', borderBottom: '1px solid #5b4c17', color: '#F5D76E', padding: '11px 20px' }}>{mensagem}</div>}

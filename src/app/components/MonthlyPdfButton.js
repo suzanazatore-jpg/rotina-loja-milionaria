@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
-export default function MonthlyPdfButton({ tipo, mes, arquivoUrl, onDownload, style, children = 'Baixar PDF' }) {
+export default function MonthlyPdfButton({ tipo, mes, formato, arquivoUrl, onDownload, style, children = 'Baixar PDF' }) {
   const [baixando, setBaixando] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -16,7 +16,9 @@ export default function MonthlyPdfButton({ tipo, mes, arquivoUrl, onDownload, st
       if (arquivoUrl && onDownload) { await onDownload(); return }
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) throw new Error('Entre novamente para baixar o material.')
-      const resposta = await fetch(`/api/conteudos/pdf?tipo=${tipo}&mes=${encodeURIComponent(mes)}`, { headers: { Authorization: `Bearer ${session.access_token}` } })
+      const params = new URLSearchParams({ tipo, mes })
+      if (formato) params.set('formato', formato)
+      const resposta = await fetch(`/api/conteudos/pdf?${params}`, { headers: { Authorization: `Bearer ${session.access_token}` } })
       if (!resposta.ok) {
         const dados = await resposta.json()
         throw new Error(dados.error || 'Não foi possível baixar o material.')

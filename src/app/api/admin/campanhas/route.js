@@ -24,9 +24,14 @@ async function comLinks(supabase, itens) { return Promise.all((itens || []).map(
 
 export async function GET(request) {
   const supabase = adminClient(); if (!await autorizar(request, supabase)) return NextResponse.json({ error: 'Não autorizado.' }, { status: 403 })
-  const { data, error } = await supabase.from('campanhas').select('*').order('mes_ano', { ascending: false })
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ campanhas: await comLinks(supabase, data) })
+  const [campaigns, documents] = await Promise.all([
+    supabase.from('campanhas').select('*').order('mes_ano', { ascending: false }),
+    supabase.from('monthly_content_documents').select('mes_ano').eq('formato', 'campanhas'),
+  ])
+  if (campaigns.error) return NextResponse.json({ error: campaigns.error.message }, { status: 500 })
+  const monthsWithPdf = new Set((documents.data || []).map(item => item.mes_ano))
+  const items = await comLinks(supabase, campaigns.data)
+  return NextResponse.json({ campanhas: items.map(item => ({ ...item, pdf_disponivel: monthsWithPdf.has(item.mes_ano) })) })
 }
 
 export async function POST(request) {
