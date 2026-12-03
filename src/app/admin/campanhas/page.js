@@ -1,5 +1,6 @@
 'use client'
 
+import MonthlyPdfButton from '@/app/components/MonthlyPdfButton'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -530,11 +531,12 @@ export default function AdminCampanhas() {
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '7px' }}>
                 <span style={{ padding: '4px 7px', borderRadius: '99px', background: '#1d291f', color: '#81d39d', fontSize: '10px', fontWeight: 800 }}>{resumo.fases} {resumo.fases === 1 ? 'fase' : 'fases'}</span>
                 <span style={{ padding: '4px 7px', borderRadius: '99px', background: '#1d291f', color: '#81d39d', fontSize: '10px', fontWeight: 800 }}>{resumo.acoes} {resumo.acoes === 1 ? 'ação' : 'ações'}</span>
-                <span style={{ padding: '4px 7px', borderRadius: '99px', background: item.arquivo_url ? '#1d291f' : '#251f13', color: item.arquivo_url ? '#81d39d' : '#d8b45a', fontSize: '10px', fontWeight: 800 }}>{item.arquivo_url ? 'PDF disponível' : 'Sem PDF'}</span>
+                <span style={{ padding: '4px 7px', borderRadius: '99px', background: (item.arquivo_url || item.pdf_disponivel) ? '#1d291f' : '#251f13', color: (item.arquivo_url || item.pdf_disponivel) ? '#81d39d' : '#d8b45a', fontSize: '10px', fontWeight: 800 }}>{(item.arquivo_url || item.pdf_disponivel) ? 'PDF disponível' : 'Sem PDF'}</span>
               </div>
             </div>
             <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
               {item.arquivo_url && <a href={item.arquivo_url} target="_blank" rel="noopener noreferrer" style={{ ...botao, textDecoration: 'none' }}>Visualizar PDF</a>}
+              {!item.arquivo_url && item.pdf_disponivel && <MonthlyPdfButton tipo="campanhas" mes={item.mes_ano} style={botao}>Baixar PDF</MonthlyPdfButton>}
               <button onClick={() => abrirManual(item)} style={botao}>Editar jornada</button>
               <button onClick={() => abrirPdfMensal(item)} style={botao}>PDF</button>
               <button onClick={() => excluir(item)} style={{ ...botao, color: '#f99' }}>Excluir</button>
