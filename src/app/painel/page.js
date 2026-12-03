@@ -170,6 +170,7 @@ export default function Painel() {
   // Aulas (vindas do banco)
   const [aulas, setAulas] = useState([])
   const [cursosLiberados, setCursosLiberados] = useState(false)
+  const [origemCursos, setOrigemCursos] = useState('conteudos')
   const [mentoriaLiberada, setMentoriaLiberada] = useState(false)
   const [assistenteLiberado, setAssistenteLiberado] = useState(false)
   const [metasLiberadas, setMetasLiberadas] = useState(false)
@@ -513,6 +514,7 @@ export default function Painel() {
     if (id === 'calculadora') { router.push('/calculadora'); return }
     if (id === 'markup') { router.push('/markup'); return }
     if (id === 'mentoria') { router.push('/mentoria'); return }
+    if (id === 'cursos') setOrigemCursos(secao === 'inicio' ? 'inicio' : 'conteudos')
     if (id === 'assistente' && !assistenteLiberado) { setSecao('suporte'); setMenuMobile(false); return }
     if ((id === 'vendas' || id === 'lancar-venda') && !metasLiberadas) { setSecao('metas-bloqueadas'); setMenuMobile(false); return }
     if (id === 'precificacao' && !precificacaoLiberada) { setSecao('precificacao-bloqueada'); setMenuMobile(false); return }
@@ -595,6 +597,7 @@ export default function Painel() {
               irPara={irPara}
               tema={tema}
               setTema={alterarTema}
+              cursosLiberados={cursosLiberados}
               mentoriaLiberada={mentoriaLiberada}
               temAcessoPremium={temAcessoPremium}
               assistenteLiberado={assistenteLiberado}
@@ -715,7 +718,7 @@ export default function Painel() {
 
               {/* MENTORIA / AULAS */}
               {secao === 'bonus' && <BonusArea cores={cores} ouro={ouro} onBack={() => setSecao('inicio')} />}
-              {secao === 'cursos' && <CursosArea cores={cores} ouro={ouro} ouroGrad={ouroGrad} authenticatedUser={usuario} onBack={() => setSecao('conteudos')} />}
+              {secao === 'cursos' && <CursosArea cores={cores} ouro={ouro} ouroGrad={ouroGrad} authenticatedUser={usuario} onBack={() => setSecao(origemCursos)} />}
 
               {secao === 'mentoria' && (
                 <div style={{ maxWidth: '720px', margin: '0 auto' }}>

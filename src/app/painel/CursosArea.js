@@ -92,7 +92,7 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-      {onBack && <button onClick={onBack} style={{ background: 'transparent', border: `1px solid ${cores.borda}`, borderRadius: '9px', color: cores.tx, padding: '9px 12px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', marginBottom: '16px' }}>← Voltar aos conteúdos</button>}
+      {onBack && <button onClick={onBack} style={{ background: 'transparent', border: `1px solid ${cores.borda}`, borderRadius: '9px', color: cores.tx, padding: '9px 12px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', marginBottom: '16px' }}>← Voltar</button>}
       <div style={{ marginBottom: '20px' }}>
         <h2 style={{ fontSize: '22px', fontWeight: 900, margin: 0, color: cores.tx }}>🎓 Meus Cursos</h2>
       </div>
