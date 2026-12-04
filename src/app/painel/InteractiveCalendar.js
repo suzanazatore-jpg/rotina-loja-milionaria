@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import AppIcon from '@/app/components/AppIcon'
 import MonthlyPdfButton from '@/app/components/MonthlyPdfButton'
+import CalendarScript from './CalendarScript'
 import { calendarPdfFormats } from '@/lib/calendarPdfFormats'
 
 const DIAS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
@@ -147,7 +148,7 @@ export default function InteractiveCalendar({ mesAno, actions = [], pdfItem, pdf
             <header><div><small>{[acao.channel, acao.content_format].filter(Boolean).join(' • ') || 'AÇÃO COMERCIAL'}</small><h4 style={{ color: cores.tx }}>{acao.title}</h4></div><span>{status === 'concluido' ? 'Concluída' : status === 'iniciado' ? 'Em andamento' : 'Pendente'}</span></header>
             {acao.description && <p style={{ color: cores.tx2 }}>{acao.description}</p>}
             {acao.product_cta && <div className="interactive-calendar-detail"><small style={{ color: cores.tx3 }}>PRODUTO E CHAMADA</small><strong style={{ color: cores.tx }}>{acao.product_cta}</strong></div>}
-            {acao.content_text && <div className="interactive-calendar-copy" style={{ background: cores.card2, color: cores.tx2 }}>{acao.content_text}</div>}
+            {acao.content_text && <CalendarScript text={acao.content_text} cores={cores} ouro={ouro} />}
             <footer>
               {acao.material_url && <a href={acao.material_url} target="_blank" rel="noopener noreferrer">Abrir material ↗</a>}
               <div>{status !== 'pendente' && <button type="button" onClick={() => alterarStatus(acao, 'pendente')} disabled={salvando.has(acao.id)}>Reabrir</button>}{status === 'pendente' && <button type="button" onClick={() => alterarStatus(acao, 'iniciado')} disabled={salvando.has(acao.id)}>Começar</button>}{status !== 'concluido' && <button type="button" className="primary" onClick={() => alterarStatus(acao, 'concluido')} disabled={salvando.has(acao.id)}>✓ Marcar como concluída</button>}</div>
