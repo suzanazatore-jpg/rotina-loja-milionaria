@@ -156,8 +156,10 @@ async function collect({ accountId, from, to, details, fallbackToSummary, token,
           return [kind, raw.map(row => metaInsight(row, info.currency)).filter(row => row.spend > 0 || row.impressions > 0)]
         })))
       } catch (error) {
-        if (!fallbackToSummary || !(error instanceof TrafficDetailMismatch)) throw error
-        warnings.push('Os totais da conta foram atualizados. O detalhamento dos anúncios da Meta divergiu e segue aguardando confirmação.')
+        if (!fallbackToSummary || !(error instanceof TrafficLiveError)) throw error
+        warnings.push(error instanceof TrafficDetailMismatch
+          ? 'Os totais da conta foram atualizados. O detalhamento dos anúncios da Meta divergiu e segue aguardando confirmação.'
+          : 'Os totais da conta foram atualizados. ' + error.message)
       }
     }
     if (verifiedDetails) {

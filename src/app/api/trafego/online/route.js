@@ -5,10 +5,11 @@ import { livePeriod, readLiveTraffic, TrafficLiveError } from '@/lib/trafficLive
 export const maxDuration = 60
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization' }
 export async function POST(request) {
+  let admin = false
   try {
     const db = trafficDb(), user = await trafficUser(request, db)
     if (!user) return Response.json({ error: 'Entre na sua conta.' }, { status: 401, headers })
-    const admin = user.email === TRAFFIC_ADMIN
+    admin = user.email === TRAFFIC_ADMIN
     if (!admin && !await loadTrafficAccess(db, user.id)) return Response.json({ error: 'Seu acesso a relatórios está inativo.' }, { status: 403, headers })
     let body
     try { body = await request.json() } catch { throw new TrafficLiveError('Pedido inválido.', 400) }
@@ -24,9 +25,13 @@ export async function POST(request) {
     if (!account.data) return Response.json({ error: 'Conta não disponível.' }, { status: 403, headers })
     const data = await readLiveTraffic({ accountId: account.data.meta_account_id, from, to, details: body.details !== false, fallbackToSummary: true,
       token: process.env.META_ADS_ACCESS_TOKEN, version: process.env.TRAFFIC_META_GRAPH_VERSION || 'v25.0' })
-    return Response.json({ ...data, client_id: account.data.id }, { headers })
+    return Response.json({ ...data, warnings: admin ? data.warnings : [], client_id: account.data.id }, { headers })
   } catch (error) {
     // No raw provider responses, bearer tokens or ad-account credentials in logs/responses.
-    return Response.json({ error: error instanceof TrafficLiveError ? error.message : 'Não foi possível atualizar agora. Seus dados anteriores foram mantidos.' }, { status: error instanceof TrafficLiveError ? error.status : 500, headers })
+    const status = error instanceof TrafficLiveError ? error.status : 500
+    const message = error instanceof TrafficLiveError && (admin || status === 400)
+      ? error.message
+      : 'A atualização do relatório ainda não está disponível.'
+    return Response.json({ error: message }, { status, headers })
   }
 }
