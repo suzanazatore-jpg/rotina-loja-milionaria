@@ -613,10 +613,13 @@
 .campaign-step-action { color: var(--journey-gold); font-size: 10px; font-weight: 900; text-transform: uppercase; }
 .is-done .campaign-step-action { color: #58c98e; }
 .campaign-journey-tip { display: flex; align-items: flex-start; gap: 11px; margin: 0 14px 14px; padding: 14px; border: 1px solid color-mix(in srgb, var(--journey-gold) 32%, var(--journey-border)); border-radius: 13px; background: color-mix(in srgb, var(--journey-gold) 8%, var(--journey-card)); color: var(--journey-gold); }
+.campaign-phase > .copy-text-actions { padding: 0 12px 12px; }
+.campaign-journey-tip > div { flex: 1; min-width: 0; }
 .campaign-journey-tip p { margin: 0; }
-.campaign-journey-tip strong, .campaign-journey-tip span { display: block; }
+.campaign-journey-tip .copy-text-actions { margin-top: 8px; color: var(--journey-text); }
+.campaign-journey-tip strong, .campaign-journey-tip p > span { display: block; }
 .campaign-journey-tip strong { color: var(--journey-text); font-size: 12px; }
-.campaign-journey-tip span { margin-top: 4px; color: var(--journey-muted); font-size: 11px; line-height: 1.45; }
+.campaign-journey-tip p > span { margin-top: 4px; color: var(--journey-muted); font-size: 11px; line-height: 1.45; }
 .campaign-journey-error { margin: 0 14px 12px; color: #e27575; font-size: 11px; }
 .campaign-journey footer { display: flex; gap: 9px; padding: 14px; border-top: 1px solid var(--journey-border); }
 .campaign-journey footer a, .campaign-journey footer button { flex: 1; box-sizing: border-box; min-height: 42px; display: grid; place-items: center; border-radius: 10px; font-size: 12px; font-weight: 900; text-decoration: none; cursor: pointer; }
@@ -832,8 +835,8 @@
 .interactive-calendar-detail small { font-size: 9px; font-weight: 900; letter-spacing: .08em; }
 .interactive-calendar-detail strong { font-size: 12px; margin-top: 4px; }
 .interactive-calendar-script { display: grid; gap: 10px; margin-top: 12px; color: var(--script-text); }
-.interactive-calendar-script-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; font-size: 12px; }
-.interactive-calendar-action .interactive-calendar-copy-button { min-height: 44px; padding-inline: 14px; font-size: 13px; }
+.copy-text-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; font-size: 12px; }
+.copy-text-actions > .copy-text-button { min-height: 44px; padding: 7px 14px; border: 1px solid var(--premium-line); border-radius: 9px; background: var(--premium-paper); color: var(--premium-ink); font-size: 13px; font-weight: 800; cursor: pointer; }
 .interactive-calendar-script-section {
   display: grid;
   gap: 10px;
