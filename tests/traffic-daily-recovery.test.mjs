@@ -92,3 +92,28 @@ test('records the failure and preserves stored metrics if the Meta total does no
   assert.equal(db.data.traffic_metric_snapshots.length, 0)
   assert.equal(db.data.traffic_collection_runs[0].status, 'failed')
 })
+
+test('confirms dates individually and saves only the day verified in a partial Meta period', async () => {
+  const existing = recentRows('2026-12-02')
+  existing.at(-2).impressions = null
+  const db = memory(existing)
+  const requested = []
+  const result = await runTrafficDailyRecovery(db, allRows, { now, reader: async args => {
+    requested.push([args.from, args.to])
+    const response = accountResult(args)
+    if (args.from !== args.to) {
+      response.snapshot.payload.daily = [daily('2026-12-01', 10, 100), daily('2026-12-02', 0, null)]
+    } else if (args.from === '2026-12-02') {
+      response.snapshot.payload.daily = [daily(args.from, 0, null)]
+      response.snapshot.payload.totals = { impressions: null, amount_spent: { value: 0, unit: 'BRL' } }
+    }
+    return response
+  } })
+  assert.deepEqual(requested, [['2026-12-01', '2026-12-02'], ['2026-12-01', '2026-12-01'], ['2026-12-02', '2026-12-02']])
+  assert.equal(result.status, 'partial')
+  assert.equal(result.accounts[0].days, 1)
+  assert.equal(db.data.traffic_daily_metrics.at(-2).impressions, 100)
+  assert.equal(db.data.traffic_daily_metrics.at(-1).impressions, null)
+  assert.equal(db.data.traffic_metric_snapshots[0].period_start, '2026-12-01')
+  assert.equal(db.data.traffic_metric_snapshots.length, 1)
+})

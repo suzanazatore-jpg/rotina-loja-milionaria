@@ -47,7 +47,7 @@ export async function runTrafficDailyRecovery(db, allRows, {
   for (let index = 0; index < targets.length; index += 3) {
     if (Date.now() >= deadline || results.some(result => result.rateLimited)) break
     const batch = await Promise.all(targets.slice(index, index + 3).map(target =>
-      recoverAccount(db, target, end, reader, env)))
+      recoverAccount(db, target, end, reader, env, deadline)))
     results.push(...batch)
   }
   const saved = results.filter(result => result.status === 'saved').length
@@ -58,23 +58,54 @@ export async function runTrafficDailyRecovery(db, allRows, {
   return { status, accounts_expected: targets.length, accounts_saved: saved, ...details }
 }
 
-async function recoverAccount(db, { account, byDate, missing }, end, reader, env) {
-  const from = missing[0], to = missing.at(-1)
-  try {
-    const { snapshot } = await reader({ accountId: account.meta_account_id, from, to, details: false,
-      token: env.META_ADS_ACCESS_TOKEN, version: env.TRAFFIC_META_GRAPH_VERSION || 'v25.0' })
-    const { daily, totals } = snapshot.payload
-    const rows = daily.map(row => ({ ...normalizeEntity(row), metric_date: row.metric_date }))
-    const total = normalizeEntity(totals)
-    const count = (Date.parse(to) - Date.parse(from)) / dayMs + 1
-    if (snapshot.meta_account_id !== account.meta_account_id || snapshot.period_start !== from || snapshot.period_end !== to
-      || rows.length !== count || new Set(rows.map(row => row.metric_date)).size !== count
-      || rows.some(row => !/^\d{4}-\d{2}-\d{2}$/.test(row.metric_date) || row.metric_date < from || row.metric_date > to
-        || row.spend == null || row.impressions == null)
-      || totals?.amount_spent?.unit !== 'BRL' || total.spend == null || total.impressions == null
-      || Math.abs(rows.reduce((sum, row) => sum + row.spend, 0) - total.spend) > .05
-      || rows.reduce((sum, row) => sum + row.impressions, 0) !== total.impressions) {
+function confirmedRows(snapshot, accountId, from, to) {
+  const { daily, totals } = snapshot.payload
+  const rows = daily.map(row => ({ ...normalizeEntity(row), metric_date: row.metric_date }))
+  const total = normalizeEntity(totals)
+  const count = (Date.parse(to) - Date.parse(from)) / dayMs + 1
+  if (snapshot.meta_account_id !== accountId || snapshot.period_start !== from || snapshot.period_end !== to
+    || rows.length !== count || new Set(rows.map(row => row.metric_date)).size !== count
+    || rows.some(row => !/^\d{4}-\d{2}-\d{2}$/.test(row.metric_date) || row.metric_date < from || row.metric_date > to)
+    || totals?.amount_spent?.unit !== 'BRL') {
+    throw new TrafficLiveError('A Meta devolveu uma conta, moeda ou período diferente do solicitado.')
+  }
+
+  let complete = true
+  for (const [metric, tolerance] of [['spend', .05], ['impressions', 0]]) {
+    const known = rows.map(row => row[metric]).filter(value => value != null)
+    const sum = known.reduce((accumulator, value) => accumulator + value, 0)
+    const hasTotal = total[metric] != null
+    const hasAllDays = known.length === count
+    if (hasTotal && (sum - total[metric] > tolerance || (hasAllDays && total[metric] - sum > tolerance))) {
       throw new TrafficLiveError('A Meta devolveu dados que não conferem para o período solicitado.')
+    }
+    complete &&= hasTotal && hasAllDays
+  }
+  return complete ? rows : null
+}
+
+async function recoverAccount(db, { account, byDate, missing }, end, reader, env, deadline) {
+  const from = missing[0], to = missing.at(-1)
+  const readPeriod = (start, finish) => reader({ accountId: account.meta_account_id, from: start, to: finish,
+    details: false, token: env.META_ADS_ACCESS_TOKEN, version: env.TRAFFIC_META_GRAPH_VERSION || 'v25.0' })
+  try {
+    const { snapshot } = await readPeriod(from, to)
+    const rows = confirmedRows(snapshot, account.meta_account_id, from, to)
+    const verifiedReads = rows ? [{ snapshot, rows }] : []
+    let rateLimited = false
+    if (!rows && from !== to) {
+      // Verify dates individually when an incomplete interval cannot confirm its totals.
+      for (const date of missing) {
+        if (Date.now() >= deadline) break
+        try {
+          const { snapshot: day } = await readPeriod(date, date)
+          const dayRows = confirmedRows(day, account.meta_account_id, date, date)
+          if (dayRows) verifiedReads.push({ snapshot: day, rows: dayRows })
+        } catch (error) {
+          if (!(error instanceof TrafficLiveError)) throw error
+          if (error.status === 429) { rateLimited = true; break }
+        }
+      }
     }
 
     const active = checked(await db.from('traffic_clients').select('meta_account_id')
@@ -83,7 +114,9 @@ async function recoverAccount(db, { account, byDate, missing }, end, reader, env
       throw new TrafficLiveError('O cadastro da conta mudou durante a coleta.')
     }
     const snapshots = []
-    for (const row of rows.filter(row => missing.includes(row.metric_date))) {
+    const confirmed = verifiedReads.flatMap(read => read.rows.filter(row => missing.includes(row.metric_date))
+      .map(row => ({ row, snapshot: read.snapshot })))
+    for (const { row, snapshot } of confirmed) {
       const previous = byDate.get(row.metric_date)
       const update = { spend: row.spend, impressions: row.impressions, clicks: row.clicks,
         ctr: row.ctr, cpc: row.cpc, leads: row.leads, messages: row.messages, purchases: row.purchases,
@@ -107,7 +140,7 @@ async function recoverAccount(db, { account, byDate, missing }, end, reader, env
       const [written] = checked(await write.select('clicks,leads,messages,purchases,frequency'))
       if (written) {
         // Store only days this job filled, leaving other dates and detailed snapshots alone.
-        const day = { ...daily.find(item => item.metric_date === row.metric_date), ...written, link_click: written.clicks }
+        const day = { ...snapshot.payload.daily.find(item => item.metric_date === row.metric_date), ...written, link_click: written.clicks }
         snapshots.push({ ...snapshot, period_start: row.metric_date, period_end: row.metric_date,
           payload: { totals: day, daily: [day], campaigns: [], adsets: [], ads: [], details_complete: false } })
       }
@@ -117,9 +150,12 @@ async function recoverAccount(db, { account, byDate, missing }, end, reader, env
     }))
     const verified = checked(await db.from('traffic_daily_metrics').select('metric_date,data_status,spend,impressions')
       .eq('client_id', account.id).gte('metric_date', from).lte('metric_date', end))
-    const confirmed = new Set(verified.filter(isConfirmed).map(row => row.metric_date))
-    const days = missing.filter(date => confirmed.has(date)).length
-    return { meta_account_id: account.meta_account_id, status: days === missing.length ? 'saved' : 'partial', from, to, days }
+    const confirmedDates = new Set(verified.filter(isConfirmed).map(row => row.metric_date))
+    const days = missing.filter(date => confirmedDates.has(date)).length
+    const result = { meta_account_id: account.meta_account_id, status: days === missing.length ? 'saved' : 'partial', from, to, days }
+    if (rateLimited) result.rateLimited = true
+    if (days < missing.length) result.reason = 'A Meta não confirmou investimento e impressões de todos os dias.'
+    return result
   } catch (error) {
     return { meta_account_id: account.meta_account_id, status: 'failed', from, to,
       reason: error instanceof TrafficLiveError ? error.message : 'Não foi possível confirmar a gravação.',

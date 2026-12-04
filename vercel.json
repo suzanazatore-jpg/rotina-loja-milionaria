@@ -1,6 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "node scripts/traffic-production-preflight.mjs && npm run build",
   "regions": ["gru1"],
   "crons": [
     { "path": "/api/cron/trafego/coletar", "schedule": "35 10 * * *" },
