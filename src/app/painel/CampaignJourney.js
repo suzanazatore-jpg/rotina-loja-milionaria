@@ -5,6 +5,7 @@ import AppIcon from '@/app/components/AppIcon'
 import MonthlyPdfButton from '@/app/components/MonthlyPdfButton'
 import { normalizarPlanoCampanha } from '@/lib/campaignPlan'
 import { supabase } from '@/lib/supabase'
+import CopyTextButton from './CopyTextButton'
 
 export default function CampaignJourney({ item, userId, cores, ouro, ouroGrad, onDownload }) {
   const plano = useMemo(() => normalizarPlanoCampanha(item?.plano_interativo, { preencherPadrao: false }), [item?.plano_interativo])
@@ -95,6 +96,13 @@ export default function CampaignJourney({ item, userId, cores, ouro, ouroGrad, o
         const totalFase = fase.etapas.length
         const feitasFase = fase.etapas.filter(etapa => concluidas.has(etapa.id)).length
         const faseConcluida = totalFase > 0 && feitasFase === totalFase
+        const textoFase = [
+          fase.titulo,
+          fase.periodo,
+          fase.descricao,
+          ...fase.etapas.map((etapa, indice) => [`${indice + 1}. ${etapa.titulo}`, etapa.descricao].filter(Boolean).join('\n')),
+          fase.orientacao && `Orientação da Suzana\n${fase.orientacao}`,
+        ].filter(Boolean).join('\n\n')
 
         return <section key={fase.id} className={`campaign-phase${faseConcluida ? ' is-done' : ''}`}>
           <header className="campaign-phase-header">
@@ -120,13 +128,20 @@ export default function CampaignJourney({ item, userId, cores, ouro, ouroGrad, o
           </div>}
 
           {fase.orientacao && <aside className="campaign-phase-tip"><AppIcon name="assistant" size={18} /><p><strong>Orientação da Suzana</strong><span>{fase.orientacao}</span></p></aside>}
+          <CopyTextButton text={textoFase} label="Copiar fase" accessibleLabel={`Copiar fase: ${fase.titulo}`} />
         </section>
       })}
     </div>
 
     {erro && <p className="campaign-journey-error" role="alert">{erro}</p>}
 
-    {plano.orientacao && <aside className="campaign-journey-tip"><AppIcon name="assistant" size={20} /><p><strong>Orientação geral da Suzana</strong><span>{plano.orientacao}</span></p></aside>}
+    {plano.orientacao && <aside className="campaign-journey-tip">
+      <AppIcon name="assistant" size={20} />
+      <div>
+        <p><strong>Orientação geral da Suzana</strong><span>{plano.orientacao}</span></p>
+        <CopyTextButton text={plano.orientacao} label="Copiar orientação" />
+      </div>
+    </aside>}
 
     {item.arquivo_url && <footer><a href={item.arquivo_url} target="_blank" rel="noopener noreferrer">Ver PDF completo do mês</a></footer>}
   </article>
