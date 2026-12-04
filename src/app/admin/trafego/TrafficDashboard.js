@@ -1,11 +1,12 @@
 'use client'
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {numeric, previousRange, rangeTotals, selectTrafficSnapshot} from '@/lib/trafficReportModel'
+import {numeric, previousRange, rangeTotals} from '@/lib/trafficReportModel'
 import './traffic-dashboard.css'
 import TrafficCreatives from './TrafficCreatives'
 import TrafficCreativeImage from './TrafficCreativeImage'
 import {trafficPeriodEntities} from '@/lib/trafficPeriodEntities'
 import useTrafficLive from '@/lib/useTrafficLive'
+import useTrafficPeriod from '@/lib/useTrafficPeriod'
 const num=n=>n==null?'—':Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2})
 const money=(n,currency='BRL')=>n==null?'—':Number(n).toLocaleString('pt-BR',{style:'currency',currency})
 const day=s=>s?.slice(0,10).split('-').reverse().join('/')||'—'
@@ -24,7 +25,7 @@ function Trend({rows,field,label}){
 function EntityTable({rows,title,currency,images=false,onSelect}){
  return <section className="td-panel"><h2>{title}</h2>{!rows.length?<p className="tr-muted">Nenhum registro coletado para este período.</p>:<div className="td-scroll"><table><thead><tr><th>{images?'Anúncio / criativo':'Nome'}</th><th>Resultado</th><th>Custo por resultado</th><th>Investimento</th><th>Alcance</th><th>Impressões</th><th>CTR do link</th><th>CPC do link</th><th>CPM</th><th>Frequência</th>{images&&<><th>Vídeo 25%</th><th>Vídeo 50%</th><th>Vídeo 75%</th><th>Vídeo 100%</th></>}</tr></thead><tbody>{rows.map(r=><tr key={r.id}><td><button type="button" className="tr-entity-name" onClick={()=>onSelect(r)}>{images&&<TrafficCreativeImage ad={r}/>}<span>{r.name}<small>{r.objective||r.status||'Ver detalhes'}</small></span></button></td><td>{num(r.results)}<small>{r.result_label||'Evento não informado'}</small></td><td>{money(r.cost,currency)}<small>{r.cost_label}</small></td><td>{money(r.spend,currency)}</td><td>{num(r.reach)}</td><td>{num(r.impressions)}</td><td>{format(r.ctr,'percent')}</td><td>{money(r.cpc,currency)}</td><td>{money(r.cpm,currency)}</td><td>{num(r.frequency)}</td>{images&&['video_25','video_50','video_75','video_100'].map(k=><td key={k}>{num(r[k])}</td>)}</tr>)}</tbody></table></div>}</section>
 }
-export default function TrafficDashboard({accounts=[],metrics:savedMetrics=[],snapshots:savedSnapshots=[],reports=[],clients=[],initialReport=null,onRefresh}){
+export default function TrafficDashboard({accounts=[],reports=[],clients=[],initialReport=null,onRefresh}){
  const [accountId,setAccountId]=useState(initialReport?.client_id||''),[clientId,setClientId]=useState(''),[from,setFrom]=useState(initialReport?.period_start||''),[to,setTo]=useState(initialReport?.period_end||''),[compare,setCompare]=useState(true),[query,setQuery]=useState(''),[settings,setSettings]=useState(false),[visible,setVisible]=useState(CARDS.map(c=>c[0])),[detail,setDetail]=useState(null),[busy,setBusy]=useState(false)
  const dialogRef=useRef(null)
  useEffect(()=>{if(!detail)return;const previous=document.activeElement;function key(event){if(event.key==='Escape')setDetail(null);if(event.key==='Tab'){const nodes=dialogRef.current?.querySelectorAll('button,a[href]');if(!nodes?.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}}}document.addEventListener('keydown',key);return()=>{document.removeEventListener('keydown',key);previous?.focus()}},[detail])
@@ -32,30 +33,56 @@ export default function TrafficDashboard({accounts=[],metrics:savedMetrics=[],sn
  const account=available.find(a=>a.id===accountId)||available[0]
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date())
  const start=from||today.slice(0,7)+'-01', end=to||today
- const valid=/^\d{4}-\d{2}-\d{2}$/.test(start||'')&&/^\d{4}-\d{2}-\d{2}$/.test(end||'')&&start<=end
- const live=useTrafficLive({account,from:start,to:end,compare,valid})
- const snapshots=useMemo(()=>[...savedSnapshots.filter(s=>!live.snapshots.some(l=>l.meta_account_id===s.meta_account_id&&l.period_start===s.period_start&&l.period_end===s.period_end)),...live.snapshots],[savedSnapshots,live.snapshots])
- const metrics=useMemo(()=>{const map=new Map(savedMetrics.map(r=>[r.client_id+':'+r.metric_date,r]));for(const s of live.snapshots)for(const r of s.payload.daily)map.set(account?.id+':'+r.metric_date,{...r,client_id:account?.id,data_status:'ok',pulled_at:s.collected_at});return [...map.values()]},[savedMetrics,live.snapshots,account?.id])
- const snapshot=selectTrafficSnapshot(snapshots,account?.meta_account_id,start,end)
- const accountRows=useMemo(()=>metrics.filter(m=>m.client_id===account?.id).sort((a,b)=>a.metric_date.localeCompare(b.metric_date)),[metrics,account?.id])
- const rows=accountRows.filter(r=>valid&&r.metric_date>=start&&r.metric_date<=end&&r.data_status==='ok')
- const previous=valid?previousRange(start,end):null
- const entities=useMemo(()=>trafficPeriodEntities(snapshots,account?.meta_account_id,start,end),[snapshots,account?.meta_account_id,start,end])
- const pastSnapshot=previous?selectTrafficSnapshot(snapshots,account?.meta_account_id,previous.from,previous.to):null
- const pastEntities=previous?trafficPeriodEntities(snapshots,account?.meta_account_id,previous.from,previous.to):null
- const current=valid?rangeTotals(accountRows,start,end,snapshot,entities):{}, past=previous?rangeTotals(accountRows,previous.from,previous.to,pastSnapshot,pastEntities):{}
+ const previous = previousRange(start, end)
+ const valid = /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end)
+  && end <= today && previous?.days <= 93
+ const saved = useTrafficPeriod({clientId:account?.id,from:start,to:end,compare,valid})
+ const live = useTrafficLive({account,from:start,to:end,compare,valid})
+ const snapshot = live.snapshots[0] || saved.data?.current?.snapshot
+ const previousSnapshot = live.snapshots[1] || saved.data?.previous?.snapshot
+ const accountRows = useMemo(() => {
+  const map = new Map((saved.data?.metrics || []).map(row => [row.metric_date, row]))
+  for (const snapshot of live.snapshots) {
+   for (const row of snapshot.payload.daily) {
+    map.set(row.metric_date, {...row, client_id:account?.id, data_status:'ok', pulled_at:snapshot.collected_at})
+   }
+  }
+  return [...map.values()].sort((a,b) => a.metric_date.localeCompare(b.metric_date))
+ }, [saved.data, live.snapshots, account?.id])
+ const rows = accountRows.filter(row => valid && row.metric_date >= start && row.metric_date <= end && row.data_status === 'ok')
+ const archived = saved.data?.current?.entities
+ const entities = useMemo(() => {
+  if (!live.snapshots.length && archived) return archived
+  const selected = trafficPeriodEntities(live.snapshots, account?.meta_account_id, start, end)
+  if (!archived?.ads.length) return selected
+  const archivedAds = new Map(archived.ads.map(ad => [ad.id, ad]))
+  return {...selected, ads:selected.ads.map(ad => {
+   const images = [...new Set([...ad.image_urls, ...(archivedAds.get(ad.id)?.image_urls || [])])]
+   return {...ad, image_url:images[0] || ad.image_url, image_urls:images}
+  })}
+ }, [archived, live.snapshots, account?.meta_account_id, start, end])
+ const current = valid ? rangeTotals(accountRows, start, end, snapshot, entities) : {}
+ const past = valid && compare ? rangeTotals(accountRows, previous.from, previous.to, previousSnapshot, saved.data?.previous?.entities) : {}
  const currency=snapshot?.payload?.totals?.amount_spent?.unit||'BRL'
  const exact=valid&&entities.complete
  const entityRows=kind=>valid?(entities[kind]||[]).filter(r=>r.name.toLowerCase().includes(query.toLowerCase())):[]
  const campaigns=entityRows('campaigns'),adsets=entityRows('adsets'),ads=entityRows('ads')
- const accountReports=reports.filter(r=>r.client_id===account?.id&&r.period_start>=start&&r.period_end<=end)
- function preset(days){setDetail(null);const e=new Date(today+'T12:00:00Z'),s=new Date(e);if(days==='snapshot'){const collected=selectTrafficSnapshot(savedSnapshots,account?.meta_account_id);setFrom(collected?.period_start||'');setTo(collected?.period_end||'');return}if(days==='yesterday'){e.setUTCDate(e.getUTCDate()-1);s.setTime(+e)}else if(days==='month'){s.setUTCDate(1)}else if(days>1){e.setUTCDate(e.getUTCDate()-1);s.setTime(+e);s.setUTCDate(s.getUTCDate()-days+1)};setFrom(s.toISOString().slice(0,10));setTo(e.toISOString().slice(0,10))}
+ const published = reports.filter(report => report.client_id === account?.id)
+ const accountReports = published.filter(report => report.period_start >= start && report.period_end <= end)
+ const selectedReport = accountReports.find(report => report.period_start === start && report.period_end === end)
+ function chooseReport(id) {
+  const report = published.find(item => item.id === id)
+  setFrom(report?.period_start || '')
+  setTo(report?.period_end || '')
+  setDetail(null)
+ }
+ function preset(days){setDetail(null);const e=new Date(today+'T12:00:00Z'),s=new Date(e);if(days==='snapshot'){const collected=saved.data?.latest;setFrom(collected?.period_start||'');setTo(collected?.period_end||'');return}if(days==='yesterday'){e.setUTCDate(e.getUTCDate()-1);s.setTime(+e)}else if(days==='month'){s.setUTCDate(1)}else if(days>1){e.setUTCDate(e.getUTCDate()-1);s.setTime(+e);s.setUTCDate(s.getUTCDate()-days+1)};setFrom(s.toISOString().slice(0,10));setTo(e.toISOString().slice(0,10))}
  if(!account)return <section className="traffic-dashboard td-panel"><h1>Meus relatórios</h1><p>Nenhuma conta liberada. Os relatórios aparecerão após a aprovação e vinculação pela Suzana.</p></section>
- return <div className="traffic-dashboard tr-report"><header className="td-heading"><div><p>CENTRAL DE TRÁFEGO · SUZANA ZATORRE</p><h1>Dashboard de {account.name}</h1><span>Meta Ads · Conta {account.meta_account_id}</span></div><div className="tr-toolbar"><span className="td-badge">ACESSO INDIVIDUAL</span><button disabled={busy||live.status==='loading'} onClick={async()=>{setBusy(true);live.refresh();try{await onRefresh?.()}finally{setBusy(false)}}}>{busy||live.status==='loading'?'Atualizando…':'↻ Atualizar dados'}</button><button onClick={()=>window.print()}>Imprimir relatório</button></div></header>
- <div aria-live="polite" className="td-notice">{live.status==='loading'?'Consultando dados atualizados na Meta…':live.status==='success'?'Conectado à Meta · Atualizado em '+new Date(live.snapshots[0].collected_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):live.status==='error'?live.error+' Exibindo a última coleta disponível.':''}{live.warnings.map(w=><p key={w}>{w}</p>)}</div>
- <section className="td-filters">{!!clients.length&&<label>Cliente aprovado<select value={clientId} onChange={e=>{setClientId(e.target.value);setAccountId('');setFrom('');setTo('')}}><option value="">Todos os aprovados</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}<label>Conta de anúncios<select aria-label="Conta de anúncios" value={account.id} onChange={e=>{setAccountId(e.target.value);if(!initialReport||initialReport.client_id){setFrom('');setTo('')}setDetail(null)}}>{available.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>De<input type="date" value={valid?start:''} onChange={e=>setFrom(e.target.value)}/></label><label>Até<input type="date" value={end} onChange={e=>setTo(e.target.value)}/></label><div className="td-presets">{[[1,'Hoje'],['yesterday','Ontem'],[7,'7 dias'],[15,'15 dias'],[30,'30 dias'],['month','Mês'],['snapshot','Período coletado']].map(([v,l])=><button key={v} onClick={()=>preset(v)}>{l}</button>)}</div><label className="tr-checkbox"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)}/>Comparar período anterior</label><button onClick={()=>setSettings(!settings)} aria-expanded={settings}>Selecionar métricas</button></section>
+ return <div className="traffic-dashboard tr-report"><header className="td-heading"><div><p>CENTRAL DE TRÁFEGO · SUZANA ZATORRE</p><h1>Dashboard de {account.name}</h1><span>Meta Ads · Conta {account.meta_account_id}</span></div><div className="tr-toolbar"><span className="td-badge">ACESSO INDIVIDUAL</span><button disabled={busy||live.status==='loading'} onClick={async()=>{setBusy(true);saved.refresh();live.refresh();try{await onRefresh?.()}finally{setBusy(false)}}}>{busy||live.status==='loading'?'Atualizando…':'↻ Atualizar dados'}</button><button onClick={()=>window.print()}>Imprimir relatório</button></div></header>
+ <div aria-live="polite" className="td-notice">{live.status==='loading'?'Consultando dados atualizados na Meta…':live.status==='success'?'Conectado à Meta · Atualizado em '+new Date(live.snapshots[0].collected_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):live.status==='error'?live.error+' Exibindo a última coleta disponível.':''}{live.warnings.map(w=><p key={w}>{w}</p>)}{saved.loading&&<p>Carregando os dados salvos deste período…</p>}{saved.error&&<p role="alert">{saved.error}</p>}</div>
+ <section className="td-filters">{!!clients.length&&<label>Cliente aprovado<select value={clientId} onChange={e=>{setClientId(e.target.value);setAccountId('');setFrom('');setTo('')}}><option value="">Todos os aprovados</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}<label>Conta de anúncios<select aria-label="Conta de anúncios" value={account.id} onChange={e=>{setAccountId(e.target.value);setDetail(null)}}>{available.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>{!!published.length&&<label>Relatório publicado<select value={selectedReport?.id||''} onChange={e=>chooseReport(e.target.value)}><option value="">Personalizar período</option>{published.map(report=><option key={report.id} value={report.id}>{day(report.period_start)} a {day(report.period_end)}</option>)}</select></label>}<label>De<input type="date" value={start} onChange={e=>setFrom(e.target.value)}/></label><label>Até<input type="date" value={end} onChange={e=>setTo(e.target.value)}/></label><div className="td-presets">{[[1,'Hoje'],['yesterday','Ontem'],[7,'7 dias'],[15,'15 dias'],[30,'30 dias'],['month','Mês'],['snapshot','Período coletado']].map(([v,l])=><button key={v} disabled={v==='snapshot'&&!saved.data?.latest} onClick={()=>preset(v)}>{l}</button>)}</div><label className="tr-checkbox"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)}/>Comparar período anterior</label><button onClick={()=>setSettings(!settings)} aria-expanded={settings}>Selecionar métricas</button></section>
  {settings&&<section className="td-panel tr-metric-picker">{CARDS.map(([key,label])=><label key={key}><input type="checkbox" checked={visible.includes(key)} onChange={e=>setVisible(e.target.checked?[...visible,key]:visible.filter(k=>k!==key))}/>{label}</label>)}</section>}
- {!valid?<p role="alert">Informe um período válido.</p>:<><p className="td-notice">{day(start)} a {day(end)}{compare&&previous&&` · Comparação: ${day(previous.from)} a ${day(previous.to)}`}<br/>{snapshot?.collected_at?'Última coleta: '+new Date(snapshot.collected_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Coleta pendente'} · {current.days}/{current.expected} dias com dados.</p><section className="td-cards">{CARDS.filter(c=>visible.includes(c[0])).map(([key,label,type])=><article className="td-card" key={key}><small>{label}</small><strong>{format(current[key],type,currency)}</strong>{compare&&<Compare current={current.days===current.expected?current[key]:null} previous={past.days===past.expected?past[key]:null} inverse={['cpc','cpm'].includes(key)}/>}<span>{['reach','frequency'].includes(key)&&current[key]==null?'Disponível somente para o período integral coletado':current[key]==null?'Não informado pela fonte':current.metric_notes?.[key]|| (current.days<current.expected?'Período com cobertura parcial':'')}</span></article>)}</section>
+ {!valid?<p role="alert">Selecione um período de até 93 dias, sem datas futuras.</p>:<><p className="td-notice">{day(start)} a {day(end)}{compare&&previous&&` · Comparação: ${day(previous.from)} a ${day(previous.to)}`}<br/>{snapshot?.collected_at?'Última coleta: '+new Date(snapshot.collected_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Coleta pendente'} · {current.days}/{current.expected} dias com dados.</p><section className="td-cards">{CARDS.filter(c=>visible.includes(c[0])).map(([key,label,type])=><article className="td-card" key={key}><small>{label}</small><strong>{format(current[key],type,currency)}</strong>{compare&&<Compare current={current.days===current.expected?current[key]:null} previous={past.days===past.expected?past[key]:null} inverse={['cpc','cpm'].includes(key)}/>}<span>{['reach','frequency'].includes(key)&&current[key]==null?'Disponível somente para o período integral coletado':current[key]==null?'Não informado pela fonte':current.metric_notes?.[key]|| (current.days<current.expected?'Período com cobertura parcial':'')}</span></article>)}</section>
  <section className="td-charts"><article className="td-panel"><h2>Investimento ao longo do tempo</h2><Trend rows={rows} field="spend" label="Investimento por dia"/></article><article className="td-panel"><h2>Cliques no link ao longo do tempo</h2><Trend rows={rows} field="clicks" label="Cliques no link por dia"/></article></section>
  <section className="td-panel"><div className="td-table-heading"><h2>Campanhas e anúncios</h2><input placeholder="Buscar por nome…" aria-label="Buscar campanhas e anúncios" value={query} onChange={e=>setQuery(e.target.value)}/></div><p>O resultado e seu custo acompanham o evento de cada campanha. CTR e CPC desta visão usam cliques no link.</p>{!exact&&<p className="td-notice">Detalhamento disponível para {entities.days} de {entities.expected} dias deste intervalo. {entities.days?'Os registros abaixo são parciais; o ranking aguarda a coleta completa.':'A coleta de campanhas, conjuntos e anúncios para estas datas ainda está pendente.'}</p>}</section>
  <EntityTable title="Campanhas em destaque" rows={campaigns} currency={currency} onSelect={setDetail}/><TrafficCreatives key={account.id} ads={exact?ads:[]} campaigns={campaigns} currency={currency} onSelect={setDetail} exact={exact}/><EntityTable title="Conjuntos de anúncios" rows={adsets} currency={currency} onSelect={setDetail}/><EntityTable title="Anúncios em destaque" rows={ads} currency={currency} images onSelect={setDetail}/>

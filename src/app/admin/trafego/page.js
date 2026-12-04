@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import TrafficDashboard from './TrafficDashboard'
@@ -21,7 +21,7 @@ export default function TrafficOffice({management=false}){
  const [loading,setLoading]=useState(true)
  const [error,setError]=useState('')
  const [clients,setClients]=useState([])
- const [bundle,setBundle]=useState({accounts:[],metrics:[],snapshots:[],reports:[],clients:[]})
+ const [bundle,setBundle]=useState({accounts:[],reports:[],clients:[]})
  const [view,setView]=useState('report')
  const [businesses,setBusinesses]=useState([])
  const [metrics,setMetrics]=useState([])
@@ -34,12 +34,13 @@ export default function TrafficOffice({management=false}){
  const [saving,setSaving]=useState(false)
  const [actionError,setActionError]=useState('')
 
- async function load(){
+ const load=useCallback(async()=>{
   const {data:{session}}=await supabase.auth.getSession()
   const response=await fetch('/api/trafego',{headers:{Authorization:`Bearer ${session?.access_token}`},cache:'no-store'})
   const payload=await response.json()
   if(!response.ok){setError(payload.error);return}
   setBundle(payload)
+  if(!management){setError('');return}
   const [a,b,m,g,r]=await Promise.all([
    supabase.from('traffic_clients').select('id,name,meta_account_id,mcp_status,business_id').order('name'),
    supabase.from('traffic_businesses').select('id,name').order('name'),
@@ -50,7 +51,7 @@ export default function TrafficOffice({management=false}){
   const errs=[a.error,b.error,m.error,g.error,r.error].filter(Boolean)
   if(errs.length){setError(errs.map(e=>e.message).join(' | '));return}
   setError('');setClients(a.data||[]);setBusinesses(b.data||[]);setMetrics(m.data||[]);setGoals(g.data||[]);setReports(r.data||[])
- }
+ },[management])
  useEffect(()=>{
   let mounted=true
   ;(async()=>{
@@ -61,7 +62,7 @@ export default function TrafficOffice({management=false}){
    setAuthorized(true);await load();if(mounted)setLoading(false)
   })()
   return ()=>{mounted=false}
- },[router])
+ },[router,load])
  const days=useMemo(()=>[...new Set(metrics.map(m=>m.metric_date))].sort().reverse(),[metrics])
  const activeDay=period||days[0]||''
  const daily=useMemo(()=>new Map(metrics.filter(m=>m.metric_date===activeDay).map(m=>[m.client_id,m])),[metrics,activeDay])
