@@ -831,7 +831,25 @@
 .interactive-calendar-detail small, .interactive-calendar-detail strong { display: block; }
 .interactive-calendar-detail small { font-size: 9px; font-weight: 900; letter-spacing: .08em; }
 .interactive-calendar-detail strong { font-size: 12px; margin-top: 4px; }
-.interactive-calendar-copy { white-space: pre-wrap; border-radius: 10px; padding: 12px; margin-top: 12px; font-size: 12px; line-height: 1.55; }
+.interactive-calendar-script { display: grid; gap: 10px; margin-top: 12px; color: var(--script-text); }
+.interactive-calendar-script-section {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--script-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--script-background);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.interactive-calendar-script-section h5 { margin: 0; font-size: 15px; font-weight: 800; line-height: 1.35; }
+.interactive-calendar-script-section p { margin: 0; white-space: pre-wrap; }
+.interactive-calendar-script-section .script-speech { border-inline-start: 2px solid var(--script-accent); padding-inline-start: 10px; }
+.interactive-calendar-script-section .script-sticker { font-weight: 650; }
+@media (max-width: 600px) {
+  .interactive-calendar-script-section { font-size: 15px; }
+  .interactive-calendar-script-section h5 { font-size: 16px; }
+}
 .interactive-calendar-action > footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
 .interactive-calendar-action > footer > div { display: flex; gap: 7px; margin-left: auto; }
 .interactive-calendar-action a, .interactive-calendar-action button, .interactive-calendar-pdf a, .interactive-calendar-pdf button { border: 1px solid var(--premium-line); border-radius: 9px; padding: 9px 11px; background: var(--premium-paper); color: var(--premium-ink); font-size: 11px; font-weight: 800; text-decoration: none; cursor: pointer; }
@@ -1004,7 +1022,7 @@
 .interactive-calendar-package-pdf { flex-wrap: wrap; }
 .interactive-calendar-package-pdf .monthly-pdf-control { flex: 1; }
 .campaign-step-copy, .routine-week-tasks button > span { min-width: 0; overflow-wrap: anywhere; }
-.interactive-calendar-action, .interactive-calendar-copy { min-width: 0; overflow-wrap: anywhere; }
+.interactive-calendar-action, .interactive-calendar-script-section { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .interactive-calendar-package .interactive-calendar-package-header { grid-template-columns: minmax(0, 1fr); }
   .interactive-calendar-package-side { width: 100%; display: flex; justify-content: space-between; }
