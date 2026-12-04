@@ -832,6 +832,8 @@
 .interactive-calendar-detail small { font-size: 9px; font-weight: 900; letter-spacing: .08em; }
 .interactive-calendar-detail strong { font-size: 12px; margin-top: 4px; }
 .interactive-calendar-script { display: grid; gap: 10px; margin-top: 12px; color: var(--script-text); }
+.interactive-calendar-script-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; font-size: 12px; }
+.interactive-calendar-action .interactive-calendar-copy-button { min-height: 44px; padding-inline: 14px; font-size: 13px; }
 .interactive-calendar-script-section {
   display: grid;
   gap: 10px;
