@@ -54,7 +54,7 @@ export async function reportData(db,user) {
       }
     }
   }
-  return { pending:false, accounts, reports, clients }
+  return { pending:false, accounts, reports, clients, showDiagnostics: admin }
 }
 
 export async function reportPeriodData(db, user, { clientId, from, to, compare }) {

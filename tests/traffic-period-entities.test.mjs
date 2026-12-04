@@ -9,3 +9,11 @@ test('fresh daily values replace old ones without duplication; other accounts ne
 test('missing dates remain incomplete, while a verified empty date is a complete zero-delivery day',()=>{assert.equal(trafficPeriodEntities([monthly],'a','2026-10-20','2026-10-22').complete,false);const s={...monthly,payload:{...monthly.payload,entity_daily_dates:['2026-10-20'],daily_ads:[]}};const d=trafficPeriodEntities([s],'a','2026-10-20','2026-10-20');assert.equal(d.complete,true);assert.deepEqual(d.ads,[])})
 test('an exact collected interval takes precedence over daily aggregation',()=>{assert.equal(trafficPeriodEntities([monthly],'a','2026-10-01','2026-10-22').ads[0].spend,900)})
 test('different result events cannot be ranked as the same conversion',()=>{const s={...monthly,payload:{...monthly.payload,daily_ads:[row('2026-10-21',10),{...row('2026-10-22',20),result_label:'Compra'}]}};const d=trafficPeriodEntities([s],'a','2026-10-21','2026-10-22');assert.equal(d.ads[0].results,null);assert.equal(d.ads[0].cost,null)})
+
+test('a snapshot with verified totals only does not claim to contain complete ad details', () => {
+ const summary = {meta_account_id:'a',period_start:'2026-10-10',period_end:'2026-10-10',
+  payload:{details_complete:false, totals:{spend:10},campaigns:[],adsets:[],ads:[]}}
+ const result = trafficPeriodEntities([summary],'a','2026-10-10','2026-10-10')
+ assert.equal(result.complete, false)
+ assert.equal(result.days, 0)
+})

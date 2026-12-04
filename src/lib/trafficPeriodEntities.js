@@ -32,7 +32,7 @@ function combine(raw) {
 
 export function trafficPeriodEntities(snapshots, accountId, from, to) {
   const expected = previousRange(from,to)?.days || 0
-  const matching = snapshots.filter(s => s.meta_account_id === accountId).slice().sort((a,b) => String(b.collected_at || '').localeCompare(String(a.collected_at || '')))
+  const matching = snapshots.filter(s => s.meta_account_id === accountId && s.payload?.details_complete !== false).slice().sort((a,b) => String(b.collected_at || '').localeCompare(String(a.collected_at || '')))
   const media = new Map()
   for (const s of matching) for (const ad of [...(s.payload?.ads || []), ...(s.payload?.daily_ads || [])]) {
     const normalized = normalizeEntity(ad), url = safeMedia(normalized.image_url)

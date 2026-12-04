@@ -26,7 +26,7 @@ export default function Traffic() {
       setSelectedReport(reports.find(report => report.id === params.get('report'))
         || (weekly && reports.find(report => report.period_type === 'weekly'
           && report.period_start === weekly.period_start && report.period_end === weekly.period_end))
-        || reports[0])
+        || null)
       setData(body)
       setError('')
     })
@@ -38,6 +38,7 @@ export default function Traffic() {
     {error ? <section role="alert"><p>{error}</p><button onClick={load}>Tentar novamente</button></section>
       : !data ? <p>Carregando seus relatórios…</p>
       : data.pending ? <section className="td-panel"><h1>Meus relatórios</h1><p>Seus relatórios aparecerão após a aprovação e vinculação da conta pela Suzana.</p></section>
-      : <TrafficDashboard key={selectedReport?.id || 'latest'} {...data} initialReport={selectedReport} onRefresh={load} />}
+      : <TrafficDashboard key={selectedReport?.id || 'latest'} {...data}
+          initialReport={selectedReport} initialAccountId={data.reports?.[0]?.client_id} onRefresh={load} />}
   </main>
 }

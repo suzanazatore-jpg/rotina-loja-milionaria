@@ -84,6 +84,18 @@ export function previousRange(from, to) {
   if (!Number.isFinite(days) || days < 1) return null
   return { from: new Date(+start - days * 86400000).toISOString().slice(0,10), to: new Date(+start - 86400000).toISOString().slice(0,10), days }
 }
+
+export function trafficDataFreshness(rows, from, to, snapshot) {
+  const reported = rows.filter(row => row.data_status === 'ok' && row.metric_date >= from && row.metric_date <= to)
+  const exact = snapshot?.period_start === from && snapshot?.period_end === to
+  const timestamps = reported.map(row => row.pulled_at)
+  if (reported.length && exact && snapshot.payload?.totals) timestamps.push(snapshot.collected_at)
+  const latest = Math.max(-Infinity, ...timestamps.map(value => Date.parse(value)).filter(Number.isFinite))
+  return {
+    updatedAt: Number.isFinite(latest) ? new Date(latest).toISOString() : null,
+    latestDay: reported.map(row => row.metric_date).sort().at(-1) || null,
+  }
+}
 // Only campaign rows contribute here: never add campaign, adset and ad totals together.
 // Missing events stay unknown; the note identifies a campaign sum instead of an account-wide total.
 export function campaignConversionTotals(campaigns = []) {
