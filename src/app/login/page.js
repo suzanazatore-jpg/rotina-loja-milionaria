@@ -44,7 +44,11 @@ export default function Login() {
     const emailNormalizado = email.trim().toLowerCase()
     setRememberLoginPreference(manterConectada)
     const { error } = await supabase.auth.signInWithPassword({ email: emailNormalizado, password: senha })
-    if (error) { setErro('E-mail ou senha incorretos.'); setCarregando(false) }
+    if (error) {
+      const semConexao = error.name === 'AuthRetryableFetchError' || error.status === 0 || (error.status >= 500) || /fetch|network|timeout/i.test(error.message || '')
+      setErro(semConexao ? 'Não foi possível conectar agora. Verifique sua internet e tente novamente em instantes.' : 'E-mail ou senha incorretos.')
+      setCarregando(false)
+    }
     else {
       storeLoginEmail(emailNormalizado, manterConectada)
       const next = new URLSearchParams(window.location.search).get('next')
