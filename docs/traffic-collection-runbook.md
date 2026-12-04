@@ -10,6 +10,8 @@ Os resultados online são apresentados na sessão aberta, com horário real da c
 
 A coleta é executada por tarefa do ChatGPT com os conectores Meta Ads e Supabase. Não é uma conexão direta da API Meta no servidor Vercel e não depende de o Chrome estar aberto. Falhas de conexão, limite de execução ou autorização devem ser registradas; nunca considerar uma execução futura garantida.
 
+Às 7h35 de Brasília, `/api/cron/trafego/coletar` complementa a coleta pelo servidor. A rotina tenta preencher lacunas dos últimos sete dias completos somente para contas ativas já cadastradas. Ela registra as contas em `traffic_collection_runs` com fonte `meta_api_daily_recovery`, preserva métricas gravadas durante a tentativa e depende das permissões de leitura vigentes na Marketing API.
+
 ## Escopo e segurança
 
 - Carregar `traffic_clients` ativos do projeto Supabase existente. O cadastro do aplicativo é a lista autorizada; não cadastrar novas contas por descoberta da Meta.
