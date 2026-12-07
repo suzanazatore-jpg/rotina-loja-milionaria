@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { autorizarAdmin, checkoutAdminClient } from '@/lib/checkoutAdminServer'
-import { ContractError, sendContractInvite, finalizeSignedContract, logContractEvent, signingUrl, contractsEnabled } from '@/lib/contractsServer'
+import { approveContractDraft, ContractError, sendContractInvite, finalizeSignedContract, logContractEvent, signingUrl, contractsEnabled } from '@/lib/contractsServer'
 import { CONTRACT_FIELDS, CONTRACT_TEMPLATES, renderContract } from '@/lib/contractTemplates'
 import { fulfillPaidOrder } from '@/lib/checkoutFulfillmentServer'
 import { contractWhatsappConfiguration } from '@/lib/contractWhatsapp'
@@ -17,6 +17,13 @@ export async function GET(request) {
   if (!await autorizarAdmin(request, db)) return json({ error: 'Acesso restrito.' }, 403)
   const url = new URL(request.url)
   try {
+    const review = url.searchParams.get('rascunho')
+    if (review) {
+      const { data, error } = await db.from('contracts').select('id,body,original_sha256').eq('id', review).eq('status', 'draft').maybeSingle()
+      if (error) throw error
+      if (!data) return json({ error: 'Rascunho indisponível para revisão.' }, 404)
+      return json(data)
+    }
     const pdf = url.searchParams.get('pdf')
     if (pdf) {
       const { data: c } = await db.from('contracts').select('signed_pdf_path').eq('id', pdf).maybeSingle()
@@ -33,7 +40,7 @@ export async function GET(request) {
     }
     const status = url.searchParams.get('status')
     let query = db.from('contracts').select('id,order_id,customer_id,offer_id,status,fields,created_at,signed_at,reminders_sent,fulfillment_status,signed_pdf_path').order('created_at', { ascending: false }).limit(200)
-    if (status && ['pending', 'viewed', 'signed', 'canceled'].includes(status)) query = query.eq('status', status)
+    if (status && ['draft', 'pending', 'viewed', 'signed', 'canceled'].includes(status)) query = query.eq('status', status)
     const [{ data: contracts, error }, { data: templates, error: tError }] = await Promise.all([query, db.from('contract_templates').select('id,slug,name,body,version,active,updated_at').order('slug')])
     if (error || tError) throw error || tError
     const customerIds = [...new Set((contracts || []).map(c => c.customer_id))]
@@ -54,7 +61,7 @@ export async function GET(request) {
       tasks: (tasks.data || []).map(task => ({ id: task.pagarme_event_id, contract_id: task.payload.contract_id, kind: task.payload.kind, channel: task.payload.channel, provider: task.payload.target, state: task.payload.state || task.error, attempts: task.payload.attempts, next_attempt_at: task.processed_at ? null : task.payload.next_attempt_at })),
       fields: CONTRACT_FIELDS,
       templates,
-      contracts: (contracts || []).map(c => ({ ...c, customer: cMap.get(c.customer_id) || null, offer: oMap.get(c.offer_id)?.name || null, link: c.status === 'signed' || c.status === 'canceled' ? null : signingUrl(c.id), has_pdf: Boolean(c.signed_pdf_path) })),
+      contracts: (contracts || []).map(c => ({ ...c, customer: cMap.get(c.customer_id) || null, offer: oMap.get(c.offer_id)?.name || null, link: ['pending', 'viewed'].includes(c.status) ? signingUrl(c.id) : null, has_pdf: Boolean(c.signed_pdf_path) })),
     })
   } catch (e) {
     return json({ error: e instanceof ContractError ? e.message : 'Não foi possível carregar os contratos.' }, e.status || 500)
@@ -87,6 +94,7 @@ export async function POST(request) {
     const { data: contract, error } = await db.from('contracts').select('*').eq('id', body.id).maybeSingle()
     if (error) throw error
     if (!contract) return json({ error: 'Contrato não encontrado.' }, 404)
+    if (body.action === 'approve_and_send') return json(await approveContractDraft(db, contract, body.reviewed_hash))
     if (body.action === 'retry_completion') {
       if (contract.status !== 'signed') return json({ error: 'O contrato ainda não foi assinado.' }, 409)
       return json(await scheduleContractCompletion(db, contract.id, { occurrence: `manual:${crypto.randomUUID()}` }))

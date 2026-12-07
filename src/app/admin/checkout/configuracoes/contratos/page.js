@@ -5,10 +5,10 @@ import styles from '../../ContractFields.module.css'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 
-const STATUS = { pending: 'Enviado', viewed: 'Visualizado', signed: 'Assinado', canceled: 'Cancelado' }
+const STATUS = { draft: 'Aguardando aprovação', pending: 'Aguardando assinatura', viewed: 'Visualizado', signed: 'Assinado', canceled: 'Cancelado' }
 const ACCESS = { completed: 'Liberado', awaiting_signature: 'Aguardando assinatura', not_gated: 'Liberado no pagamento', retry: 'Falhou — liberar', awaiting_contract: 'Aguardando assinatura', disabled: 'Liberação desligada' }
 const TASK_STATE = { ready: 'Na fila', retry: 'Nova tentativa pendente', processing: 'Processando', accepted: 'Aceito pelo serviço', completed: 'Concluído', canceled: 'Cancelado', failed: 'Falhou — revisar' }
-const EVENTS = { created: 'Contrato gerado', sent: 'Link enviado', reminder_sent: 'Lembrete enviado', viewed: 'Visualizado', otp_sent: 'Código enviado', otp_failed: 'Código incorreto', document_mismatch: 'CPF divergente', signed: 'Assinado', pdf_generated: 'PDF gerado', pdf_failed: 'Falha no PDF', signed_copy_sent: 'Cópia enviada', access_released: 'Acesso liberado', access_failed: 'Falha ao liberar acesso', canceled: 'Cancelado' }
+const EVENTS = { created: 'Contrato gerado', approved: 'Aprovado para envio', sent: 'Link enviado', reminder_sent: 'Lembrete enviado', viewed: 'Visualizado', otp_sent: 'Código enviado', otp_failed: 'Código incorreto', document_mismatch: 'CPF divergente', signed: 'Assinado', pdf_generated: 'PDF gerado', pdf_failed: 'Falha no PDF', signed_copy_sent: 'Cópia enviada', access_released: 'Acesso liberado', access_failed: 'Falha ao liberar acesso', canceled: 'Cancelado' }
 const when = v => v ? new Date(v).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '—'
 
 export default function ContratosPage() {
@@ -20,6 +20,7 @@ export default function ContratosPage() {
   const [message, setMessage] = useState('')
   const [events, setEvents] = useState(null)
   const [draft, setDraft] = useState({})
+  const [review, setReview] = useState(null)
 
   const load = useCallback(async (auth = token, status = filter) => {
     const r = await fetch(`/api/admin/contratos${status ? `?status=${status}` : ''}`, { headers: { Authorization: `Bearer ${auth}` }, cache: 'no-store' })
@@ -41,6 +42,12 @@ export default function ContratosPage() {
     setMessage('Processando…')
     const r = await fetch('/api/admin/contratos', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) })
     const body = await r.json()
+    if (r.ok && payload.action === 'approve_and_send') {
+      setReview(null)
+      setMessage(body.delivery_needs_review ? 'Contrato aprovado. Confira as tentativas de envio.' : 'Contrato aprovado. Confira o envio no histórico.')
+      await load()
+      return
+    }
     setMessage(r.ok ? payload.action === 'resend' ? 'Solicitação registrada. Confira as tentativas e o histórico.' : payload.action === 'retry_completion' ? 'Conclusão solicitada. Confira o estado do PDF e do acesso.' : payload.action === 'release_access' && body.fulfillment !== 'completed' ? 'O acesso continua pendente. Confira a configuração e o histórico.' : '✓ Feito.' : body.error)
     if (r.ok) load()
   }
@@ -53,6 +60,12 @@ export default function ContratosPage() {
     const r = await fetch(`/api/admin/contratos?eventos=${c.id}`, { headers: { Authorization: `Bearer ${token}` } })
     const body = await r.json()
     setEvents({ contract: c, list: body.eventos || [] })
+  }
+  async function openReview(id) {
+    const r = await fetch(`/api/admin/contratos?rascunho=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+    const body = await r.json()
+    if (r.ok) setReview(body)
+    else setMessage(body.error)
   }
 
   if (!data) return <main className="central-home"><p role="status" className="central-access">{message || 'Carregando contratos…'}</p></main>
@@ -71,6 +84,11 @@ export default function ContratosPage() {
       <div className="central-section-heading"><h2>Contratos</h2>
         <select value={filter} onChange={e => { setFilter(e.target.value); load(token, e.target.value) }}><option value="">Todos</option>{Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       </div>
+      {review && <section className="central-chart-panel" aria-labelledby="review-contract-title">
+        <div className="central-section-heading"><h2 id="review-contract-title">Revisar contrato</h2><button type="button" className="central-action" onClick={() => setReview(null)}>Fechar</button></div>
+        <div className={styles.fields}><label>Contrato preenchido<textarea readOnly value={review.body} rows={16} /></label></div>
+        <button type="button" className="central-primary" disabled={!data.enabled} onClick={() => act({ action: 'approve_and_send', id: review.id, reviewed_hash: review.original_sha256 }, 'Aprovar este contrato e enviar o link de assinatura ao cliente?')}>Aprovar e enviar</button>
+      </section>}
       <div className="central-table-wrap"><table className="central-table"><thead><tr><th>Cliente</th><th>Oferta</th><th>Valor / prazo</th><th>Status</th><th>Acesso</th><th>Datas</th><th /></tr></thead><tbody>
         {data.contracts.map(c => <tr key={c.id}>
           <td>{c.customer?.name}<small>{c.customer?.email}</small><small>{c.customer?.phone}</small></td>
@@ -81,6 +99,7 @@ export default function ContratosPage() {
           <td><small>Criado {when(c.created_at)}</small><small>Assinado {when(c.signed_at)}</small></td>
           <td>
             <button type="button" className="central-action" onClick={() => showEvents(c)}>Histórico</button>
+            {c.status === 'draft' && <button type="button" className="central-action" onClick={() => openReview(c.id)}>Revisar rascunho</button>}
             {c.link && <button type="button" className="central-action" onClick={async () => { try { await navigator.clipboard.writeText(c.link); setMessage('✓ Link copiado.') } catch { setMessage(c.link) } }}>Copiar link</button>}
             {c.link && <button type="button" className="central-action" onClick={() => act({ action: 'resend', id: c.id })}>Reenviar</button>}
             {c.has_pdf && <button type="button" className="central-action" onClick={() => openPdf(c.id)}>PDF</button>}
@@ -89,7 +108,7 @@ export default function ContratosPage() {
             {c.status === 'signed' && c.fulfillment_status !== 'completed' && <button type="button" className="central-action" onClick={() => act({ action: 'release_access', id: c.id })}>Liberar acesso</button>}
             {c.status === 'signed' && (!c.has_pdf || c.fulfillment_status !== 'completed') && <button type="button" className="central-action" onClick={() => act({ action: 'retry_completion', id: c.id })}>Retomar conclusão</button>}
             {(data.tasks || []).filter(task => task.contract_id === c.id).slice(0, 4).map(task => <small key={task.id}>{task.channel === 'internal' ? 'Conclusão' : task.channel === 'email' ? 'E-mail' : 'WhatsApp'}: {TASK_STATE[task.state] || task.state} · {task.attempts} tentativa(s)</small>)}
-            {c.link && <button type="button" className="central-action" onClick={() => act({ action: 'cancel', id: c.id }, 'Cancelar este contrato? O link deixa de funcionar e o acesso não será liberado.')}>Cancelar</button>}
+            {(c.link || c.status === 'draft') && <button type="button" className="central-action" onClick={() => act({ action: 'cancel', id: c.id }, 'Cancelar este contrato? O link deixa de funcionar e o acesso não será liberado.')}>Cancelar</button>}
           </td>
         </tr>)}
         {!data.contracts.length && <tr><td colSpan={7}>Nenhum contrato ainda.</td></tr>}

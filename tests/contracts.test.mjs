@@ -97,6 +97,41 @@ function fixture() {
 }
 const order = { id: 'order-1', customer_id: 'cust', offer_id: 'offer', event_id: 'checkout:k', total_cents: 300000, installments: 1, payment_method: 'pix', paid_at: '2026-10-27T15:00:00Z' }
 
+test('oferta com revisão gera um rascunho privado e só envia após aprovação de compra paga', async () => {
+  const db = fixture(), calls = []
+  db.tables.offers[0].checkout_config.contract.approval_required = true
+  db.tables.customers[0].billing_address = { line_1: 'Rua A, 1', city: 'São Paulo', state: 'SP' }
+  db.tables.orders = [{ ...order, status: 'paid' }]
+  const deps = { env: { ...env, BREVO_API_KEY: 'fake' }, fetcher: okFetch(calls), now: '2026-12-07T15:00:00Z' }
+  const gate = await S.contractGate(db, order, deps)
+  const contract = db.tables.contracts[0]
+  const refreshed = await S.contractGate(db, order, deps)
+  assert.equal(gate.blocked, true)
+  assert.equal(gate.contract_id, refreshed.contract_id)
+  assert.equal(db.tables.contracts.length, 1)
+  assert.equal(contract.status, 'draft')
+  assert.equal(contract.next_reminder_at, null)
+  await assert.rejects(S.viewContract(db, S.contractToken(contract.id)), /não encontrado/)
+  assert.equal(await S.validationView(db, contract.id), null)
+  await assert.rejects(S.approveContractDraft(db, contract, 'outro', deps), /rascunho atual/)
+  db.tables.orders[0].status = 'refunded'
+  await assert.rejects(S.approveContractDraft(db, contract, contract.original_sha256, deps), /pedido precisa estar aprovado/)
+  await S.processContractReminders(db, deps)
+  assert.deepEqual(calls, [])
+  db.tables.orders[0].status = 'paid'
+
+  const reviewed = { ...contract }
+  const approvals = await Promise.allSettled([
+    S.approveContractDraft(db, reviewed, reviewed.original_sha256, deps),
+    S.approveContractDraft(db, reviewed, reviewed.original_sha256, deps),
+  ])
+  assert.equal(approvals.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal(contract.status, 'pending')
+  assert.equal(contract.next_reminder_at, '2026-12-08T15:00:00.000Z')
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].body.textContent, /\/assinar\//)
+})
+
 test('pedido pago gera um único contrato, envia link e bloqueia o acesso', async () => {
   const db = fixture(), calls = []
   const deps = { env: { ...env, BREVO_API_KEY: 'k', CONTRACT_WHATSAPP_WEBHOOK_URL: 'https://wa.test/hook' }, fetcher: okFetch(calls) }

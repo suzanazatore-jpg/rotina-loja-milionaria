@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { contractCheckoutStatus } from '../src/lib/contractCheckoutStatus.js'
+
+test('checkout não expõe link de assinatura antes da aprovação do rascunho', () => {
+  const { contract, blocked } = contractCheckoutStatus({ status: 'draft', fields: { _gate_access: true } }, { required: true }, 'https://example.com/assinar/link')
+  assert.equal(contract.signing_url, null)
+  assert.equal(blocked, true)
+})
 test('checkout orienta assinatura e só oferece continuidade quando o acesso estiver pronto', () => {
   const policy = { required: true, gate_access: true }, url = 'https://example.invalid/sign'
   assert.equal(contractCheckoutStatus(null,policy,null).blocked,true)

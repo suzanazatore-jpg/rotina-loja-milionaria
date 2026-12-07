@@ -20,6 +20,7 @@ export function contractConfig(offer) {
     recurring,
     program_name: typeof raw.program_name === 'string' && raw.program_name.trim() ? raw.program_name.trim().slice(0, 120) : offer.name,
     gate_access: raw.gate_access !== false,
+    approval_required: raw.approval_required === true,
     platform_months: Number.isInteger(Number(raw.platform_months)) && Number(raw.platform_months) > 0 ? Number(raw.platform_months) : 12,
   }
 }
@@ -33,7 +34,7 @@ export function normalizeContractConfig(input) {
   const program = String(input.program_name || '').trim().slice(0, 120)
   const platform = input.platform_months === '' || input.platform_months == null ? 12 : Number(input.platform_months)
   if (!Number.isInteger(platform) || platform < 1 || platform > 120) throw new Error('Informe o acesso à plataforma em meses (1 a 120).')
-  return { required: true, template, term_months: term, program_name: program || null, gate_access: input.gate_access !== false, platform_months: platform }
+  return { required: true, template, term_months: term, program_name: program || null, gate_access: input.gate_access !== false, platform_months: platform, ...(input.approval_required === true ? { approval_required: true } : {}) }
 }
 
 const UNIDADES = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove']

@@ -76,6 +76,7 @@ const MESSAGES = {
 }
 
 export async function sendContractInvite(db, contract, customer, kind = 'invite', deps = {}) {
+  if (!['pending', 'viewed'].includes(contract.status)) throw new ContractError('O contrato precisa estar liberado para assinatura.', 409)
   const env = deps.env || process.env
   if (contractQueueEnabled(env)) {
     const occurrence = deps.occurrence || (kind === 'invite' ? 'initial' : randomUUID())
@@ -126,7 +127,8 @@ export async function createContractForOrder(db, order, offer, config, deps = {}
   if (missing.length) throw new ContractError(`Modelo com campos não preenchidos: ${missing.join(', ')}. Revise o contrato antes de emitir.`, 409)
   const id = randomUUID()
   const now = new Date(deps.now || Date.now())
-  const row = { id, order_id: order.id, customer_id: customer.id, offer_id: offer.id, template_id: template.id, template_version: template.version, status: 'pending', token_hash: sha256(contractToken(id, deps.env)), fields: { ...fields, _gate_access: config.gate_access }, body: text, original_sha256: sha256(text), next_reminder_at: new Date(now.getTime() + REMINDER_HOURS[0] * 3600e3).toISOString(), fulfillment_status: config.gate_access ? 'awaiting_signature' : 'not_gated' }
+  const draft = config.approval_required
+  const row = { id, order_id: order.id, customer_id: customer.id, offer_id: offer.id, template_id: template.id, template_version: template.version, status: draft ? 'draft' : 'pending', token_hash: sha256(contractToken(id, deps.env)), fields: { ...fields, _gate_access: config.gate_access }, body: text, original_sha256: sha256(text), next_reminder_at: draft ? null : new Date(now.getTime() + REMINDER_HOURS[0] * 3600e3).toISOString(), fulfillment_status: config.gate_access ? 'awaiting_signature' : 'not_gated' }
   const inserted = await db.from('contracts').insert(row).select('*').single()
   if (inserted.error) {
     // Corrida entre webhook e conciliação: o outro processo já criou o contrato.
@@ -134,8 +136,38 @@ export async function createContractForOrder(db, order, offer, config, deps = {}
     throw new ContractError('Não foi possível criar o contrato.', 500)
   }
   await logContractEvent(db, id, 'created', { detail: { template: template.slug, version: template.version, missing_fields: missing } })
+  if (draft) return { contract: inserted.data, created: true }
   const sent = await sendContractInvite(db, inserted.data, customer, 'invite', deps)
   return { contract: inserted.data, created: true, sent }
+}
+
+export async function approveContractDraft(db, contract, reviewedHash, deps = {}) {
+  const env = deps.env || process.env
+  if (!contractsEnabled(env)) throw new ContractError('O módulo de contratos está pausado.', 409)
+  if (contract.status !== 'draft' || !reviewedHash || reviewedHash !== contract.original_sha256) {
+    throw new ContractError('Abra a revisão do rascunho atual antes de aprovar.', 409)
+  }
+  const order = await must(db.from('orders').select('status').eq('id', contract.order_id).maybeSingle())
+  if (order?.status !== 'paid') throw new ContractError('O pedido precisa estar aprovado para liberar o contrato.', 409)
+  const customer = await must(db.from('customers').select('name,email,phone,document').eq('id', contract.customer_id).single())
+  if (!sameDocument(contract.fields?.documento, customer.document) || contract.fields?.endereco === 'não informado') {
+    throw new ContractError('Confira o documento e o endereço no cadastro antes de aprovar.', 409)
+  }
+  if (!(env.BREVO_API_KEY && customer.email) && !(contractWhatsappReady(env) && contractPhone(customer.phone))) {
+    throw new ContractError('Configure um canal de envio e confira o contato antes de aprovar.', 409)
+  }
+  const now = new Date(deps.now || Date.now())
+  const fields = { ...contract.fields, _approved_at: now.toISOString() }
+  const nextReminder = new Date(now.getTime() + REMINDER_HOURS[0] * 3600e3).toISOString()
+  const changed = await must(db.from('contracts').update({ status: 'pending', fields, next_reminder_at: nextReminder, updated_at: now.toISOString() })
+    .eq('id', contract.id).eq('status', 'draft').eq('original_sha256', reviewedHash).select('id'))
+  if (!changed?.length) throw new ContractError('Este rascunho já foi alterado. Atualize a lista.', 409)
+  await logContractEvent(db, contract.id, 'approved')
+  try {
+    return { approved: true, sent: await sendContractInvite(db, { ...contract, status: 'pending', fields }, customer, 'invite', deps) }
+  } catch {
+    return { approved: true, delivery_needs_review: true }
+  }
 }
 
 /**
@@ -189,7 +221,7 @@ async function loadByToken(db, token) {
   const id = parseContractToken(token)
   if (!id) throw new ContractError('Link de contrato inválido.', 404)
   const contract = await must(db.from('contracts').select('*').eq('id', id).maybeSingle())
-  if (!contract) throw new ContractError('Contrato não encontrado.', 404)
+  if (!contract || contract.status === 'draft') throw new ContractError('Contrato não encontrado.', 404)
   const customer = await must(db.from('customers').select('id,name,email,phone,document').eq('id', contract.customer_id).single())
   return { contract, customer }
 }
@@ -315,7 +347,7 @@ export async function sendSignedContractCopies(db, contractId, deps = {}) {
 export async function deliverContractNotification(db, task, deliveryId, deps = {}) {
   const env = deps.env || process.env, fetcher = deps.fetcher || fetch
   const contract = await must(db.from('contracts').select('*').eq('id', task.contract_id).single())
-  if (contract.status === 'canceled' || task.kind !== 'signed_copy' && contract.status === 'signed') return { status: 'canceled' }
+  if (['draft', 'canceled'].includes(contract.status) || task.kind !== 'signed_copy' && contract.status === 'signed') return { status: 'canceled' }
   const customer = await must(db.from('customers').select('name,email,phone').eq('id', contract.customer_id).single())
   if (['invite', 'reminder'].includes(task.kind)) {
     const results = await deliverContractInvite(db, contract, customer, task.kind, { ...deps, channel: task.channel, deliveryId })
@@ -351,7 +383,7 @@ export async function downloadSignedPdf(db, token) {
 export async function validationView(db, contractId) {
   if (!/^[0-9a-f-]{36}$/.test(String(contractId))) return null
   const { data } = await db.from('contracts').select('status,signed_at,original_sha256,signed_pdf_sha256,signer_name,created_at,fields').eq('id', contractId).maybeSingle()
-  if (!data) return null
+  if (!data || data.status === 'draft') return null
   return { status: data.status, signed_at: data.signed_at, created_at: data.created_at, original_sha256: data.original_sha256, signed_pdf_sha256: data.signed_pdf_sha256, program: data.fields?.programa || null, signer: data.signer_name ? data.signer_name.trim().split(/\s+/).map((p, i) => i === 0 ? p : p[0] + '.').join(' ') : null }
 }
 
@@ -364,7 +396,8 @@ export async function processContractReminders(db, deps = {}) {
   let sent = 0
   for (const contract of due || []) {
     const next = contract.reminders_sent + 1
-    const nextAt = next < REMINDER_HOURS.length ? new Date(new Date(contract.created_at).getTime() + REMINDER_HOURS[next] * 3600e3).toISOString() : null
+    const reminderBase = contract.fields?._approved_at || contract.created_at
+    const nextAt = next < REMINDER_HOURS.length ? new Date(new Date(reminderBase).getTime() + REMINDER_HOURS[next] * 3600e3).toISOString() : null
     const customer = await must(db.from('customers').select('name,email,phone').eq('id', contract.customer_id).single())
     // Persiste a ocorrência antes de avançar. Falhas de entrega serão retomadas por canal.
     if (contractQueueEnabled(env)) await sendContractInvite(db, contract, customer, 'reminder', { ...deps, occurrence: `reminder:${next}`, defer: true })
