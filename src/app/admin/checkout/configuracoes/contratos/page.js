@@ -32,11 +32,25 @@ export default function ContratosPage() {
     setDraft(Object.fromEntries(body.templates.map(t => [t.slug, { name: t.name, body: t.body }])))
   }, [token, filter])
 
+  const openReview = useCallback(async (id, auth = token) => {
+    const query = id ? `rascunho=${encodeURIComponent(id)}` : 'simulacao=evs'
+    const r = await fetch(`/api/admin/contratos?${query}`, { headers: { Authorization: `Bearer ${auth}` }, cache: 'no-store' })
+    const body = await r.json()
+    if (!r.ok) { setMessage(body.error); return }
+    setMessage('')
+    setSimulationPhone('')
+    setReview({ ...body, simulation: !id })
+    document.getElementById('aprovacao')?.focus()
+  }, [token])
+
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) { router.replace('/login'); return }
-      setToken(session.access_token); load(session.access_token, '')
-    })
+      setToken(session.access_token)
+      await load(session.access_token, '')
+      const linkedDraft = new URLSearchParams(window.location.search).get('rascunho')
+      if (/^[0-9a-f-]{36}$/i.test(linkedDraft || '')) await openReview(linkedDraft, session.access_token)
+    }).catch(() => setMessage('Não foi possível abrir os contratos. Atualize a página.'))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function act(payload, confirmText) {
@@ -63,17 +77,6 @@ export default function ContratosPage() {
     const body = await r.json()
     setEvents({ contract: c, list: body.eventos || [] })
   }
-  async function openReview(id) {
-    const query = id ? `rascunho=${encodeURIComponent(id)}` : 'simulacao=evs'
-    const r = await fetch(`/api/admin/contratos?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
-    const body = await r.json()
-    if (!r.ok) { setMessage(body.error); return }
-    setMessage('')
-    setSimulationPhone('')
-    setReview({ ...body, simulation: !id })
-    document.getElementById('aprovacao')?.focus()
-  }
-
   async function approveReview() {
     if (review.simulation) {
       if (simulationPhone.trim()) {
@@ -98,7 +101,14 @@ export default function ContratosPage() {
       setMessage('Simulação aprovada. O teste terminou nesta tela, sem envio de contrato.')
       return
     }
-    act({ action: 'approve_and_send', id: review.id, reviewed_hash: review.original_sha256 }, 'Aprovar este contrato e enviar o link de assinatura ao cliente?')
+    setSending(true)
+    try {
+      await act({ action: 'approve_and_send', id: review.id, reviewed_hash: review.original_sha256 }, 'Aprovar este contrato e enviar o link de assinatura ao cliente?')
+    } catch {
+      setReview(null)
+      setMessage('Confira o status do contrato no histórico antes de tentar novamente.')
+      await load().catch(() => {})
+    } finally { setSending(false) }
   }
 
   function changeFilter(status) {

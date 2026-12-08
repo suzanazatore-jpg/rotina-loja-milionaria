@@ -66,7 +66,16 @@ export async function fulfillPaidOrder(db, orderId) {
   if (canPreparePlanDraft(order.offer_id) && !order.parent_order_id) {
     try {
       const { preparePaidPlanDraft } = await import('./contractsServer.js')
-      await preparePaidPlanDraft(db, order)
+      const prepared = await preparePaidPlanDraft(db, order)
+      if (prepared?.contract?.status === 'draft' && process.env.VERCEL_ENV === 'production' && process.env.EVS_CONTRACT_KANBAN_CONFIG) {
+        const { after } = await import('next/server')
+        after(async () => {
+          try {
+            const { syncEvsContractCard } = await import('./evsContractKanban.js')
+            await syncEvsContractCard(db, order.id)
+          } catch { console.error('evs_contract_card_pending', order.id) }
+        })
+      }
     } catch { console.error('contract_plan_draft_pending', order.id) }
   }
   if (!fulfillmentEnabled) return { fulfillment: 'disabled' }
