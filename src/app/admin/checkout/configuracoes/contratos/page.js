@@ -62,12 +62,23 @@ export default function ContratosPage() {
     setEvents({ contract: c, list: body.eventos || [] })
   }
   async function openReview(id) {
-    const r = await fetch(`/api/admin/contratos?rascunho=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+    const query = id ? `rascunho=${encodeURIComponent(id)}` : 'simulacao=evs'
+    const r = await fetch(`/api/admin/contratos?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
     const body = await r.json()
     if (!r.ok) { setMessage(body.error); return }
     setMessage('')
-    setReview(body)
+    setReview({ ...body, simulation: !id })
     document.getElementById('aprovacao')?.focus()
+  }
+
+  function approveReview() {
+    if (review.simulation) {
+      if (!window.confirm('Confirmar a aprovação do contrato de exemplo?')) return
+      setReview(null)
+      setMessage('Simulação aprovada. O teste terminou nesta tela, sem envio de contrato.')
+      return
+    }
+    act({ action: 'approve_and_send', id: review.id, reviewed_hash: review.original_sha256 }, 'Aprovar este contrato e enviar o link de assinatura ao cliente?')
   }
 
   function changeFilter(status) {
@@ -77,7 +88,9 @@ export default function ContratosPage() {
   }
 
   if (!data) return <main className="central-home"><p role="status" className="central-access">{message || 'Carregando contratos…'}</p></main>
-  const approvalHint = review
+  const approvalHint = review?.simulation
+    ? 'Compra fictícia do EVS de 3 meses. A aprovação termina nesta tela.'
+    : review
     ? review.delivery_blocker
     : 'Abra Revisar rascunho na lista de contratos para conferir os dados antes do envio.'
   return <main className="central-home">
@@ -93,20 +106,23 @@ export default function ContratosPage() {
 
     {tab === 'contratos' && <section id="aprovacao" tabIndex={-1} className={`central-chart-panel ${styles.approvalPanel}`} aria-labelledby="review-contract-title">
       <div className="central-section-heading">
-        <h2 id="review-contract-title">{review ? 'Revisar contrato' : STATUS.draft}</h2>
+        <h2 id="review-contract-title">{review?.simulation ? 'Simulação de contrato' : review ? 'Revisar contrato' : STATUS.draft}</h2>
         {review
           ? <button type="button" className="central-action" onClick={() => setReview(null)}>Fechar revisão</button>
-          : filter !== 'draft' && <button type="button" className="central-action" onClick={() => changeFilter('draft')}>Ver rascunhos</button>}
+          : <div className={styles.approvalFooter}>
+            {filter !== 'draft' && <button type="button" className="central-action" onClick={() => changeFilter('draft')}>Ver rascunhos</button>}
+            <button type="button" className="central-action" onClick={() => openReview()}>Simular contrato</button>
+          </div>}
       </div>
       {review && <div className={styles.fields}><label>Contrato preenchido<textarea readOnly value={review.body} rows={16} /></label></div>}
       <div className={styles.approvalFooter}>
         <button
           type="button"
           className={`central-primary ${styles.approvalButton}`}
-          disabled={!review || !data.enabled || Boolean(review.delivery_blocker)}
+          disabled={!review || !review.simulation && (!data.enabled || Boolean(review.delivery_blocker))}
           aria-describedby={approvalHint ? 'approval-hint' : undefined}
-          onClick={() => act({ action: 'approve_and_send', id: review.id, reviewed_hash: review.original_sha256 }, 'Aprovar este contrato e enviar o link de assinatura ao cliente?')}
-        >Aprovar e enviar</button>
+          onClick={approveReview}
+        >{review?.simulation ? 'Aprovar simulação' : 'Aprovar e enviar'}</button>
         {approvalHint && <small id="approval-hint" className="central-data-note">{approvalHint}</small>}
       </div>
     </section>}

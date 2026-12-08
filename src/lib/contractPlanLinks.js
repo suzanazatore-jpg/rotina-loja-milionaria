@@ -18,3 +18,8 @@ export function contractPlanForOffer(offer) {
   const plan = plans.get(offer?.payment_path)
   return plan && plan.offerId === offer.id ? plan : null
 }
+
+export function canPreparePlanDraft(offerId) {
+  return [...plans.values()].some(plan => plan.offerId === offerId && plan.defaults)
+}
+

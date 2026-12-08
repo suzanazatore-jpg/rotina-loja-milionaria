@@ -5,6 +5,7 @@ import { isReservationProduct } from './checkoutProductPolicy.js'
 import { enviarEmailBoasVindas } from './enviarEmailBoasVindas.js'
 import { enviarEmailRenovacao } from './enviarEmailRenovacao.js'
 import { notifyAccessPabbly } from './checkoutAccessPabblyServer.js'
+import { canPreparePlanDraft } from './contractPlanLinks.js'
 
 async function checked(query) {
   const { data, error } = await query
@@ -59,9 +60,16 @@ export async function loadPurchasedPlans(db, order) {
 }
 
 export async function fulfillPaidOrder(db, orderId) {
-  if (process.env.CHECKOUT_FULFILLMENT_ENABLED !== 'true') return { fulfillment: 'disabled' }
+  const fulfillmentEnabled = process.env.CHECKOUT_FULFILLMENT_ENABLED === 'true'
   const order = await checked(db.from('orders').select('*').eq('id', orderId).single())
-  if (order.status !== 'paid' || !order.paid_at) return { fulfillment: 'waiting_payment' }
+  if (order.status !== 'paid' || !order.paid_at) return { fulfillment: fulfillmentEnabled ? 'waiting_payment' : 'disabled' }
+  if (canPreparePlanDraft(order.offer_id) && !order.parent_order_id) {
+    try {
+      const { preparePaidPlanDraft } = await import('./contractsServer.js')
+      await preparePaidPlanDraft(db, order)
+    } catch { console.error('contract_plan_draft_pending', order.id) }
+  }
+  if (!fulfillmentEnabled) return { fulfillment: 'disabled' }
   // Ofertas com contrato: o acesso só é liberado depois da assinatura (o próprio fluxo de assinatura chama esta função).
   if (process.env.CONTRACTS_ENABLED === 'true') {
     const { contractGate } = await import('./contractsServer.js')
@@ -154,3 +162,4 @@ export async function fulfillPaidOrder(db, orderId) {
     throw error
   }
 }
+

@@ -98,6 +98,38 @@ function fixture() {
 }
 const order = { id: 'order-1', customer_id: 'cust', offer_id: 'offer', event_id: 'checkout:k', total_cents: 300000, installments: 1, payment_method: 'pix', paid_at: '2026-10-27T15:00:00Z' }
 
+test('compra paga do link de EVS gera um rascunho privado mesmo com o envio desligado', async () => {
+  const db = fixture()
+  const calls = []
+  const deps = { env: { CONTRACTS_ENABLED: 'false' }, fetcher: okFetch(calls) }
+  const offer = db.tables.offers[0]
+  Object.assign(offer, {
+    id: 'fe99aef0-78f8-401b-9b37-955c6010581d',
+    payment_path: 'evs-equipe-vende-sozinha-3m',
+    name: 'EVS — Equipe Vende Sozinha [3M]',
+  })
+  const purchase = { ...order, offer_id: offer.id, status: 'paid', total_cents: 277000 }
+  db.tables.contract_templates[0].slug = 'evs'
+  offer.checkout_config.contract = { required: false }
+  assert.equal(await S.preparePaidPlanDraft(db, purchase, deps), null)
+  offer.checkout_config.contract = { required: true, ...P.contractPlanForOffer(offer).defaults }
+  assert.equal(await S.preparePaidPlanDraft(db, { ...purchase, status: 'refunded' }, deps), null)
+  assert.equal(await S.preparePaidPlanDraft(db, { ...purchase, parent_order_id: 'origem' }, deps), null)
+  assert.equal(await S.preparePaidPlanDraft(db, { ...purchase, offer_id: 'outra-oferta' }, deps), null)
+  offer.payment_path = 'outro-link'
+  assert.equal(await S.preparePaidPlanDraft(db, purchase, deps), null)
+  offer.payment_path = 'evs-equipe-vende-sozinha-3m'
+  const result = await S.preparePaidPlanDraft(db, purchase, deps)
+  assert.equal(result.created, true)
+  assert.equal(result.contract.status, 'draft')
+  assert.equal(result.contract.fulfillment_status, 'not_gated')
+  assert.equal(result.contract.next_reminder_at, null)
+  assert.match(result.contract.body, /EVS[\s\S]+R\$ 2\.770,00/)
+  assert.equal((await S.preparePaidPlanDraft(db, purchase, deps)).created, false)
+  assert.equal(db.tables.contracts.length, 1)
+  assert.equal(calls.length, 0)
+})
+
 test('planilha vincula a oferta pelo link e ID sem confundir EVS, CVM ou reservas', () => {
   const evs = { id: 'fe99aef0-78f8-401b-9b37-955c6010581d', payment_path: 'evs-equipe-vende-sozinha-3m' }
   const cvm = { id: 'ef20224d-6105-4664-a64a-dd3e56bee6ac', payment_path: 'cvm-implementacao-12m' }
@@ -271,3 +303,4 @@ test('PDF real preserves Portuguese text, spans pages and includes signature aud
  assert.ok(document.getPageCount()>=3)
  assert.equal(document.getTitle(),'Contrato EVS — Treinamento')
 })
+

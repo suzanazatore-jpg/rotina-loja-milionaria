@@ -3,6 +3,7 @@ import { contractConfig, buildContractFields, renderContract, sameDocument, mask
 import { buildContractPdf } from './contractPdf.js'
 import { contractPhone, contractWhatsappReady, sendContractWhatsapp } from './contractWhatsapp.js'
 import { contractQueueEnabled, enqueueContractTask, runContractTask } from './contractTaskQueue.js'
+import { canPreparePlanDraft, contractPlanForOffer } from './contractPlanLinks.js'
 
 export { contractPhone } from './contractWhatsapp.js'
 
@@ -117,6 +118,18 @@ async function deliverContractInvite(db, contract, customer, kind, deps = {}) {
 
 // ---------------------------------------------------------------- criação / trava de acesso
 
+export async function preparePaidPlanDraft(db, order, deps = {}) {
+  if (order.status !== 'paid' || !order.paid_at || order.parent_order_id || order.event_id?.startsWith('cycle:') || !canPreparePlanDraft(order.offer_id)) return null
+  const offer = await must(db.from('offers').select('id,name,billing_interval,checkout_config,payment_path').eq('id', order.offer_id).maybeSingle())
+  const plan = contractPlanForOffer(offer)
+  const config = contractConfig(offer)
+  if (!plan?.defaults || !config?.approval_required || config.gate_access || config.signature_provider !== 'autentique') return null
+  if (config.template !== plan.defaults.template || config.term_months !== plan.defaults.term_months || config.recurring) {
+    throw new ContractError('O modelo e o prazo do contrato precisam corresponder ao link do plano.', 409)
+  }
+  return createContractForOrder(db, order, offer, config, deps)
+}
+
 export async function createContractForOrder(db, order, offer, config, deps = {}) {
   const existing = await must(db.from('contracts').select('*').eq('order_id', order.id).maybeSingle())
   if (existing) return { contract: existing, created: false }
@@ -129,8 +142,10 @@ export async function createContractForOrder(db, order, offer, config, deps = {}
   const id = randomUUID()
   const now = new Date(deps.now || Date.now())
   const draft = config.approval_required
+  // Rascunhos não possuem um token público. O token nativo só é criado após a revisão.
+  const tokenHash = sha256(draft ? randomUUID() : contractToken(id, deps.env))
   const savedFields = { ...fields, _gate_access: config.gate_access, ...(config.signature_provider ? { _signature_provider: config.signature_provider } : {}) }
-  const row = { id, order_id: order.id, customer_id: customer.id, offer_id: offer.id, template_id: template.id, template_version: template.version, status: draft ? 'draft' : 'pending', token_hash: sha256(contractToken(id, deps.env)), fields: savedFields, body: text, original_sha256: sha256(text), next_reminder_at: draft ? null : new Date(now.getTime() + REMINDER_HOURS[0] * 3600e3).toISOString(), fulfillment_status: config.gate_access ? 'awaiting_signature' : 'not_gated' }
+  const row = { id, order_id: order.id, customer_id: customer.id, offer_id: offer.id, template_id: template.id, template_version: template.version, status: draft ? 'draft' : 'pending', token_hash: tokenHash, fields: savedFields, body: text, original_sha256: sha256(text), next_reminder_at: draft ? null : new Date(now.getTime() + REMINDER_HOURS[0] * 3600e3).toISOString(), fulfillment_status: config.gate_access ? 'awaiting_signature' : 'not_gated' }
   const inserted = await db.from('contracts').insert(row).select('*').single()
   if (inserted.error) {
     // Corrida entre webhook e conciliação: o outro processo já criou o contrato.
@@ -162,7 +177,7 @@ export async function approveContractDraft(db, contract, reviewedHash, deps = {}
   const now = new Date(deps.now || Date.now())
   const fields = { ...contract.fields, _approved_at: now.toISOString() }
   const nextReminder = new Date(now.getTime() + REMINDER_HOURS[0] * 3600e3).toISOString()
-  const changed = await must(db.from('contracts').update({ status: 'pending', fields, next_reminder_at: nextReminder, updated_at: now.toISOString() })
+  const changed = await must(db.from('contracts').update({ status: 'pending', token_hash: sha256(contractToken(contract.id, env)), fields, next_reminder_at: nextReminder, updated_at: now.toISOString() })
     .eq('id', contract.id).eq('status', 'draft').eq('original_sha256', reviewedHash).select('id'))
   if (!changed?.length) throw new ContractError('Este rascunho já foi alterado. Atualize a lista.', 409)
   await logContractEvent(db, contract.id, 'approved')
@@ -411,3 +426,4 @@ export async function processContractReminders(db, deps = {}) {
   }
   return { disabled: false, sent: contractQueueEnabled(env) ? 0 : sent, scheduled: contractQueueEnabled(env) ? sent : 0 }
 }
+
