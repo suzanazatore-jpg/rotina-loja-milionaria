@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { autorizarAdmin, checkoutAdminClient } from '@/lib/checkoutAdminServer'
 import { approveContractDraft, ContractError, sendContractInvite, finalizeSignedContract, logContractEvent, signingUrl, contractsEnabled } from '@/lib/contractsServer'
-import { CONTRACT_FIELDS, CONTRACT_TEMPLATES, renderContract } from '@/lib/contractTemplates'
+import { buildContractFields, contractConfig, CONTRACT_FIELDS, CONTRACT_TEMPLATES, renderContract } from '@/lib/contractTemplates'
+import { contractPlanForOffer } from '@/lib/contractPlanLinks'
 import { fulfillPaidOrder } from '@/lib/checkoutFulfillmentServer'
 import { contractWhatsappConfiguration } from '@/lib/contractWhatsapp'
 import { contractQueueEnabled } from '@/lib/contractTaskQueue'
@@ -17,6 +18,26 @@ export async function GET(request) {
   if (!await autorizarAdmin(request, db)) return json({ error: 'Acesso restrito.' }, 403)
   const url = new URL(request.url)
   try {
+    if (url.searchParams.get('simulacao') === 'evs') {
+      const [offerResult, templateResult] = await Promise.all([
+        db.from('offers').select('id,name,price_cents,billing_interval,payment_path').eq('payment_path', 'evs-equipe-vende-sozinha-3m').maybeSingle(),
+        db.from('contract_templates').select('body').eq('slug', 'evs').eq('active', true).maybeSingle(),
+      ])
+      if (offerResult.error || templateResult.error) throw offerResult.error || templateResult.error
+      const offer = offerResult.data
+      const plan = contractPlanForOffer(offer)
+      const config = plan?.defaults && contractConfig({ ...offer, checkout_config: { contract: { ...plan.defaults, required: true } } })
+      if (!config || !templateResult.data) return json({ error: 'Modelo de simulação indisponível.' }, 404)
+      const fields = buildContractFields({
+        order: { id: 'simulacao-evs', paid_at: new Date().toISOString(), total_cents: offer.price_cents, installments: 1, payment_method: 'pix' },
+        customer: { name: 'Cliente de Exemplo', email: 'cliente@example.test', document: '00000000000', phone: '00000000000', billing_address: { line_1: 'Rua de Exemplo, 100', city: 'Cidade de Exemplo', state: 'RN' } },
+        offer,
+        config,
+      })
+      const { text, missing } = renderContract(templateResult.data.body, fields)
+      if (missing.length) return json({ error: 'O modelo EVS contém campos que precisam de revisão.' }, 409)
+      return json({ body: text })
+    }
     const review = url.searchParams.get('rascunho')
     if (review) {
       const { data, error } = await db.from('contracts').select('id,body,original_sha256,fields').eq('id', review).eq('status', 'draft').maybeSingle()
