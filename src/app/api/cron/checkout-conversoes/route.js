@@ -9,6 +9,7 @@ import { processContractReminders } from '@/lib/contractsServer'
 import { processContractTasks } from '@/lib/contractCompletionServer'
 import { processCheckoutSaleEmails } from '@/lib/checkoutSaleEmailNotifications'
 import { reconcileEvsAutentique, reconcileEvsContractCards } from '@/lib/evsContractKanban'
+import { syncRotinaAccessForInbox } from '@/lib/rotinaAccessInbox'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -42,6 +43,8 @@ export async function GET(request) {
     try { evs_contract_cards = await reconcileEvsContractCards(db) } catch { evs_contract_cards = { error: 'evs_contract_cards_pending' } }
     let evs_autentique
     try { evs_autentique = await reconcileEvsAutentique(db) } catch { evs_autentique = { error: 'evs_autentique_pending' } }
-    return Response.json({ evs_contract_cards, evs_autentique, commerce_notifications, sale_emails, ...conversions, reconciliation, access, outbound, access_messages, contracts, contract_tasks }, { headers: { 'Cache-Control': 'no-store' } })
+    let rotina_inbox_access
+    try { rotina_inbox_access = await syncRotinaAccessForInbox(db) } catch { rotina_inbox_access = { error: 'rotina_inbox_access_pending' } }
+    return Response.json({ evs_contract_cards, evs_autentique, rotina_inbox_access, commerce_notifications, sale_emails, ...conversions, reconciliation, access, outbound, access_messages, contracts, contract_tasks }, { headers: { 'Cache-Control': 'no-store' } })
   } catch { return Response.json({ error: 'Não foi possível processar conversões.' }, { status: 503 }) }
 }
