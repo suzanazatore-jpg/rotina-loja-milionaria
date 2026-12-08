@@ -64,11 +64,22 @@ export default function ContratosPage() {
   async function openReview(id) {
     const r = await fetch(`/api/admin/contratos?rascunho=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
     const body = await r.json()
-    if (r.ok) setReview(body)
-    else setMessage(body.error)
+    if (!r.ok) { setMessage(body.error); return }
+    setMessage('')
+    setReview(body)
+    document.getElementById('aprovacao')?.focus()
+  }
+
+  function changeFilter(status) {
+    setReview(null)
+    setFilter(status)
+    load(token, status)
   }
 
   if (!data) return <main className="central-home"><p role="status" className="central-access">{message || 'Carregando contratos…'}</p></main>
+  const approvalHint = review
+    ? review.delivery_blocker
+    : 'Abra Revisar rascunho na lista de contratos para conferir os dados antes do envio.'
   return <main className="central-home">
     <div className="central-breadcrumb"><Link href="/admin/checkout/configuracoes">Configurações</Link><span>/</span><strong>Contratos</strong></div>
     <div className="central-dashboard-heading"><div><span className="central-eyebrow">CONTRATOS</span><h1>Contratos e assinaturas</h1><p>{data.enabled ? 'Módulo ativo: compras de ofertas com contrato aguardam a assinatura para liberar o acesso.' : 'Envio automático desativado. Você já pode revisar e editar os modelos de contrato.'}</p></div></div>
@@ -80,15 +91,30 @@ export default function ContratosPage() {
     <nav className="central-product-tabs">{[['contratos', 'Contratos'], ['modelos', 'Modelos']].map(([k, l]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{l}</button>)}</nav>
     {message && <p role="status" className="central-editor-message">{message}</p>}
 
+    {tab === 'contratos' && <section id="aprovacao" tabIndex={-1} className={`central-chart-panel ${styles.approvalPanel}`} aria-labelledby="review-contract-title">
+      <div className="central-section-heading">
+        <h2 id="review-contract-title">{review ? 'Revisar contrato' : STATUS.draft}</h2>
+        {review
+          ? <button type="button" className="central-action" onClick={() => setReview(null)}>Fechar revisão</button>
+          : filter !== 'draft' && <button type="button" className="central-action" onClick={() => changeFilter('draft')}>Ver rascunhos</button>}
+      </div>
+      {review && <div className={styles.fields}><label>Contrato preenchido<textarea readOnly value={review.body} rows={16} /></label></div>}
+      <div className={styles.approvalFooter}>
+        <button
+          type="button"
+          className={`central-primary ${styles.approvalButton}`}
+          disabled={!review || !data.enabled || Boolean(review.delivery_blocker)}
+          aria-describedby={approvalHint ? 'approval-hint' : undefined}
+          onClick={() => act({ action: 'approve_and_send', id: review.id, reviewed_hash: review.original_sha256 }, 'Aprovar este contrato e enviar o link de assinatura ao cliente?')}
+        >Aprovar e enviar</button>
+        {approvalHint && <small id="approval-hint" className="central-data-note">{approvalHint}</small>}
+      </div>
+    </section>}
+
     {tab === 'contratos' && <section className="central-chart-panel">
       <div className="central-section-heading"><h2>Contratos</h2>
-        <select value={filter} onChange={e => { setFilter(e.target.value); load(token, e.target.value) }}><option value="">Todos</option>{Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <select aria-label="Filtrar contratos por status" value={filter} onChange={e => changeFilter(e.target.value)}><option value="">Todos</option>{Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       </div>
-      {review && <section className="central-chart-panel" aria-labelledby="review-contract-title">
-        <div className="central-section-heading"><h2 id="review-contract-title">Revisar contrato</h2><button type="button" className="central-action" onClick={() => setReview(null)}>Fechar</button></div>
-        <div className={styles.fields}><label>Contrato preenchido<textarea readOnly value={review.body} rows={16} /></label></div>
-        <button type="button" className="central-primary" disabled={!data.enabled} onClick={() => act({ action: 'approve_and_send', id: review.id, reviewed_hash: review.original_sha256 }, 'Aprovar este contrato e enviar o link de assinatura ao cliente?')}>Aprovar e enviar</button>
-      </section>}
       <div className="central-table-wrap"><table className="central-table"><thead><tr><th>Cliente</th><th>Oferta</th><th>Valor / prazo</th><th>Status</th><th>Acesso</th><th>Datas</th><th /></tr></thead><tbody>
         {data.contracts.map(c => <tr key={c.id}>
           <td>{c.customer?.name}<small>{c.customer?.email}</small><small>{c.customer?.phone}</small></td>
@@ -111,7 +137,7 @@ export default function ContratosPage() {
             {(c.link || c.status === 'draft') && <button type="button" className="central-action" onClick={() => act({ action: 'cancel', id: c.id }, 'Cancelar este contrato? O link deixa de funcionar e o acesso não será liberado.')}>Cancelar</button>}
           </td>
         </tr>)}
-        {!data.contracts.length && <tr><td colSpan={7}>Nenhum contrato ainda.</td></tr>}
+        {!data.contracts.length && <tr><td colSpan={7}>{filter === 'draft' ? 'Nenhum contrato aguardando aprovação.' : 'Nenhum contrato encontrado.'}</td></tr>}
       </tbody></table></div>
       {events && <div className="central-chart-panel"><div className="central-section-heading"><h2>Histórico — {events.contract.customer?.name}</h2><button type="button" className="central-action" onClick={() => setEvents(null)}>Fechar</button></div>
         <ul>{events.list.map((e, i) => <li key={i}>{when(e.created_at)} — {EVENTS[e.type] || e.type}{e.channel ? ` (${e.channel === 'whatsapp' ? 'WhatsApp' : 'e-mail'})` : ''}{e.detail?.status && e.detail.status !== 'sent' ? ` — ${e.detail.status}` : ''}{e.ip ? ` · IP ${e.ip}` : ''}</li>)}</ul>
@@ -129,3 +155,4 @@ export default function ContratosPage() {
     </section>)}
   </main>
 }
+

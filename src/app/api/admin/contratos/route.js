@@ -19,10 +19,13 @@ export async function GET(request) {
   try {
     const review = url.searchParams.get('rascunho')
     if (review) {
-      const { data, error } = await db.from('contracts').select('id,body,original_sha256').eq('id', review).eq('status', 'draft').maybeSingle()
+      const { data, error } = await db.from('contracts').select('id,body,original_sha256,fields').eq('id', review).eq('status', 'draft').maybeSingle()
       if (error) throw error
       if (!data) return json({ error: 'Rascunho indisponível para revisão.' }, 404)
-      return json(data)
+      const deliveryBlocker = data.fields?._signature_provider === 'autentique'
+        ? 'Conecte a Autentique para liberar o envio por WhatsApp.'
+        : !contractsEnabled() ? 'O envio de contratos está desativado.' : null
+      return json({ id: data.id, body: data.body, original_sha256: data.original_sha256, delivery_blocker: deliveryBlocker })
     }
     const pdf = url.searchParams.get('pdf')
     if (pdf) {
@@ -123,3 +126,4 @@ export async function POST(request) {
     return json({ error: e instanceof ContractError || e?.status ? e.message : 'Não foi possível concluir a ação.' }, e?.status || 500)
   }
 }
+
