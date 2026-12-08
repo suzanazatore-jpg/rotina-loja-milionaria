@@ -11,6 +11,7 @@ const url = name => {
 }
 const T = await import(url('contractTemplates'))
 const S = await import(url('contractsServer'))
+const P = await import(url('contractPlanLinks'))
 const env = { CONTRACTS_ENABLED: 'true', CONTRACT_TOKEN_SECRET: 'x'.repeat(40), CONTRACTS_APP_URL: 'https://app.test' }
 Object.assign(process.env, env)
 
@@ -96,6 +97,31 @@ function fixture() {
   })
 }
 const order = { id: 'order-1', customer_id: 'cust', offer_id: 'offer', event_id: 'checkout:k', total_cents: 300000, installments: 1, payment_method: 'pix', paid_at: '2026-10-27T15:00:00Z' }
+
+test('planilha vincula a oferta pelo link e ID sem confundir EVS, CVM ou reservas', () => {
+  const evs = { id: 'fe99aef0-78f8-401b-9b37-955c6010581d', payment_path: 'evs-equipe-vende-sozinha-3m' }
+  const cvm = { id: 'ef20224d-6105-4664-a64a-dd3e56bee6ac', payment_path: 'cvm-implementacao-12m' }
+  assert.equal(P.contractPlanForOffer(evs).defaults.template, 'evs')
+  assert.equal(P.contractPlanForOffer(evs).defaults.term_months, 3)
+  assert.equal(P.contractPlanForOffer(cvm).defaults, null)
+  assert.equal(P.contractPlanForOffer({ ...evs, id: cvm.id }), null)
+  assert.equal(P.contractPlanForOffer({ ...evs, payment_path: 'reserva-mentoria-two-thousand-one' }), null)
+  assert.equal(P.contractPlanForOffer(), null)
+})
+
+test('oferta vinculada à Autentique gera rascunho sem enviar pelos canais internos', async () => {
+  const db = fixture()
+  const raw = T.normalizeContractConfig({ required: true, template: 'cvm', term_months: 3, signature_provider: 'autentique' })
+  assert.equal(raw.approval_required, true)
+  db.tables.offers[0].checkout_config.contract = { ...raw, approval_required: false }
+  const deps = { env: { ...env, BREVO_API_KEY: 'fake' }, fetcher: () => assert.fail('envio antes de conectar a Autentique') }
+  await S.contractGate(db, order, deps)
+  const [draft] = db.tables.contracts
+  assert.equal(draft.status, 'draft')
+  assert.equal(draft.fields._signature_provider, 'autentique')
+  await assert.rejects(S.approveContractDraft(db, draft, draft.original_sha256, deps), /Conecte a Autentique/)
+  assert.equal(draft.status, 'draft')
+})
 
 test('oferta com revisão gera um rascunho privado e só envia após aprovação de compra paga', async () => {
   const db = fixture(), calls = []

@@ -76,6 +76,7 @@ const MESSAGES = {
 }
 
 export async function sendContractInvite(db, contract, customer, kind = 'invite', deps = {}) {
+  if (contract.fields?._signature_provider === 'autentique') throw new ContractError('Envio pela Autentique ainda indisponível.', 503)
   if (!['pending', 'viewed'].includes(contract.status)) throw new ContractError('O contrato precisa estar liberado para assinatura.', 409)
   const env = deps.env || process.env
   if (contractQueueEnabled(env)) {
@@ -128,7 +129,8 @@ export async function createContractForOrder(db, order, offer, config, deps = {}
   const id = randomUUID()
   const now = new Date(deps.now || Date.now())
   const draft = config.approval_required
-  const row = { id, order_id: order.id, customer_id: customer.id, offer_id: offer.id, template_id: template.id, template_version: template.version, status: draft ? 'draft' : 'pending', token_hash: sha256(contractToken(id, deps.env)), fields: { ...fields, _gate_access: config.gate_access }, body: text, original_sha256: sha256(text), next_reminder_at: draft ? null : new Date(now.getTime() + REMINDER_HOURS[0] * 3600e3).toISOString(), fulfillment_status: config.gate_access ? 'awaiting_signature' : 'not_gated' }
+  const savedFields = { ...fields, _gate_access: config.gate_access, ...(config.signature_provider ? { _signature_provider: config.signature_provider } : {}) }
+  const row = { id, order_id: order.id, customer_id: customer.id, offer_id: offer.id, template_id: template.id, template_version: template.version, status: draft ? 'draft' : 'pending', token_hash: sha256(contractToken(id, deps.env)), fields: savedFields, body: text, original_sha256: sha256(text), next_reminder_at: draft ? null : new Date(now.getTime() + REMINDER_HOURS[0] * 3600e3).toISOString(), fulfillment_status: config.gate_access ? 'awaiting_signature' : 'not_gated' }
   const inserted = await db.from('contracts').insert(row).select('*').single()
   if (inserted.error) {
     // Corrida entre webhook e conciliação: o outro processo já criou o contrato.
@@ -147,6 +149,7 @@ export async function approveContractDraft(db, contract, reviewedHash, deps = {}
   if (contract.status !== 'draft' || !reviewedHash || reviewedHash !== contract.original_sha256) {
     throw new ContractError('Abra a revisão do rascunho atual antes de aprovar.', 409)
   }
+  if (contract.fields?._signature_provider === 'autentique') throw new ContractError('Conecte a Autentique para aprovar e enviar este contrato.', 503)
   const order = await must(db.from('orders').select('status').eq('id', contract.order_id).maybeSingle())
   if (order?.status !== 'paid') throw new ContractError('O pedido precisa estar aprovado para liberar o contrato.', 409)
   const customer = await must(db.from('customers').select('name,email,phone,document').eq('id', contract.customer_id).single())
