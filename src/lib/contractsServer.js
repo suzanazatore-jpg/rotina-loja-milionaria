@@ -203,7 +203,7 @@ async function approveAutentiqueContract(db, contract, customer, reviewedHash, d
   const changed = await must(db.from('contracts').update({ status: 'pending', fields, updated_at: now, next_reminder_at: null })
     .eq('id', contract.id).eq('status', 'draft').eq('original_sha256', reviewedHash).select('id'))
   if (!changed?.length) throw new ContractError('Este rascunho já foi alterado. Atualize a lista.', 409)
-  await logContractEvent(db, contract.id, 'approved')
+  await logContractEvent(db, contract.id, 'approved', { detail: deps.approvalDetail })
   const receipt = await dispatchAutentiqueDocument(form, deps)
   await must(db.from('contracts').update({ fields: { ...fields, _autentique_delivery: receipt }, updated_at: new Date().toISOString() })
     .eq('id', contract.id).eq('status', 'pending'))
