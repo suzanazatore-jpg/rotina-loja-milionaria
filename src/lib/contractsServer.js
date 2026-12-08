@@ -4,6 +4,7 @@ import { buildContractPdf } from './contractPdf.js'
 import { contractPhone, contractWhatsappReady, sendContractWhatsapp } from './contractWhatsapp.js'
 import { contractQueueEnabled, enqueueContractTask, runContractTask } from './contractTaskQueue.js'
 import { canPreparePlanDraft, contractPlanForOffer } from './contractPlanLinks.js'
+import { autentiqueReady, dispatchAutentiqueDocument, isAutentiqueContract, prepareAutentiqueDocument } from './contractAutentique.js'
 
 export { contractPhone } from './contractWhatsapp.js'
 
@@ -160,17 +161,19 @@ export async function createContractForOrder(db, order, offer, config, deps = {}
 
 export async function approveContractDraft(db, contract, reviewedHash, deps = {}) {
   const env = deps.env || process.env
-  if (!contractsEnabled(env)) throw new ContractError('O módulo de contratos está pausado.', 409)
+  const external = isAutentiqueContract(contract)
+  if (!external && !contractsEnabled(env)) throw new ContractError('O módulo de contratos está pausado.', 409)
   if (contract.status !== 'draft' || !reviewedHash || reviewedHash !== contract.original_sha256) {
     throw new ContractError('Abra a revisão do rascunho atual antes de aprovar.', 409)
   }
-  if (contract.fields?._signature_provider === 'autentique') throw new ContractError('Conecte a Autentique para aprovar e enviar este contrato.', 503)
+  if (external && !autentiqueReady(env)) throw new ContractError('Conecte a Autentique para aprovar e enviar este contrato.', 503)
   const order = await must(db.from('orders').select('status').eq('id', contract.order_id).maybeSingle())
   if (order?.status !== 'paid') throw new ContractError('O pedido precisa estar aprovado para liberar o contrato.', 409)
   const customer = await must(db.from('customers').select('name,email,phone,document').eq('id', contract.customer_id).single())
   if (!sameDocument(contract.fields?.documento, customer.document) || contract.fields?.endereco === 'não informado') {
     throw new ContractError('Confira o documento e o endereço no cadastro antes de aprovar.', 409)
   }
+  if (external) return approveAutentiqueContract(db, contract, customer, reviewedHash, deps)
   if (!(env.BREVO_API_KEY && customer.email) && !(contractWhatsappReady(env) && contractPhone(customer.phone))) {
     throw new ContractError('Configure um canal de envio e confira o contato antes de aprovar.', 409)
   }
@@ -188,6 +191,26 @@ export async function approveContractDraft(db, contract, reviewedHash, deps = {}
   }
 }
 
+async function approveAutentiqueContract(db, contract, customer, reviewedHash, deps) {
+  const phone = contractPhone(customer.phone)
+  if (!phone || phone !== contractPhone(contract.fields?.telefone)) {
+    throw new ContractError('Confira o WhatsApp do cadastro e do rascunho antes de aprovar.', 409)
+  }
+  const title = `Contrato ${contract.fields.programa || 'de prestação de serviços'} — ${contract.fields.pedido || contract.id.slice(0, 8)}`.slice(0, 175)
+  const form = await prepareAutentiqueDocument({ title, body: contract.body, phone }, deps.env)
+  const now = new Date(deps.now || Date.now()).toISOString()
+  const fields = { ...contract.fields, _approved_at: now, _autentique_delivery: { state: 'sending' } }
+  const changed = await must(db.from('contracts').update({ status: 'pending', fields, updated_at: now, next_reminder_at: null })
+    .eq('id', contract.id).eq('status', 'draft').eq('original_sha256', reviewedHash).select('id'))
+  if (!changed?.length) throw new ContractError('Este rascunho já foi alterado. Atualize a lista.', 409)
+  await logContractEvent(db, contract.id, 'approved')
+  const receipt = await dispatchAutentiqueDocument(form, deps)
+  await must(db.from('contracts').update({ fields: { ...fields, _autentique_delivery: receipt }, updated_at: new Date().toISOString() })
+    .eq('id', contract.id).eq('status', 'pending'))
+  if (receipt.state === 'accepted') await logContractEvent(db, contract.id, 'sent', { channel: 'whatsapp', detail: { provider: 'autentique', document_id: receipt.document_id } })
+  return { approved: true, delivery_needs_review: receipt.state !== 'accepted' }
+}
+
 /**
  * Chamado antes de liberar o acesso de um pedido pago.
  * Retorna blocked=true enquanto o contrato exigido não estiver assinado.
@@ -203,7 +226,7 @@ export async function contractGate(db, order, deps = {}) {
   }
   let contract = await must(db.from('contracts').select('*').eq('order_id', purchase.id).maybeSingle())
   if (contract) {
-    if (contractQueueEnabled(env) && ['pending', 'viewed'].includes(contract.status)) {
+    if (!isAutentiqueContract(contract) && contractQueueEnabled(env) && ['pending', 'viewed'].includes(contract.status)) {
       const customer = await must(db.from('customers').select('name,email,phone').eq('id', contract.customer_id).single())
       await sendContractInvite(db, contract, customer, 'invite', { ...deps, defer: true })
     }
@@ -239,7 +262,7 @@ async function loadByToken(db, token) {
   const id = parseContractToken(token)
   if (!id) throw new ContractError('Link de contrato inválido.', 404)
   const contract = await must(db.from('contracts').select('*').eq('id', id).maybeSingle())
-  if (!contract || contract.status === 'draft') throw new ContractError('Contrato não encontrado.', 404)
+  if (!contract || contract.status === 'draft' || isAutentiqueContract(contract)) throw new ContractError('Contrato não encontrado.', 404)
   const customer = await must(db.from('customers').select('id,name,email,phone,document').eq('id', contract.customer_id).single())
   return { contract, customer }
 }
