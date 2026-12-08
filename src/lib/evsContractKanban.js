@@ -22,6 +22,14 @@ function checked({ data, error }) {
   return data
 }
 
+function isoContractDate(value) {
+  if (typeof value !== 'string' || !/^[0-9]{2}\/[0-9]{2}\/[0-9]{4}$/.test(value)) return null
+  const [day, month, year] = value.split('/')
+  const date = year + '-' + month + '-' + day
+  const parsed = new Date(date + 'T00:00:00Z')
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null
+}
+
 export async function syncEvsContractCard(db, orderId, { env = process.env, fetcher = fetch, now = Date.now() } = {}) {
   const config = getConfig(env)
   if (!config) return 'disabled'
@@ -46,12 +54,20 @@ export async function syncEvsContractCard(db, orderId, { env = process.env, fetc
     const phone = contractPhone(contract?.fields?.telefone)
     const alreadySent = ['pending', 'signed'].includes(contract?.status) && contract.fields?._autentique_delivery?.state === 'accepted'
     if (!phone || (contract.status !== 'draft' && !alreadySent)) throw new Error('draft_not_ready')
+    const startsOn = isoContractDate(contract.fields.data_inicio)
+    const endsOn = isoContractDate(contract.fields.data_fim)
+    const period = startsOn && endsOn && startsOn <= endsOn ? {
+      p_plan_name: String(contract.fields.programa || '').trim().slice(0, 160) || 'EVS — Equipe Vende Sozinha [3M]',
+      p_starts_on: startsOn,
+      p_ends_on: endsOn,
+    } : {}
     const response = await fetcher(RPC_URL + 'receive_evs_contract_draft', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
       headers: { 'Content-Type': 'application/json', apikey: config.apiKey, 'x-evs-contract-key': config.token },
       body: JSON.stringify({
         p_order_id: order.id, p_contract_id: contract.id, p_phone: phone,
         p_name: String(contract.fields.nome || '').slice(0, 200), p_total_cents: order.total_cents,
+        ...period,
       }),
     })
     if (!response.ok) throw new Error('papo_reto_sync_failed')

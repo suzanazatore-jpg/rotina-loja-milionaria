@@ -18,7 +18,10 @@ function fixtures({ status = 'paid' } = {}) {
     offers: [{ id: evsContractOfferId, payment_path: 'evs-equipe-vende-sozinha-3m', checkout_config: { contract: {
       required: true, approval_required: true, gate_access: false, template: 'evs', term_months: 3, signature_provider: 'autentique',
     } } }],
-    contracts: [{ id: contractId, order_id: id, status: 'draft', body: 'Conteúdo privado do contrato', fields: { nome: 'Cliente fictício', telefone: '5599988887766', documento: '00000000000' } }],
+    contracts: [{ id: contractId, order_id: id, status: 'draft', body: 'Conteúdo privado do contrato', fields: {
+      nome: 'Cliente fictício', telefone: '5599988887766', documento: '00000000000', programa: 'EVS [3M]',
+      data_inicio: '08/12/2026', data_fim: '08/03/2027',
+    } }],
     webhook_events: [],
     contract_events: [],
   }
@@ -71,6 +74,7 @@ test('compra real EVS registra um único cartão e envia apenas os dados de iden
   assert.equal(data.webhook_events[0].payload.card_id, cardId)
   assert.deepEqual(calls, [{ url: 'https://swrxcjgowjakfsypolfv.supabase.co/rest/v1/rpc/receive_evs_contract_draft', body: {
     p_order_id: id, p_contract_id: contractId, p_phone: '5599988887766', p_name: 'Cliente fictício', p_total_cents: 345000,
+    p_plan_name: 'EVS [3M]', p_starts_on: '2026-12-08', p_ends_on: '2027-03-08',
   } }])
 })
 
