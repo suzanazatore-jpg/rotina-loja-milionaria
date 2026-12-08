@@ -21,6 +21,8 @@ export default function ContratosPage() {
   const [events, setEvents] = useState(null)
   const [draft, setDraft] = useState({})
   const [review, setReview] = useState(null)
+  const [simulationPhone, setSimulationPhone] = useState('')
+  const [sending, setSending] = useState(false)
 
   const load = useCallback(async (auth = token, status = filter) => {
     const r = await fetch(`/api/admin/contratos${status ? `?status=${status}` : ''}`, { headers: { Authorization: `Bearer ${auth}` }, cache: 'no-store' })
@@ -67,12 +69,30 @@ export default function ContratosPage() {
     const body = await r.json()
     if (!r.ok) { setMessage(body.error); return }
     setMessage('')
+    setSimulationPhone('')
     setReview({ ...body, simulation: !id })
     document.getElementById('aprovacao')?.focus()
   }
 
-  function approveReview() {
+  async function approveReview() {
     if (review.simulation) {
+      if (simulationPhone.trim()) {
+        if (!window.confirm('Enviar um único link de teste ao WhatsApp informado?')) return
+        setSending(true)
+        setMessage('Enviando o teste pela Autentique…')
+        try {
+          const r = await fetch('/api/admin/contratos', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'send_autentique_simulation', phone: simulationPhone }) })
+          const result = await r.json()
+          if (!r.ok) { setMessage(result.error); return }
+          setReview(null)
+          setMessage(result.state === 'accepted'
+            ? result.already_requested ? 'Este teste já foi aceito pela Autentique. Confira o WhatsApp.' : 'Teste aceito pela Autentique. Confira o link no WhatsApp.'
+            : 'A solicitação de teste foi registrada. Confira a entrega antes de tentar outro envio.')
+        } catch {
+          setMessage('A resposta do teste ficou pendente. Confira a entrega no WhatsApp.')
+        } finally { setSending(false) }
+        return
+      }
       if (!window.confirm('Confirmar a aprovação do contrato de exemplo?')) return
       setReview(null)
       setMessage('Simulação aprovada. O teste terminou nesta tela, sem envio de contrato.')
@@ -88,14 +108,15 @@ export default function ContratosPage() {
   }
 
   if (!data) return <main className="central-home"><p role="status" className="central-access">{message || 'Carregando contratos…'}</p></main>
+  const sendingSimulation = review?.simulation && Boolean(simulationPhone.trim())
   const approvalHint = review?.simulation
-    ? 'Compra fictícia do EVS de 3 meses. A aprovação termina nesta tela.'
+    ? sendingSimulation ? 'Contrato fictício. A aprovação solicita um único link pela Autentique.' : 'Compra fictícia do EVS de 3 meses. A aprovação sem WhatsApp termina nesta tela.'
     : review
     ? review.delivery_blocker
     : 'Abra Revisar rascunho na lista de contratos para conferir os dados antes do envio.'
   return <main className="central-home">
     <div className="central-breadcrumb"><Link href="/admin/checkout/configuracoes">Configurações</Link><span>/</span><strong>Contratos</strong></div>
-    <div className="central-dashboard-heading"><div><span className="central-eyebrow">CONTRATOS</span><h1>Contratos e assinaturas</h1><p>{data.enabled ? 'Módulo ativo: compras de ofertas com contrato aguardam a assinatura para liberar o acesso.' : 'Envio automático desativado. Você já pode revisar e editar os modelos de contrato.'}</p></div></div>
+    <div className="central-dashboard-heading"><div><span className="central-eyebrow">CONTRATOS</span><h1>Contratos e assinaturas</h1><p>{data.autentique_ready ? 'Envios pela Autentique começam depois da aprovação do contrato.' : data.enabled ? 'Módulo ativo: compras de ofertas com contrato aguardam a assinatura para liberar o acesso.' : 'Envio automático desativado. Você já pode revisar e editar os modelos de contrato.'}</p></div></div>
     {data.delivery && <section className="central-chart-panel" aria-label="Estado dos envios">
       <h2>Envios e processamento</h2>
       <p>Fila: {data.delivery.queue_enabled ? 'habilitada' : 'pausada'} · WhatsApp: {({ botconversa: 'BotConversa', papo_reto: 'Papo_reto', disabled: 'pausado', invalid: 'configuração inválida' })[data.delivery.whatsapp.provider]}{data.delivery.whatsapp.provider !== 'disabled' && ` (${data.delivery.whatsapp.ready ? 'configurado' : 'configuração pendente'})`} · Brevo: {data.delivery.email_ready ? 'chave cadastrada' : 'configuração pendente'}</p>
@@ -114,15 +135,20 @@ export default function ContratosPage() {
             <button type="button" className="central-action" onClick={() => openReview()}>Simular contrato</button>
           </div>}
       </div>
-      {review && <div className={styles.fields}><label>Contrato preenchido<textarea readOnly value={review.body} rows={16} /></label></div>}
+      {review && <div className={styles.fields}>
+        {review.simulation && data.autentique_ready && <label>WhatsApp para receber o teste (opcional)
+          <input type="tel" autoComplete="off" maxLength={25} value={simulationPhone} onChange={e => setSimulationPhone(e.target.value)} />
+        </label>}
+        <label>Contrato preenchido<textarea readOnly value={sendingSimulation ? review.delivery_body : review.body} rows={16} /></label>
+      </div>}
       <div className={styles.approvalFooter}>
         <button
           type="button"
           className={`central-primary ${styles.approvalButton}`}
-          disabled={!review || !review.simulation && (!data.enabled || Boolean(review.delivery_blocker))}
+          disabled={!review || sending || Boolean(review.delivery_blocker)}
           aria-describedby={approvalHint ? 'approval-hint' : undefined}
           onClick={approveReview}
-        >{review?.simulation ? 'Aprovar simulação' : 'Aprovar e enviar'}</button>
+        >{sendingSimulation ? 'Aprovar e enviar teste' : review?.simulation ? 'Aprovar simulação' : 'Aprovar e enviar'}</button>
         {approvalHint && <small id="approval-hint" className="central-data-note">{approvalHint}</small>}
       </div>
     </section>}
@@ -136,11 +162,12 @@ export default function ContratosPage() {
           <td>{c.customer?.name}<small>{c.customer?.email}</small><small>{c.customer?.phone}</small></td>
           <td>{c.offer}<small>Pedido {c.fields?.pedido}</small></td>
           <td>{c.fields?.valor_total}<small>{c.fields?.prazo}</small></td>
-          <td><span className="central-badge">{STATUS[c.status]}</span>{c.reminders_sent > 0 && <small>{c.reminders_sent} lembrete(s)</small>}</td>
+          <td><span className="central-badge">{c.status === 'pending' && ['sending', 'unconfirmed'].includes(c.fields?._autentique_delivery?.state) ? 'Envio a confirmar' : STATUS[c.status]}</span>{c.reminders_sent > 0 && <small>{c.reminders_sent} lembrete(s)</small>}</td>
           <td>{ACCESS[c.fulfillment_status] || c.fulfillment_status || '—'}</td>
           <td><small>Criado {when(c.created_at)}</small><small>Assinado {when(c.signed_at)}</small></td>
           <td>
             <button type="button" className="central-action" onClick={() => showEvents(c)}>Histórico</button>
+            {c.fields?._autentique_delivery?.document_id && <a className="central-action" target="_blank" rel="noopener noreferrer" href={`https://painel.autentique.com.br/documentos/${encodeURIComponent(c.fields._autentique_delivery.document_id)}`}>Ver na Autentique</a>}
             {c.status === 'draft' && <button type="button" className="central-action" onClick={() => openReview(c.id)}>Revisar rascunho</button>}
             {c.link && <button type="button" className="central-action" onClick={async () => { try { await navigator.clipboard.writeText(c.link); setMessage('✓ Link copiado.') } catch { setMessage(c.link) } }}>Copiar link</button>}
             {c.link && <button type="button" className="central-action" onClick={() => act({ action: 'resend', id: c.id })}>Reenviar</button>}

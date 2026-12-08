@@ -12,6 +12,7 @@ const url = name => {
 const T = await import(url('contractTemplates'))
 const S = await import(url('contractsServer'))
 const P = await import(url('contractPlanLinks'))
+const A = await import(url('contractAutentique'))
 const env = { CONTRACTS_ENABLED: 'true', CONTRACT_TOKEN_SECRET: 'x'.repeat(40), CONTRACTS_APP_URL: 'https://app.test' }
 Object.assign(process.env, env)
 
@@ -29,7 +30,8 @@ function memoryDb(tables) {
         let data = null, error = null
         if (op === 'insert') {
           const list = Array.isArray(payload) ? payload : [payload]
-          if (name === 'contracts' && list.some(r => rows(name).some(x => x.order_id === r.order_id))) error = { code: '23505' }
+          const uniqueKey = { contracts: 'order_id', webhook_events: 'pagarme_event_id' }[name]
+          if (uniqueKey && list.some(r => rows(name).some(x => x[uniqueKey] === r[uniqueKey]))) error = { code: '23505' }
           else { const created = list.map(r => ({ status: 'pending', reminders_sent: 0, otp_attempts: 0, otp_sent_count: 0, created_at: new Date().toISOString(), ...r })); rows(name).push(...created); data = single ? created[0] : created }
         } else if (op === 'update') {
           const hit = rows(name).filter(match); hit.forEach(r => Object.assign(r, payload)); data = wantRows ? hit.map(r => ({ id: r.id })) : null
@@ -97,6 +99,61 @@ function fixture() {
   })
 }
 const order = { id: 'order-1', customer_id: 'cust', offer_id: 'offer', event_id: 'checkout:k', total_cents: 300000, installments: 1, payment_method: 'pix', paid_at: '2026-10-27T15:00:00Z' }
+
+test('Autentique recebe um único teste com um signatário por WhatsApp', async () => {
+  const db = fixture()
+  const calls = []
+  const deps = {
+    env: { AUTENTIQUE_API_TOKEN: 'token-de-teste' },
+    fetcher: async (endpoint, request) => {
+      calls.push({ endpoint, operations: JSON.parse(request.body.get('operations')), pdf: request.body.get('pdf') })
+      return { ok: true, json: async () => ({ data: { createDocument: { id: 'autentique-teste-1' } } }) }
+    },
+  }
+  const result = await A.sendAutentiqueSimulation(db, '(11) 98888-7777', deps)
+  const replay = await A.sendAutentiqueSimulation(db, '+55 11 98888-7777', deps)
+  assert.equal(result.state, 'accepted')
+  assert.equal(replay.already_requested, true)
+  assert.equal(replay.document_id, result.document_id)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].pdf.type, 'application/pdf')
+  assert.equal(calls[0].operations.variables.sandbox, true)
+  assert.deepEqual(calls[0].operations.variables.signers, [{ phone: '+5511988887777', action: 'SIGN', delivery_method: 'DELIVERY_METHOD_WHATSAPP' }])
+  const next = await A.sendAutentiqueSimulation(db, '(11) 97777-8888', { ...deps, fetcher: async () => { throw new Error('timeout') } })
+  assert.equal(next.state, 'unconfirmed')
+  assert.equal((await A.sendAutentiqueSimulation(db, '(11) 97777-8888', deps)).already_requested, true)
+  assert.equal(calls.length, 1)
+})
+
+test('aprovação da Autentique envia uma vez e permanece fora do assinador nativo', async () => {
+  const db = fixture()
+  const calls = []
+  const offer = db.tables.offers[0]
+  offer.checkout_config.contract = { required: true, template: 'cvm', term_months: 3, signature_provider: 'autentique', gate_access: false }
+  db.tables.customers[0].billing_address = { line_1: 'Rua Exemplo, 10', city: 'São Paulo', state: 'SP', zip_code: '01001000' }
+  const paid = { ...order, status: 'paid' }
+  db.tables.orders = [paid]
+  const deps = {
+    env: { AUTENTIQUE_API_TOKEN: 'token-de-teste' },
+    fetcher: async (_endpoint, request) => {
+      calls.push(JSON.parse(request.body.get('operations')).variables)
+      return { ok: true, json: async () => ({ data: { createDocument: { id: 'autentique-real-1' } } }) }
+    },
+  }
+  const { contract } = await S.createContractForOrder(db, paid, offer, T.contractConfig(offer), deps)
+  assert.equal(calls.length, 0)
+  const [first, second] = await Promise.allSettled([
+    S.approveContractDraft(db, { ...contract }, contract.original_sha256, deps),
+    S.approveContractDraft(db, { ...contract }, contract.original_sha256, deps),
+  ])
+  assert.equal([first, second].filter(r => r.status === 'fulfilled').length, 1)
+  assert.equal(contract.status, 'pending')
+  assert.equal(contract.fields._autentique_delivery.document_id, 'autentique-real-1')
+  assert.equal(contract.next_reminder_at, null)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].sandbox, false)
+  await assert.rejects(S.viewContract(db, S.contractToken(contract.id, env)), /Contrato não encontrado/)
+})
 
 test('compra paga do link de EVS gera um rascunho privado mesmo com o envio desligado', async () => {
   const db = fixture()

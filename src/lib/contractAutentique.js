@@ -1,0 +1,84 @@
+import { createHash } from 'node:crypto'
+import { buildContractPdf } from './contractPdf.js'
+import { contractPhone } from './contractWhatsapp.js'
+
+const AUTENTIQUE_ENDPOINT = 'https://api.autentique.com.br/v2/graphql'
+export const AUTENTIQUE_SIMULATION_BODY = '# TESTE — CONTRATO FICTÍCIO EVS\n\nDocumento de demonstração para verificar a entrega do link da Autentique.\n\nCliente de Exemplo\nEVS — Equipe Vende Sozinha\nPrazo de exemplo: 3 meses\nValor de exemplo: R$ 3.000,00\n\nNenhum pagamento ou compromisso é assumido neste teste.'
+const CREATE_DOCUMENT = `mutation EnviarContrato($document: DocumentInput!, $signers: [SignerInput!]!, $file: Upload!, $sandbox: Boolean!) {
+  createDocument(document: $document, signers: $signers, file: $file, sandbox: $sandbox) {
+    id
+  }
+}`
+
+export function autentiqueReady(env = process.env) {
+  return Boolean(env.AUTENTIQUE_API_TOKEN?.trim())
+}
+
+export function isAutentiqueContract(contract) {
+  return contract.fields?._signature_provider === 'autentique'
+}
+
+export async function prepareAutentiqueDocument({ body, title, phone, sandbox = false }, env = process.env) {
+  const target = contractPhone(phone)
+  if (!target || !autentiqueReady(env)) throw new Error('autentique_unavailable')
+  const pdf = await buildContractPdf({ body, title, unsigned: true })
+  const form = new FormData()
+  form.set('operations', JSON.stringify({
+    query: CREATE_DOCUMENT,
+    variables: {
+      document: { name: title },
+      signers: [{ phone: `+${target}`, action: 'SIGN', delivery_method: 'DELIVERY_METHOD_WHATSAPP' }],
+      file: null,
+      sandbox,
+    },
+  }))
+  form.set('map', JSON.stringify({ pdf: ['variables.file'] }))
+  form.set('pdf', new Blob([pdf], { type: 'application/pdf' }), sandbox ? 'contrato-ficticio.pdf' : 'contrato.pdf')
+  return form
+}
+
+// A criação do documento inicia o envio. Uma resposta incerta não é motivo para repetir o POST.
+export async function dispatchAutentiqueDocument(form, { env = process.env, fetcher = fetch } = {}) {
+  try {
+    const response = await fetcher(AUTENTIQUE_ENDPOINT, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.AUTENTIQUE_API_TOKEN.trim()}` },
+      body: form,
+      signal: AbortSignal.timeout(20000),
+    })
+    const payload = await response.json()
+    const id = payload.data?.createDocument?.id
+    if (response.ok && typeof id === 'string' && /^[a-zA-Z0-9_-]{6,120}$/.test(id)) {
+      return { state: 'accepted', document_id: id }
+    }
+    return { state: 'unconfirmed' }
+  } catch {
+    return { state: 'unconfirmed' }
+  }
+}
+
+export async function sendAutentiqueSimulation(db, phone, deps = {}) {
+  const target = contractPhone(phone)
+  const form = await prepareAutentiqueDocument({
+    title: 'TESTE — Contrato fictício EVS',
+    body: AUTENTIQUE_SIMULATION_BODY,
+    phone: target,
+    sandbox: true,
+  }, deps.env)
+  const key = `autentique-test:${createHash('sha256').update(target).digest('hex')}`
+  const entry = { state: 'sending', phone_last4: target.slice(-4) }
+  const claim = await db.from('webhook_events').insert({ pagarme_event_id: key, type: 'contract.autentique_test', payload: entry })
+  if (claim.error?.code === '23505') {
+    const existing = await db.from('webhook_events').select('payload').eq('pagarme_event_id', key).single()
+    if (existing.error) throw new Error('autentique_test_unavailable')
+    return { ...existing.data.payload, already_requested: true }
+  }
+  if (claim.error) throw new Error('autentique_test_unavailable')
+  const result = await dispatchAutentiqueDocument(form, deps)
+  const saved = await db.from('webhook_events').update({
+    payload: { ...entry, ...result },
+    processed_at: new Date().toISOString(),
+  }).eq('pagarme_event_id', key)
+  if (saved.error) throw new Error('autentique_test_unavailable')
+  return result
+}

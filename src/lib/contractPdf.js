@@ -41,7 +41,7 @@ function wrap(text, font, size, width) {
  * Gera o PDF do contrato com rodapé de autenticidade em todas as páginas
  * e página final de auditoria (assinantes + histórico de eventos).
  */
-export async function buildContractPdf({ body, title, originalSha256, validationUrl, signature, events = [] }) {
+export async function buildContractPdf({ body, title, originalSha256, validationUrl, signature, events = [], unsigned = false }) {
   const pdf = await PDFDocument.create()
   pdf.setTitle(pdfSafe(title)); pdf.setAuthor('Suzana Zatorre Educacional'); pdf.setCreator('Rotina da Loja Milionária — Contratos')
   const regular = await pdf.embedFont(StandardFonts.Helvetica)
@@ -63,6 +63,8 @@ export async function buildContractPdf({ body, title, originalSha256, validation
     else if (raw.startsWith('## ')) { y -= 8; write(raw.slice(3), { font: bold, size: 11.5, gap: 5 }); y -= 2 }
     else write(raw.replace(/\*\*/g, ''), { size: 10.5, gap: 4.5 })
   }
+
+  if (unsigned) return Buffer.from(await pdf.save())
 
   // Página de auditoria
   newPage()
@@ -108,3 +110,4 @@ export async function buildContractPdf({ body, title, originalSha256, validation
   })
   return Buffer.from(await pdf.save())
 }
+

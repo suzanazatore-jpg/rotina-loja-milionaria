@@ -7,6 +7,8 @@ import { fulfillPaidOrder } from '@/lib/checkoutFulfillmentServer'
 import { contractWhatsappConfiguration } from '@/lib/contractWhatsapp'
 import { contractQueueEnabled } from '@/lib/contractTaskQueue'
 import { scheduleContractCompletion } from '@/lib/contractCompletionServer'
+import { AUTENTIQUE_SIMULATION_BODY, autentiqueReady, isAutentiqueContract, sendAutentiqueSimulation } from '@/lib/contractAutentique'
+import { contractPhone } from '@/lib/contractWhatsapp'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -36,15 +38,15 @@ export async function GET(request) {
       })
       const { text, missing } = renderContract(templateResult.data.body, fields)
       if (missing.length) return json({ error: 'O modelo EVS contém campos que precisam de revisão.' }, 409)
-      return json({ body: text })
+      return json({ body: text, delivery_body: AUTENTIQUE_SIMULATION_BODY })
     }
     const review = url.searchParams.get('rascunho')
     if (review) {
       const { data, error } = await db.from('contracts').select('id,body,original_sha256,fields').eq('id', review).eq('status', 'draft').maybeSingle()
       if (error) throw error
       if (!data) return json({ error: 'Rascunho indisponível para revisão.' }, 404)
-      const deliveryBlocker = data.fields?._signature_provider === 'autentique'
-        ? 'Conecte a Autentique para liberar o envio por WhatsApp.'
+      const deliveryBlocker = isAutentiqueContract(data)
+        ? autentiqueReady() ? null : 'Conecte a Autentique para liberar o envio por WhatsApp.'
         : !contractsEnabled() ? 'O envio de contratos está desativado.' : null
       return json({ id: data.id, body: data.body, original_sha256: data.original_sha256, delivery_blocker: deliveryBlocker })
     }
@@ -81,11 +83,12 @@ export async function GET(request) {
     if (tasks.error) throw tasks.error
     return json({
       enabled: contractsEnabled(),
+      autentique_ready: autentiqueReady(),
       delivery: { queue_enabled: contractQueueEnabled(), whatsapp, email_ready: Boolean(process.env.BREVO_API_KEY) },
       tasks: (tasks.data || []).map(task => ({ id: task.pagarme_event_id, contract_id: task.payload.contract_id, kind: task.payload.kind, channel: task.payload.channel, provider: task.payload.target, state: task.payload.state || task.error, attempts: task.payload.attempts, next_attempt_at: task.processed_at ? null : task.payload.next_attempt_at })),
       fields: CONTRACT_FIELDS,
       templates,
-      contracts: (contracts || []).map(c => ({ ...c, customer: cMap.get(c.customer_id) || null, offer: oMap.get(c.offer_id)?.name || null, link: ['pending', 'viewed'].includes(c.status) ? signingUrl(c.id) : null, has_pdf: Boolean(c.signed_pdf_path) })),
+      contracts: (contracts || []).map(c => ({ ...c, customer: cMap.get(c.customer_id) || null, offer: oMap.get(c.offer_id)?.name || null, link: !isAutentiqueContract(c) && ['pending', 'viewed'].includes(c.status) ? signingUrl(c.id) : null, has_pdf: Boolean(c.signed_pdf_path) })),
     })
   } catch (e) {
     return json({ error: e instanceof ContractError ? e.message : 'Não foi possível carregar os contratos.' }, e.status || 500)
@@ -98,6 +101,11 @@ export async function POST(request) {
   let body
   try { body = await request.json() } catch { return json({ error: 'Requisição inválida.' }, 400) }
   try {
+    if (body.action === 'send_autentique_simulation') {
+      if (!autentiqueReady()) return json({ error: 'A Autentique ainda não está conectada.' }, 409)
+      if (typeof body.phone !== 'string' || body.phone.length > 25 || !contractPhone(body.phone)) return json({ error: 'Informe um WhatsApp com DDD.' }, 400)
+      return json(await sendAutentiqueSimulation(db, body.phone))
+    }
     if (body.action === 'save_template') {
       if (!CONTRACT_TEMPLATES.includes(body.slug)) return json({ error: 'Modelo inválido.' }, 400)
       const text = String(body.body || '')
@@ -138,7 +146,10 @@ export async function POST(request) {
     }
     if (body.action === 'cancel') {
       if (contract.status === 'signed') return json({ error: 'Contrato assinado não pode ser cancelado por aqui.' }, 409)
-      await db.from('contracts').update({ status: 'canceled', next_reminder_at: null, updated_at: new Date().toISOString() }).eq('id', contract.id).neq('status', 'signed')
+      if (isAutentiqueContract(contract) && contract.status !== 'draft') return json({ error: 'Consulte o documento na Autentique para cancelar o envio.' }, 409)
+      const { data: canceled, error: cancelError } = await db.from('contracts').update({ status: 'canceled', next_reminder_at: null, updated_at: new Date().toISOString() }).eq('id', contract.id).eq('status', contract.status).select('id')
+      if (cancelError) throw cancelError
+      if (!canceled?.length) return json({ error: 'O contrato foi alterado. Atualize a lista.' }, 409)
       await logContractEvent(db, contract.id, 'canceled', { detail: { manual: true } })
       return json({ canceled: true })
     }
