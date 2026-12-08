@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { syncEvsContractCard } from '../src/lib/evsContractKanban.js'
+import { advanceEvsContractCard, reconcileEvsAutentique, syncEvsContractCard } from '../src/lib/evsContractKanban.js'
 import { evsContractOfferId } from '../src/lib/contractPlanLinks.js'
 
 const id = 'c1c1c1c1-c1c1-41c1-81c1-c1c1c1c1c1c1'
@@ -20,14 +20,28 @@ function fixtures({ status = 'paid' } = {}) {
     } } }],
     contracts: [{ id: contractId, order_id: id, status: 'draft', body: 'Conteúdo privado do contrato', fields: { nome: 'Cliente fictício', telefone: '5599988887766', documento: '00000000000' } }],
     webhook_events: [],
+    contract_events: [],
   }
   return { data, db: { from(table) {
-    let filters = []
+    const filters = []
     let write = null
+    let wantRows = false
+    const fieldValue = (row, field) => field.split(/->>?/g).reduce((object, key) => object?.[key], row)
     const query = {
-      select: () => query,
-      eq: (field, value) => { filters.push(row => row[field] === value); return query },
+      select: () => { wantRows = true; return query },
+      eq: (field, value) => { filters.push(row => fieldValue(row, field) === value); return query },
       is: (field, value) => { filters.push(row => (row[field] ?? null) === value); return query },
+      in: (field, values) => { filters.push(row => values.includes(row[field])); return query },
+      lt: (field, value) => { filters.push(row => row[field] < value); return query },
+      or: condition => {
+        const deadline = condition.split('autentique_check_after.lte.')[1]
+        assert.ok(deadline)
+        filters.push(row => !row.autentique_check_after || row.autentique_check_after <= deadline)
+        return query
+      },
+      order: () => query,
+      limit: () => query,
+      insert: async row => { data[table].push(row); return { data: null } },
       maybeSingle: async () => ({ data: data[table].find(row => filters.every(fn => fn(row))) ?? null }),
       upsert: async row => {
         if (!data[table].some(r => r.pagarme_event_id === row.pagarme_event_id)) data[table].push({ ...row })
@@ -35,8 +49,9 @@ function fixtures({ status = 'paid' } = {}) {
       },
       update: value => { write = value; return query },
       then: resolve => {
-        for (const row of data[table].filter(r => filters.every(fn => fn(r)))) if (write) Object.assign(row, write)
-        resolve({ data: null })
+        const rows = data[table].filter(r => filters.every(fn => fn(r)))
+        if (write) for (const row of rows) Object.assign(row, write)
+        resolve({ data: wantRows ? rows.map(row => ({ ...row })) : null })
       },
     }
     return query
@@ -74,4 +89,77 @@ test('uma falha no Kanban agenda nova tentativa sem aprovar o contrato', async (
   assert.equal(await syncEvsContractCard(db, id, { env, fetcher, now: 2000 }), 'retry_later')
   assert.equal(data.contracts[0].status, 'draft')
   assert.equal(data.webhook_events[0].processed_at, undefined)
+})
+
+function acceptedContract(data) {
+  const contract = data.contracts[0]
+  Object.assign(contract, { status: 'pending', offer_id: evsContractOfferId, autentique_kanban_stage: 0 })
+  contract.fields._signature_provider = 'autentique'
+  contract.fields._autentique_delivery = { state: 'accepted', document_id: 'evs-document-1' }
+  return contract
+}
+
+test('a confirmação do envio move o card e só a assinatura da Autentique conclui o fluxo', async () => {
+  const { db, data } = fixtures()
+  const contract = acceptedContract(data)
+  const checkedAt = Date.parse('2026-12-08T22:00:00Z')
+  const signedAt = '2026-12-08T22:17:10.000Z'
+  const stageMoves = []
+  let signature = null
+  let sandbox = false
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(init.body)
+    if (url.endsWith('/advance_evs_contract_card')) {
+      assert.equal(body.p_contract_id, contractId)
+      stageMoves.push(body.p_stage)
+      return Response.json({ state: 'advanced', card_id: cardId })
+    }
+    assert.equal(url, 'https://api.autentique.com.br/v2/graphql')
+    assert.match(body.query, /^query ConferirAssinaturas/)
+    return Response.json({ data: { doc0: {
+      id: 'evs-document-1', sandbox, signatures: [{ signed: signature, rejected: null }],
+    } } })
+  }
+  const deps = { env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, fetcher, now: checkedAt }
+  assert.equal(await advanceEvsContractCard(db, contract, deps), true)
+  assert.deepEqual(stageMoves, [1])
+  assert.equal(contract.autentique_kanban_stage, 1)
+
+  assert.deepEqual(await reconcileEvsAutentique(db, deps), { checked: 1, signed: 0, retry: 0 })
+  assert.equal(contract.status, 'pending')
+
+  signature = { created_at: signedAt }
+  sandbox = true
+  await reconcileEvsAutentique(db, { ...deps, now: checkedAt + 30 * 60_000 })
+  assert.equal(contract.status, 'pending')
+  sandbox = false
+  assert.deepEqual(await reconcileEvsAutentique(db, { ...deps, now: checkedAt + 60 * 60_000 }), { checked: 1, signed: 1, retry: 0 })
+  assert.equal(contract.signed_at, signedAt)
+  assert.equal(contract.autentique_kanban_stage, 2)
+  assert.deepEqual(stageMoves, [1, 2])
+  assert.deepEqual(await reconcileEvsAutentique(db, { ...deps, now: checkedAt + 90 * 60_000 }), { checked: 0, signed: 0, retry: 0 })
+  assert.equal(data.contract_events.filter(event => event.type === 'signed').length, 1)
+})
+
+test('um erro ao mover o contrato assinado é recuperado sem outro envio ou consulta à Autentique', async () => {
+  const { db, data } = fixtures()
+  const contract = acceptedContract(data)
+  contract.autentique_kanban_stage = 1
+  const now = Date.parse('2026-12-08T22:00:00Z')
+  const deps = { env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, now, fetcher: async url =>
+    url.endsWith('/advance_evs_contract_card') ? new Response(null, { status: 503 }) : Response.json({ data: { doc0: {
+      id: 'evs-document-1', sandbox: false, signatures: [{ signed: { created_at: new Date(now).toISOString() } }],
+    } } }),
+  }
+  assert.deepEqual(await reconcileEvsAutentique(db, deps), { checked: 1, signed: 0, retry: 1 })
+  assert.equal(contract.status, 'signed')
+  assert.equal(contract.autentique_kanban_stage, 1)
+  const replay = { ...deps, now: now + 30 * 60_000, fetcher: async (url, init) => {
+    assert.ok(url.endsWith('/advance_evs_contract_card'))
+    assert.equal(JSON.parse(init.body).p_stage, 2)
+    return Response.json({ state: 'advanced', card_id: cardId })
+  } }
+  assert.deepEqual(await reconcileEvsAutentique(db, replay), { checked: 1, signed: 1, retry: 0 })
+  assert.equal(contract.autentique_kanban_stage, 2)
+  assert.equal(data.contract_events.filter(event => event.type === 'signed').length, 1)
 })

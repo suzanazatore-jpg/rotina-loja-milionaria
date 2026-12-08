@@ -1,9 +1,13 @@
 import { contractPhone } from './contractWhatsapp.js'
-import { preparePaidPlanDraft } from './contractsServer.js'
+import { logContractEvent, preparePaidPlanDraft } from './contractsServer.js'
 import { evsContractOfferId } from './contractPlanLinks.js'
+import { autentiqueReady, isAutentiqueContract, readAutentiqueSignatures } from './contractAutentique.js'
 
 const EVENT = 'checkout.evs.contract_card'
-const ENDPOINT = 'https://swrxcjgowjakfsypolfv.supabase.co/rest/v1/rpc/receive_evs_contract_draft'
+const RPC_URL = 'https://swrxcjgowjakfsypolfv.supabase.co/rest/v1/rpc/'
+const AWAITING_SIGNATURE = 1
+const SIGNED = 2
+const CHECK_INTERVAL_MS = 25 * 60_000
 
 function getConfig(env) {
   if (env.VERCEL_ENV !== 'production' || env.PAGARME_BASE_URL !== 'https://api.pagar.me/core/v5') return null
@@ -40,8 +44,9 @@ export async function syncEvsContractCard(db, orderId, { env = process.env, fetc
     const draft = await preparePaidPlanDraft(db, order)
     contract = draft?.contract
     const phone = contractPhone(contract?.fields?.telefone)
-    if (!contract || contract.status !== 'draft' || !phone) throw new Error('draft_not_ready')
-    const response = await fetcher(ENDPOINT, {
+    const alreadySent = ['pending', 'signed'].includes(contract?.status) && contract.fields?._autentique_delivery?.state === 'accepted'
+    if (!phone || (contract.status !== 'draft' && !alreadySent)) throw new Error('draft_not_ready')
+    const response = await fetcher(RPC_URL + 'receive_evs_contract_draft', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
       headers: { 'Content-Type': 'application/json', apikey: config.apiKey, 'x-evs-contract-key': config.token },
       body: JSON.stringify({
@@ -73,6 +78,76 @@ export async function reconcileEvsContractCards(db, deps = {}) {
   const results = await Promise.allSettled((due || []).map(({ order_id }) => syncEvsContractCard(db, order_id, deps)))
   return {
     synced: results.filter(r => r.status === 'fulfilled' && r.value === 'synced').length,
+    retry: results.filter(r => r.status === 'rejected' || r.value === 'retry').length,
+  }
+}
+
+export async function advanceEvsContractCard(db, contract, deps = {}) {
+  const { env = process.env, fetcher = fetch } = deps
+  const config = getConfig(env)
+  const receipt = contract.fields?._autentique_delivery
+  if (!config || contract.offer_id !== evsContractOfferId || !isAutentiqueContract(contract) ||
+      receipt?.state !== 'accepted' || !receipt.document_id || !['pending', 'signed'].includes(contract.status)) return false
+  const stage = contract.status === 'signed' ? SIGNED : AWAITING_SIGNATURE
+  if (contract.autentique_kanban_stage >= stage) return true
+
+  const response = await fetcher(RPC_URL + 'advance_evs_contract_card', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5_000),
+    headers: { 'Content-Type': 'application/json', apikey: config.apiKey, 'x-evs-contract-key': config.token },
+    body: JSON.stringify({ p_contract_id: contract.id, p_stage: stage }),
+  })
+  if (!response.ok) throw new Error('evs_card_stage_unavailable')
+  const result = await response.json()
+  if (!['advanced', 'already_applied', 'superseded'].includes(result?.state)) return false
+  checked(await db.from('contracts').update({ autentique_kanban_stage: stage })
+    .eq('id', contract.id).lt('autentique_kanban_stage', stage))
+  return true
+}
+
+export async function reconcileEvsAutentique(db, deps = {}) {
+  const { env = process.env, now = Date.now() } = deps
+  if (!getConfig(env) || !autentiqueReady(env)) return { checked: 0, signed: 0, retry: 0 }
+  const checkedAt = new Date(now).toISOString()
+  const nextCheck = new Date(now + CHECK_INTERVAL_MS).toISOString()
+  const dueFilter = 'autentique_check_after.is.null,autentique_check_after.lte.' + checkedAt
+  const contracts = checked(await db.from('contracts').select('id,offer_id,status,fields,autentique_kanban_stage')
+    .eq('offer_id', evsContractOfferId).in('status', ['pending', 'signed'])
+    .eq('fields->_autentique_delivery->>state', 'accepted')
+    .lt('autentique_kanban_stage', SIGNED).or(dueFilter)
+    .order('autentique_check_after', { ascending: true, nullsFirst: true }).order('id').limit(40)) || []
+  const claimed = await Promise.all(contracts.map(async contract => {
+    const rows = checked(await db.from('contracts').update({ autentique_check_after: nextCheck })
+      .eq('id', contract.id).or(dueFilter).select('id'))
+    return rows?.length ? contract : null
+  }))
+  const due = claimed.filter(Boolean)
+  let signed = new Map()
+  let signatureCheckFailed = false
+  const pendingIds = due.filter(contract => contract.status === 'pending').map(contract => contract.fields._autentique_delivery.document_id)
+  try {
+    signed = await readAutentiqueSignatures(pendingIds, deps)
+  } catch {
+    signatureCheckFailed = true
+  }
+
+  const results = await Promise.allSettled(due.map(async contract => {
+    const documentId = contract.fields._autentique_delivery.document_id
+    const signedAt = signed.get(documentId)
+    if (contract.status === 'pending' && signedAt) {
+      const changed = checked(await db.from('contracts').update({
+        status: 'signed', signed_at: signedAt, updated_at: checkedAt, next_reminder_at: null,
+      }).eq('id', contract.id).eq('status', 'pending').eq('fields->_autentique_delivery->>document_id', documentId).select('id'))
+      if (!changed?.length) return 'retry'
+      await logContractEvent(db, contract.id, 'signed', { detail: { provider: 'autentique', document_id: documentId } })
+      contract = { ...contract, status: 'signed' }
+    }
+    const synced = await advanceEvsContractCard(db, contract, deps)
+    if (!synced || (signatureCheckFailed && contract.status === 'pending')) return 'retry'
+    return contract.status === 'signed' ? 'signed' : 'pending'
+  }))
+  return {
+    checked: due.length,
+    signed: results.filter(r => r.status === 'fulfilled' && r.value === 'signed').length,
     retry: results.filter(r => r.status === 'rejected' || r.value === 'retry').length,
   }
 }

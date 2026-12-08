@@ -3,7 +3,7 @@ import { contractConfig, buildContractFields, renderContract, sameDocument, mask
 import { buildContractPdf } from './contractPdf.js'
 import { contractPhone, contractWhatsappReady, sendContractWhatsapp } from './contractWhatsapp.js'
 import { contractQueueEnabled, enqueueContractTask, runContractTask } from './contractTaskQueue.js'
-import { canPreparePlanDraft, contractPlanForOffer } from './contractPlanLinks.js'
+import { canPreparePlanDraft, contractPlanForOffer, evsContractOfferId } from './contractPlanLinks.js'
 import { autentiqueReady, dispatchAutentiqueDocument, isAutentiqueContract, prepareAutentiqueDocument } from './contractAutentique.js'
 
 export { contractPhone } from './contractWhatsapp.js'
@@ -205,9 +205,18 @@ async function approveAutentiqueContract(db, contract, customer, reviewedHash, d
   if (!changed?.length) throw new ContractError('Este rascunho já foi alterado. Atualize a lista.', 409)
   await logContractEvent(db, contract.id, 'approved', { detail: deps.approvalDetail })
   const receipt = await dispatchAutentiqueDocument(form, deps)
-  await must(db.from('contracts').update({ fields: { ...fields, _autentique_delivery: receipt }, updated_at: new Date().toISOString() })
+  const sentFields = { ...fields, _autentique_delivery: receipt }
+  await must(db.from('contracts').update({ fields: sentFields, updated_at: new Date().toISOString() })
     .eq('id', contract.id).eq('status', 'pending'))
-  if (receipt.state === 'accepted') await logContractEvent(db, contract.id, 'sent', { channel: 'whatsapp', detail: { provider: 'autentique', document_id: receipt.document_id } })
+  if (receipt.state === 'accepted') {
+    await logContractEvent(db, contract.id, 'sent', { channel: 'whatsapp', detail: { provider: 'autentique', document_id: receipt.document_id } })
+    if (contract.offer_id === evsContractOfferId) {
+      try {
+        const { advanceEvsContractCard } = await import('./evsContractKanban.js')
+        await advanceEvsContractCard(db, { ...contract, status: 'pending', fields: sentFields }, deps)
+      } catch { /* A conciliação atualiza a coluna sem reenviar o contrato. */ }
+    }
+  }
   return { approved: true, delivery_needs_review: receipt.state !== 'accepted' }
 }
 
