@@ -11,6 +11,7 @@ const url = name => {
 }
 const T = await import(url('contractTemplates'))
 const S = await import(url('contractsServer'))
+const P = await import(url('contractPlanLinks'))
 const env = { CONTRACTS_ENABLED: 'true', CONTRACT_TOKEN_SECRET: 'x'.repeat(40), CONTRACTS_APP_URL: 'https://app.test' }
 Object.assign(process.env, env)
 
@@ -96,6 +97,66 @@ function fixture() {
   })
 }
 const order = { id: 'order-1', customer_id: 'cust', offer_id: 'offer', event_id: 'checkout:k', total_cents: 300000, installments: 1, payment_method: 'pix', paid_at: '2026-10-27T15:00:00Z' }
+
+test('planilha vincula a oferta pelo link e ID sem confundir EVS, CVM ou reservas', () => {
+  const evs = { id: 'fe99aef0-78f8-401b-9b37-955c6010581d', payment_path: 'evs-equipe-vende-sozinha-3m' }
+  const cvm = { id: 'ef20224d-6105-4664-a64a-dd3e56bee6ac', payment_path: 'cvm-implementacao-12m' }
+  assert.equal(P.contractPlanForOffer(evs).defaults.template, 'evs')
+  assert.equal(P.contractPlanForOffer(evs).defaults.term_months, 3)
+  assert.equal(P.contractPlanForOffer(cvm).defaults, null)
+  assert.equal(P.contractPlanForOffer({ ...evs, id: cvm.id }), null)
+  assert.equal(P.contractPlanForOffer({ ...evs, payment_path: 'reserva-mentoria-two-thousand-one' }), null)
+  assert.equal(P.contractPlanForOffer(), null)
+})
+
+test('oferta vinculada à Autentique gera rascunho sem enviar pelos canais internos', async () => {
+  const db = fixture()
+  const raw = T.normalizeContractConfig({ required: true, template: 'cvm', term_months: 3, signature_provider: 'autentique' })
+  assert.equal(raw.approval_required, true)
+  db.tables.offers[0].checkout_config.contract = { ...raw, approval_required: false }
+  const deps = { env: { ...env, BREVO_API_KEY: 'fake' }, fetcher: () => assert.fail('envio antes de conectar a Autentique') }
+  await S.contractGate(db, order, deps)
+  const [draft] = db.tables.contracts
+  assert.equal(draft.status, 'draft')
+  assert.equal(draft.fields._signature_provider, 'autentique')
+  await assert.rejects(S.approveContractDraft(db, draft, draft.original_sha256, deps), /Conecte a Autentique/)
+  assert.equal(draft.status, 'draft')
+})
+
+test('oferta com revisão gera um rascunho privado e só envia após aprovação de compra paga', async () => {
+  const db = fixture(), calls = []
+  db.tables.offers[0].checkout_config.contract.approval_required = true
+  db.tables.customers[0].billing_address = { line_1: 'Rua A, 1', city: 'São Paulo', state: 'SP' }
+  db.tables.orders = [{ ...order, status: 'paid' }]
+  const deps = { env: { ...env, BREVO_API_KEY: 'fake' }, fetcher: okFetch(calls), now: '2026-12-07T15:00:00Z' }
+  const gate = await S.contractGate(db, order, deps)
+  const contract = db.tables.contracts[0]
+  const refreshed = await S.contractGate(db, order, deps)
+  assert.equal(gate.blocked, true)
+  assert.equal(gate.contract_id, refreshed.contract_id)
+  assert.equal(db.tables.contracts.length, 1)
+  assert.equal(contract.status, 'draft')
+  assert.equal(contract.next_reminder_at, null)
+  await assert.rejects(S.viewContract(db, S.contractToken(contract.id)), /não encontrado/)
+  assert.equal(await S.validationView(db, contract.id), null)
+  await assert.rejects(S.approveContractDraft(db, contract, 'outro', deps), /rascunho atual/)
+  db.tables.orders[0].status = 'refunded'
+  await assert.rejects(S.approveContractDraft(db, contract, contract.original_sha256, deps), /pedido precisa estar aprovado/)
+  await S.processContractReminders(db, deps)
+  assert.deepEqual(calls, [])
+  db.tables.orders[0].status = 'paid'
+
+  const reviewed = { ...contract }
+  const approvals = await Promise.allSettled([
+    S.approveContractDraft(db, reviewed, reviewed.original_sha256, deps),
+    S.approveContractDraft(db, reviewed, reviewed.original_sha256, deps),
+  ])
+  assert.equal(approvals.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal(contract.status, 'pending')
+  assert.equal(contract.next_reminder_at, '2026-12-08T15:00:00.000Z')
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].body.textContent, /\/assinar\//)
+})
 
 test('pedido pago gera um único contrato, envia link e bloqueia o acesso', async () => {
   const db = fixture(), calls = []

@@ -4,3 +4,7 @@
 .fields textarea{font-family:monospace;font-size:14px;line-height:1.65;resize:vertical;min-height:340px}
 .fields input:focus-visible,.fields select:focus-visible,.fields textarea:focus-visible{outline:2px solid var(--cv-gold);outline-offset:2px}
 .fields label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px}
+.approvalPanel{scroll-margin-top:24px}
+.approvalFooter{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.approvalFooter .approvalButton:disabled{cursor:not-allowed;opacity:.55}
+
