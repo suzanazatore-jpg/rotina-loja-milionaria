@@ -9,12 +9,16 @@ const AWAITING_SIGNATURE = 1
 const SIGNED = 2
 const CHECK_INTERVAL_MS = 25 * 60_000
 
-function getConfig(env) {
-  if (env.VERCEL_ENV !== 'production' || env.PAGARME_BASE_URL !== 'https://api.pagar.me/core/v5') return null
+export function getPapoBridgeConfig(env) {
+  if (env.VERCEL_ENV !== 'production') return null
   try {
     const config = JSON.parse(env.EVS_CONTRACT_KANBAN_CONFIG || 'null')
     return /^sb_publishable_[A-Za-z0-9_-]+$/.test(config?.apiKey || '') && /^[0-9a-f]{64}$/.test(config?.token || '') ? config : null
   } catch { return null }
+}
+
+function getConfig(env) {
+  return env.PAGARME_BASE_URL === 'https://api.pagar.me/core/v5' ? getPapoBridgeConfig(env) : null
 }
 
 function checked({ data, error }) {
