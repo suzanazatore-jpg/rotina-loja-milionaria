@@ -213,13 +213,13 @@ export default function Painel() {
 
   const temaPainel = mobilePreview ? 'escuro' : tema
   const cores = mobilePreview
-    ? { bg: '#151217', card: '#211b23', card2: '#2a222d', borda: '#453541', tx: '#faf2ed', tx2: '#cec1cb', tx3: '#baabb7' }
+    ? { bg: '#0B0B0B', card: '#141414', card2: '#1C1C1C', borda: '#39342B', tx: '#F7F6F3', tx2: '#CCC9C1', tx3: '#B4B0A7' }
     : temaPainel === 'escuro'
     ? { bg: '#0A0A0A', card: '#111111', card2: '#1A1A1A', borda: '#2A2A2A', tx: '#FFFFFF', tx2: '#888888', tx3: '#555555' }
     : { bg: '#F7F6F2', card: '#FFFFFF', card2: '#F0EFEA', borda: '#E2E0D8', tx: '#1A1A18', tx2: '#6A6A62', tx3: '#A0A098' }
   const temAcessoPremium = ['implementacao', 'mentoria'].includes(tipoAcesso)
-  const ouro = mobilePreview ? '#EFBA9D' : '#D4AF37'
-  const ouroGrad = mobilePreview ? '#EFBA9D' : 'linear-gradient(135deg, #D4AF37, #F5D76E)'
+  const ouro = mobilePreview ? '#D8B675' : '#D4AF37'
+  const ouroGrad = mobilePreview ? '#D8B675' : 'linear-gradient(135deg, #D4AF37, #F5D76E)'
 
   // Faz duas cargas consolidadas: primeiro o indispensável, depois os conteúdos.
   // Assim a sessão é validada uma vez por etapa e o painel evita várias chamadas repetidas.
@@ -542,7 +542,7 @@ export default function Painel() {
   }
 
   function abrirNoMobile(id) {
-    if (id === 'mais') { setMobileDrawer(id); return }
+    if (id === 'menu') { setMobileDrawer(id); return }
     if (id === 'agentes' || id.startsWith('agente-')) {
       if (assistenteLiberado) setMobileDrawer(id)
       return
