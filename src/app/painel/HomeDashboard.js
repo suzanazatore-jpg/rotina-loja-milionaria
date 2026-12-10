@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import ProtocolAccess from './ProtocolAccess'
+import { MobilePanelHome } from './MobilePanel'
 import AppIcon from '@/app/components/AppIcon'
 import { planoDoDia } from '@/lib/dailyPlan'
 import { supabase } from '@/lib/supabase'
@@ -33,6 +34,8 @@ function datasAbertasNoMes(data, pesos, datasFechadas = []) {
 
 export default function HomeDashboard({
   userId,
+  mobilePreview = false,
+  onMobileSelect,
   cores,
   protocols = [],
   rotinaLiberada = false,
@@ -57,6 +60,7 @@ export default function HomeDashboard({
   setBannerAtual = () => {},
 }) {
   const [resumo, setResumo] = useState(() => homeSummaryCache.get(userId) || { meta: 0, mes: 0, hoje: 0, pesos: DEFAULT_WEIGHTS, datasFechadas: [] })
+  const [progressoCarregado, setProgressoCarregado] = useState(() => homeProgressCache.has(userId))
   const [concluidas, setConcluidas] = useState(() => new Set(homeProgressCache.get(userId) || []))
   const hoje = useMemo(() => new Date(), [])
   const dataHoje = useMemo(() => dataLocal(hoje), [hoje])
@@ -96,11 +100,12 @@ export default function HomeDashboard({
 
     async function carregarProgresso() {
       if (!userId || !rotinaLiberada) return
-      const { data } = await supabase.from('daily_task_progress').select('task_id').eq('owner_id', userId).eq('task_date', dataHoje)
+      const { data, error } = await supabase.from('daily_task_progress').select('task_id').eq('owner_id', userId).eq('task_date', dataHoje)
       if (ativo) {
         const ids = (data || []).map(item => item.task_id)
         homeProgressCache.set(userId, ids)
         setConcluidas(new Set(ids))
+        setProgressoCarregado(!error)
       }
     }
 
@@ -120,6 +125,19 @@ export default function HomeDashboard({
   const acaoDestaque = acoesHoje[0]
   const dataPorExtenso = capitalizar(new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).format(hoje))
   const mesAtual = capitalizar(new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(hoje))
+  if (mobilePreview) {
+    return <MobilePanelHome
+      nome={nome}
+      onSelect={onMobileSelect}
+      rotinaLiberada={rotinaLiberada}
+      trafegoLiberado={trafegoLiberado}
+      metasLiberadas={metasLiberadas}
+      assistenteLiberado={assistenteLiberado}
+      totalTarefas={progressoCarregado ? tarefasHoje.length : 0}
+      tarefasFeitas={totalConcluidas}
+    />
+  }
+
   const atalhosRapidos = [
     ...(trafegoLiberado ? [['campaigns', 'Relatórios de tráfego', 'Anúncios e resultados da sua loja', 'trafego']] : []),
     ...(cursosLiberados ? [['quickCourses', 'Meus Cursos', 'Aulas dos seus cursos', 'cursos']] : []),

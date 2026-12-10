@@ -110,6 +110,8 @@ async function loadCritical(supabase, user) {
       aulas: lessonsResult.data || [],
     },
     acessos: {
+      // A prévia usa a mesma conta administrativa também no domínio do Rotina.
+      mobile_visual_preview: isAdmin,
       assistant: active && (isAdmin || profile?.assistant_enabled === true || contents.includes('assistant')),
       team_goals: active && (isAdmin || contents.includes('team_goals')),
       pricing: active && (isAdmin || contents.includes('pricing')),

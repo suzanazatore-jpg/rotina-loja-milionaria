@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import HomeDashboard from './HomeDashboard'
+import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation } from './MobilePanel'
 import ProtocolAccess from './ProtocolAccess'
 import { registerContentAccess } from '@/lib/contentAccess'
 import CampaignJourney from './CampaignJourney'
@@ -15,6 +16,7 @@ import NotificationCenter from '@/app/components/NotificationCenter'
 import NotificationPreference from './NotificationPreference'
 import TutorialVideoPlayer from '@/app/components/TutorialVideoPlayer'
 import './premium.css'
+import './mobile-panel.css'
 
 const BonusArea = dynamic(() => import('./BonusArea'))
 const CursosArea = dynamic(() => import('./CursosArea'), {
@@ -149,6 +151,8 @@ export default function Painel() {
   })
   const [aulaAberta, setAulaAberta] = useState(0)
   const [menuMobile, setMenuMobile] = useState(false)
+  const [mobilePreview, setMobilePreview] = useState(false)
+  const [mobileDrawer, setMobileDrawer] = useState(null)
   const [bannerAtual, setBannerAtual] = useState(0)
   const [banners, setBanners] = useState(BANNERS_PADRAO)
   const [termosPendentes, setTermosPendentes] = useState(null)
@@ -207,12 +211,15 @@ export default function Painel() {
     window.localStorage.setItem('rotina-tema', novoTema)
   }
 
-  const cores = tema === 'escuro'
+  const temaPainel = mobilePreview ? 'escuro' : tema
+  const cores = mobilePreview
+    ? { bg: '#151217', card: '#211b23', card2: '#2a222d', borda: '#453541', tx: '#faf2ed', tx2: '#cec1cb', tx3: '#baabb7' }
+    : temaPainel === 'escuro'
     ? { bg: '#0A0A0A', card: '#111111', card2: '#1A1A1A', borda: '#2A2A2A', tx: '#FFFFFF', tx2: '#888888', tx3: '#555555' }
     : { bg: '#F7F6F2', card: '#FFFFFF', card2: '#F0EFEA', borda: '#E2E0D8', tx: '#1A1A18', tx2: '#6A6A62', tx3: '#A0A098' }
   const temAcessoPremium = ['implementacao', 'mentoria'].includes(tipoAcesso)
-  const ouro = '#D4AF37'
-  const ouroGrad = 'linear-gradient(135deg, #D4AF37, #F5D76E)'
+  const ouro = mobilePreview ? '#EFBA9D' : '#D4AF37'
+  const ouroGrad = mobilePreview ? '#EFBA9D' : 'linear-gradient(135deg, #D4AF37, #F5D76E)'
 
   // Faz duas cargas consolidadas: primeiro o indispensável, depois os conteúdos.
   // Assim a sessão é validada uma vez por etapa e o painel evita várias chamadas repetidas.
@@ -294,6 +301,7 @@ export default function Painel() {
           if (session.user.email !== ADMIN_EMAIL) setAcesso(verificarAcesso(perfil))
         }
 
+        setMobilePreview(dados.acessos?.mobile_visual_preview === true)
         setMentoriaLiberada(dados.mentoria?.liberado === true)
         setAulas(dados.mentoria?.aulas || [])
         setCursosLiberados(dados.acessos?.has_courses === true)
@@ -366,6 +374,10 @@ export default function Painel() {
     const t = setInterval(() => setBannerAtual(b => (b + 1) % banners.length), 4000)
     return () => clearInterval(t)
   }, [banners.length])
+
+  useEffect(() => {
+    if (mobilePreview) window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [mobilePreview, secao])
 
   async function sair() {
     await supabase.auth.signOut()
@@ -513,6 +525,7 @@ export default function Painel() {
   }
 
   function irPara(id) {
+    if (mobilePreview) setMobileDrawer(null)
     if (id === 'trafego') { if (trafegoLiberado) router.push('/trafego'); setMenuMobile(false); return }
     if ((id === 'rotina' && !rotinaLiberada) || (id === 'campanhas' && !campanhasLiberadas) || (id === 'calendario' && !calendarioLiberado)) { setSecao('conteudos'); setMenuMobile(false); return }
     if (id === 'calculadora') { router.push('/calculadora'); return }
@@ -528,15 +541,25 @@ export default function Painel() {
     setMenuMobile(false)
   }
 
+  function abrirNoMobile(id) {
+    if (id === 'mais') { setMobileDrawer(id); return }
+    if (id === 'agentes' || id.startsWith('agente-')) {
+      if (assistenteLiberado) setMobileDrawer(id)
+      return
+    }
+    if (id === 'escritorio' && isAdmin) { setMobileDrawer(null); router.push('/admin'); return }
+    irPara(id)
+  }
+
   const tituloSecao = [...menu, ...menuMobileDrawer].find(m => m.id === secao)?.label || (secao === 'bonus' ? 'Bônus' : secao === 'dados' ? 'Meus Dados' : secao === 'precificacao' ? 'Precificação e Lucro' : '')
 
   return (
-    <div className={`premium-painel tema-${tema}`} style={{ display: 'flex', minHeight: '100vh', background: cores.bg, color: cores.tx, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', transition: 'background .2s, color .2s' }}>
+    <div className={`premium-painel tema-${temaPainel}${mobilePreview ? ' rotina-mobile-visual' : ''}`} style={{ display: 'flex', minHeight: '100vh', background: cores.bg, color: cores.tx, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', transition: 'background .2s, color .2s' }}>
 
-      <NotificationCenter cores={cores} ouro={ouro} onNavigate={irPara} />
+      {!mobilePreview && <NotificationCenter cores={cores} ouro={ouro} onNavigate={irPara} />}
 
       {/* ═══════ SIDEBAR (desktop) ═══════ */}
-      <aside className="sidebar-desktop" style={{ width: '230px', minWidth: '230px', background: cores.card, borderRight: `1px solid ${cores.borda}`, display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, height: '100vh' }}>
+      {!mobilePreview && <aside className="sidebar-desktop" style={{ width: '230px', minWidth: '230px', background: cores.card, borderRight: `1px solid ${cores.borda}`, display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, height: '100vh' }}>
         <div style={{ padding: '20px 18px', borderBottom: `1px solid ${cores.borda}` }}>
           <p style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.12em', color: ouro, textTransform: 'uppercase', margin: 0 }}>Rotina da Loja</p>
           <p style={{ fontSize: '16px', fontWeight: 800, color: cores.tx, margin: '2px 0 0' }}>Milionária 👑</p>
@@ -560,13 +583,16 @@ export default function Painel() {
           )}
           <button onClick={sair} style={{ width: '100%', padding: '10px', background: 'transparent', color: ouro, border: `1px solid ${ouro}`, borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Sair</button>
         </div>
-      </aside>
+      </aside>}
 
       {/* ═══════ COLUNA PRINCIPAL ═══════ */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
 
-        {/* Topbar (desktop sempre; mobile só fora do início) */}
-        <header className={secao === 'inicio' ? 'topbar-hide-mobile' : ''} style={{ background: cores.card, borderBottom: `1px solid ${cores.borda}`, padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 10 }}>
+        {mobilePreview ? (
+          <MobilePanelHeader nome={nomeExibe} tituloSecao={tituloSecao} onSelect={abrirNoMobile}>
+            <NotificationCenter cores={cores} ouro={ouro} onNavigate={irPara} />
+          </MobilePanelHeader>
+        ) : <header className={secao === 'inicio' ? 'topbar-hide-mobile' : ''} style={{ background: cores.card, borderBottom: `1px solid ${cores.borda}`, padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <button onClick={() => setMenuMobile(true)} className="menu-mobile-btn" style={{ display: 'none', background: 'transparent', border: 'none', color: cores.tx, fontSize: '22px', cursor: 'pointer' }}>☰</button>
             <div>
@@ -578,13 +604,15 @@ export default function Painel() {
             <button onClick={() => alterarTema('claro')} style={{ background: tema === 'claro' ? ouro : 'transparent', border: `1px solid ${cores.borda}`, borderRadius: '7px', padding: '6px 9px', cursor: 'pointer', fontSize: '13px' }}>☀</button>
             <button onClick={() => alterarTema('escuro')} style={{ background: tema === 'escuro' ? ouro : 'transparent', border: `1px solid ${cores.borda}`, borderRadius: '7px', padding: '6px 9px', cursor: 'pointer', fontSize: '13px' }}>☾</button>
           </div>
-        </header>
+        </header>}
 
         <main style={{ flex: 1, overflowY: 'auto', paddingBottom: '80px' }}>
 
           {/* ─── INÍCIO ─── */}
           {secao === 'inicio' && (
             <HomeDashboard
+              mobilePreview={mobilePreview}
+              onMobileSelect={abrirNoMobile}
               rotinaLiberada={rotinaLiberada}
               campanhasLiberadas={campanhasLiberadas}
               calendarioLiberado={calendarioLiberado}
@@ -868,7 +896,7 @@ export default function Painel() {
       </div>
 
       {/* ═══════ MENU MOBILE (drawer) com MEUS DADOS ═══════ */}
-      {menuMobile && (
+      {!mobilePreview && menuMobile && (
         <div onClick={() => setMenuMobile(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200 }}>
           <div onClick={e => e.stopPropagation()} style={{ width: '280px', height: '100%', background: cores.card, padding: '0', overflowY: 'auto' }}>
             {/* Cabeçalho do menu com dados */}
@@ -899,13 +927,22 @@ export default function Painel() {
       )}
 
       {/* ═══════ BOTTOM NAV (mobile) — visível desde a primeira tela ═══════ */}
-        <nav className="bottom-nav" aria-label="Menu principal" style={{ display: 'none', position: 'fixed', bottom: 0, left: 0, right: 0, height: '68px', background: cores.card, borderTop: `1px solid ${cores.borda}`, zIndex: 90, boxShadow: '0 -8px 24px rgba(0,0,0,.08)' }}>
+      {mobilePreview ? <>
+        <MobilePanelNavigation secao={mobileDrawer || secao} onSelect={abrirNoMobile} rotinaLiberada={rotinaLiberada} assistenteLiberado={assistenteLiberado} />
+        {mobileDrawer && <MobilePanelDrawer
+          view={mobileDrawer}
+          onClose={() => setMobileDrawer(null)}
+          onSelect={abrirNoMobile}
+          onSignOut={sair}
+          menu={isAdmin ? [...menu, { id: 'escritorio', label: 'Meu escritório', icone: 'settings' }] : menu}
+        />}
+      </> : <nav className="bottom-nav" aria-label="Menu principal" style={{ display: 'none', position: 'fixed', bottom: 0, left: 0, right: 0, height: '68px', background: cores.card, borderTop: `1px solid ${cores.borda}`, zIndex: 90, boxShadow: '0 -8px 24px rgba(0,0,0,.08)' }}>
           <div style={{ display: 'flex', height: '100%' }}>
             {menuMobileItens.map(item => (
               <button key={item.id} onClick={() => irPara(item.id)} aria-current={secao === item.id ? 'page' : undefined} style={bniStyle(cores, ouro, secao === item.id)}><AppIcon name={item.icone} size={20} />{item.label}</button>
             ))}
           </div>
-        </nav>
+        </nav>}
 
       <style>{`
         .premium-loading-spinner {
