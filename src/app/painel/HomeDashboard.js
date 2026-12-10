@@ -36,6 +36,8 @@ export default function HomeDashboard({
   userId,
   mobilePreview = false,
   onMobileSelect,
+  atalhosMobile,
+  conteudosCarregando,
   cores,
   protocols = [],
   rotinaLiberada = false,
@@ -129,9 +131,9 @@ export default function HomeDashboard({
     return <MobilePanelHome
       nome={nome}
       onSelect={onMobileSelect}
-      rotinaLiberada={rotinaLiberada}
-      trafegoLiberado={trafegoLiberado}
-      metasLiberadas={metasLiberadas}
+      atalhos={atalhosMobile}
+      banners={banners}
+      carregandoAvisos={conteudosCarregando}
       assistenteLiberado={assistenteLiberado}
       totalTarefas={progressoCarregado ? tarefasHoje.length : 0}
       tarefasFeitas={totalConcluidas}

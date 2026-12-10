@@ -1,10 +1,10 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import HomeDashboard from './HomeDashboard'
-import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation } from './MobilePanel'
+import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation, mobileAccessItems } from './MobilePanel'
 import ProtocolAccess from './ProtocolAccess'
 import { registerContentAccess } from '@/lib/contentAccess'
 import CampaignJourney from './CampaignJourney'
@@ -47,6 +47,37 @@ const BANNERS_PADRAO = [
   { tag: '🎁 Bônus', titulo: 'Novos materiais liberados', texto: 'Confira os conteúdos do mês na área de conteúdos.' },
   { tag: '🔥 Oferta', titulo: 'Mentoria mensal ao vivo', texto: 'Não perca a próxima mentoria gravada.' },
 ]
+
+const MEDIA_TEMA_ESCURO = '(prefers-color-scheme: dark)'
+const CHAVE_TEMA_MOBILE = 'rotina-tema-mobile'
+const CORES_MOBILE = {
+  claro: { bg: '#F7F4EE', card: '#FFFDFA', card2: '#F0EAE0', borda: '#DDD0BA', tx: '#201D17', tx2: '#5E574A', tx3: '#655D50' },
+  escuro: { bg: '#0B0B0B', card: '#141414', card2: '#1C1C1C', borda: '#39342B', tx: '#F7F6F3', tx2: '#CCC9C1', tx3: '#B4B0A7' },
+}
+
+function lerTemaMobile() {
+  if (typeof window === 'undefined') return 'automatico'
+  try {
+    const salvo = window.localStorage.getItem(CHAVE_TEMA_MOBILE)
+    return salvo === 'claro' || salvo === 'escuro' ? salvo : 'automatico'
+  } catch {
+    return 'automatico'
+  }
+}
+
+function observarTemaDoCelular(callback) {
+  const media = window.matchMedia(MEDIA_TEMA_ESCURO)
+  media.addEventListener('change', callback)
+  return () => media.removeEventListener('change', callback)
+}
+
+function lerTemaDoCelular() {
+  return window.matchMedia(MEDIA_TEMA_ESCURO).matches ? 'escuro' : 'claro'
+}
+
+function temaInicialDoCelular() {
+  return 'claro'
+}
 
 function SectionLoading({ label = 'Carregando...' }) {
   return (
@@ -153,8 +184,10 @@ export default function Painel() {
   const [menuMobile, setMenuMobile] = useState(false)
   const [mobilePreview, setMobilePreview] = useState(false)
   const [mobileDrawer, setMobileDrawer] = useState(null)
+  const [temaMobile, setTemaMobile] = useState(lerTemaMobile)
+  const temaDoCelular = useSyncExternalStore(observarTemaDoCelular, lerTemaDoCelular, temaInicialDoCelular)
   const [bannerAtual, setBannerAtual] = useState(0)
-  const [banners, setBanners] = useState(BANNERS_PADRAO)
+  const [banners, setBanners] = useState([])
   const [termosPendentes, setTermosPendentes] = useState(null)
   const [confirmouTermos, setConfirmouTermos] = useState(false)
   const [aceitandoTermos, setAceitandoTermos] = useState(false)
@@ -211,15 +244,27 @@ export default function Painel() {
     window.localStorage.setItem('rotina-tema', novoTema)
   }
 
-  const temaPainel = mobilePreview ? 'escuro' : tema
+  function alterarTemaMobile(novoTema) {
+    setTemaMobile(novoTema)
+    try {
+      window.localStorage.setItem(CHAVE_TEMA_MOBILE, novoTema)
+    } catch {
+      // A escolha ainda vale nesta sessão se o navegador bloquear o armazenamento.
+    }
+  }
+
+  const temaResolvido = temaMobile === 'automatico' ? temaDoCelular : temaMobile
+  const temaPainel = mobilePreview ? temaResolvido : tema
   const cores = mobilePreview
-    ? { bg: '#0B0B0B', card: '#141414', card2: '#1C1C1C', borda: '#39342B', tx: '#F7F6F3', tx2: '#CCC9C1', tx3: '#B4B0A7' }
+    ? CORES_MOBILE[temaPainel]
     : temaPainel === 'escuro'
     ? { bg: '#0A0A0A', card: '#111111', card2: '#1A1A1A', borda: '#2A2A2A', tx: '#FFFFFF', tx2: '#888888', tx3: '#555555' }
     : { bg: '#F7F6F2', card: '#FFFFFF', card2: '#F0EFEA', borda: '#E2E0D8', tx: '#1A1A18', tx2: '#6A6A62', tx3: '#A0A098' }
   const temAcessoPremium = ['implementacao', 'mentoria'].includes(tipoAcesso)
-  const ouro = mobilePreview ? '#D8B675' : '#D4AF37'
-  const ouroGrad = mobilePreview ? '#D8B675' : 'linear-gradient(135deg, #D4AF37, #F5D76E)'
+  const ouro = mobilePreview ? (temaPainel === 'claro' ? '#76551F' : '#D8B675') : '#D4AF37'
+  const ouroGrad = mobilePreview ? (temaPainel === 'claro' ? '#E5CC9C' : '#D8B675') : 'linear-gradient(135deg, #D4AF37, #F5D76E)'
+  const bannersLegados = banners.length ? banners : BANNERS_PADRAO
+  const totalBannersLegados = bannersLegados.length
 
   // Faz duas cargas consolidadas: primeiro o indispensável, depois os conteúdos.
   // Assim a sessão é validada uma vez por etapa e o painel evita várias chamadas repetidas.
@@ -263,7 +308,7 @@ export default function Painel() {
 
         setRotinaSemanal(dados.rotina || null)
         setVideosExplicativos(Object.fromEntries((dados.tutorial_videos || []).map(item => [item.module_key, item])))
-        if (dados.banners?.length) setBanners(dados.banners.map(item => ({
+        setBanners((dados.banners || []).map(item => ({
           id: item.id,
           tag: item.tag,
           titulo: item.title,
@@ -370,10 +415,10 @@ export default function Painel() {
 
   // Carrossel automático
   useEffect(() => {
-    if (banners.length < 2) return undefined
-    const t = setInterval(() => setBannerAtual(b => (b + 1) % banners.length), 4000)
+    if (mobilePreview || totalBannersLegados < 2) return undefined
+    const t = setInterval(() => setBannerAtual(b => (b + 1) % totalBannersLegados), 4000)
     return () => clearInterval(t)
-  }, [banners.length])
+  }, [mobilePreview, totalBannersLegados])
 
   useEffect(() => {
     if (mobilePreview) window.scrollTo({ top: 0, behavior: 'instant' })
@@ -447,6 +492,18 @@ export default function Painel() {
   const rotinaLiberada = conteudosLiberados.includes('routine')
   const campanhasLiberadas = conteudosLiberados.includes('campaigns')
   const calendarioLiberado = conteudosLiberados.includes('calendar')
+
+  const atalhosMobile = mobilePreview ? mobileAccessItems({
+    trafegoLiberado,
+    metasLiberadas,
+    cursosLiberados,
+    rotinaLiberada,
+    precificacaoLiberada,
+    campanhasLiberadas,
+    calendarioLiberado,
+    mentoriaLiberada,
+    protocolos,
+  }) : []
 
   const menu = [
     { id: 'inicio', icone: 'home', label: 'Hoje' },
@@ -542,8 +599,8 @@ export default function Painel() {
   }
 
   function abrirNoMobile(id) {
-    if (id === 'menu') { setMobileDrawer(id); return }
-    if (id === 'agentes' || id.startsWith('agente-')) {
+    if (['menu', 'aparencia', 'acessos'].includes(id)) { setMobileDrawer(id); return }
+    if (id.startsWith('agente-')) {
       if (assistenteLiberado) setMobileDrawer(id)
       return
     }
@@ -589,7 +646,7 @@ export default function Painel() {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
 
         {mobilePreview ? (
-          <MobilePanelHeader nome={nomeExibe} tituloSecao={tituloSecao} onSelect={abrirNoMobile}>
+          <MobilePanelHeader nome={nomeExibe} tituloSecao={tituloSecao} onSelect={abrirNoMobile} tema={temaPainel}>
             <NotificationCenter cores={cores} ouro={ouro} onNavigate={irPara} />
           </MobilePanelHeader>
         ) : <header className={secao === 'inicio' ? 'topbar-hide-mobile' : ''} style={{ background: cores.card, borderBottom: `1px solid ${cores.borda}`, padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 10 }}>
@@ -613,6 +670,8 @@ export default function Painel() {
             <HomeDashboard
               mobilePreview={mobilePreview}
               onMobileSelect={abrirNoMobile}
+              atalhosMobile={atalhosMobile}
+              conteudosCarregando={conteudosCarregando}
               rotinaLiberada={rotinaLiberada}
               campanhasLiberadas={campanhasLiberadas}
               calendarioLiberado={calendarioLiberado}
@@ -620,7 +679,7 @@ export default function Painel() {
               userId={usuario?.id}
               nome={nomeExibe}
               saudacao={saudacao}
-              banners={banners}
+              banners={mobilePreview ? banners : bannersLegados}
               bannerAtual={bannerAtual}
               setBannerAtual={setBannerAtual}
               cores={cores}
@@ -928,12 +987,15 @@ export default function Painel() {
 
       {/* ═══════ BOTTOM NAV (mobile) — visível desde a primeira tela ═══════ */}
       {mobilePreview ? <>
-        <MobilePanelNavigation secao={mobileDrawer || secao} onSelect={abrirNoMobile} rotinaLiberada={rotinaLiberada} assistenteLiberado={assistenteLiberado} />
+        <MobilePanelNavigation secao={mobileDrawer || secao} onSelect={abrirNoMobile} rotinaLiberada={rotinaLiberada} precificacaoLiberada={precificacaoLiberada} />
         {mobileDrawer && <MobilePanelDrawer
           view={mobileDrawer}
           onClose={() => setMobileDrawer(null)}
           onSelect={abrirNoMobile}
           onSignOut={sair}
+          atalhos={atalhosMobile}
+          tema={temaMobile}
+          onThemeChange={alterarTemaMobile}
           menu={isAdmin ? [...menu, { id: 'escritorio', label: 'Meu escritório', icone: 'settings' }] : menu}
         />}
       </> : <nav className="bottom-nav" aria-label="Menu principal" style={{ display: 'none', position: 'fixed', bottom: 0, left: 0, right: 0, height: '68px', background: cores.card, borderTop: `1px solid ${cores.borda}`, zIndex: 90, boxShadow: '0 -8px 24px rgba(0,0,0,.08)' }}>
