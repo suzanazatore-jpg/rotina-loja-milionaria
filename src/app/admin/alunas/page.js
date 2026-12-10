@@ -139,7 +139,7 @@ export default function AdminAlunas() {
   const [cadastroFiltro, setCadastroFiltro] = useState('')
   const [ultimoFiltro, setUltimoFiltro] = useState('')
   const [cursoFiltro, setCursoFiltro] = useState('')
-  const [planoFiltro, setPlanoFiltro] = useState('')
+  const [planosFiltro, setPlanosFiltro] = useState([])
 
   // Modal Gerenciar (editar/desativar/reenviar)
   const [gerenciando, setGerenciando] = useState(null) // objeto aluna
@@ -466,12 +466,10 @@ export default function AdminAlunas() {
       if (statusFiltro === 'suspensas' && estaAtiva(comStatus)) return false
       if (statusFiltro === 'nunca' && acessos[a.id]) return false
       if (cursoFiltro && !matriculas.some(m => m.profile_id === a.id && m.course_id === cursoFiltro)) return false
-      if (planoFiltro) {
-        if (!planosAlunas.some(item => item.profile_id === a.id && item.plan_id === planoFiltro)) return false
-      }
+      if (planosFiltro.length && !planosAlunas.some(item => item.profile_id === a.id && planosFiltro.includes(item.plan_id))) return false
       return true
     })
-  }, [alunas, busca, emailFiltro, tipoFiltro, statusFiltro, codigoFiltro, cadastroFiltro, ultimoFiltro, cursoFiltro, planoFiltro, acessos, cadastros, matriculas, planosAlunas, statusAcessos])
+  }, [alunas, busca, emailFiltro, tipoFiltro, statusFiltro, codigoFiltro, cadastroFiltro, ultimoFiltro, cursoFiltro, planosFiltro, acessos, cadastros, matriculas, planosAlunas, statusAcessos])
 
   // ──────── Telas de bloqueio ────────
   if (carregando) {
@@ -523,7 +521,7 @@ export default function AdminAlunas() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
           <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(212,175,55,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: ouro, fontSize: '22px' }}>👥</div>
           <div>
-            <div style={{ fontSize: '11px', color: '#888' }}>Alunas {busca || tipoFiltro !== 'todos' || statusFiltro !== 'todas' ? 'encontradas' : 'cadastradas'}</div>
+            <div style={{ fontSize: '11px', color: '#888' }}>Alunas {busca || tipoFiltro !== 'todos' || statusFiltro !== 'todas' || planosFiltro.length > 0 ? 'encontradas' : 'cadastradas'}</div>
             <div style={{ fontSize: '20px', fontWeight: 800 }}>{alunasFiltradas.length} {alunasFiltradas.length === 1 ? 'aluna' : 'alunas'}</div>
           </div>
         </div>
@@ -546,10 +544,28 @@ export default function AdminAlunas() {
                   <label>Status da aluna<select value={statusFiltro} onChange={e => setStatusFiltro(e.target.value)}><option value="todas">Todas</option><option value="ativas">Ativas</option><option value="atrasadas">Em atraso</option><option value="suspensas">Suspensas</option><option value="vencidas">Acesso expirado</option><option value="nunca">Nunca acessou</option></select></label>
                 </div> : <div className="filtro-campos">
                   <label>Curso<select value={cursoFiltro} onChange={e => setCursoFiltro(e.target.value)}><option value="">Todos os cursos</option>{cursos.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
-                  <label>Plano<select value={planoFiltro} onChange={e => setPlanoFiltro(e.target.value)}><option value="">Todos os planos</option>{planos.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                  <fieldset className="filtro-planos">
+                    <legend>Planos</legend>
+                    <div className="filtro-planos-opcoes">
+                      {planos.map(plano => (
+                        <label key={plano.id}>
+                          <input
+                            type="checkbox"
+                            checked={planosFiltro.includes(plano.id)}
+                            onChange={event => {
+                              const { checked } = event.currentTarget
+                              setPlanosFiltro(ids => checked ? [...ids, plano.id] : ids.filter(id => id !== plano.id))
+                            }}
+                          />
+                          {plano.name}
+                        </label>
+                      ))}
+                      {planos.length === 0 && <span>Nenhum plano disponível</span>}
+                    </div>
+                  </fieldset>
                 </div>}
                 <button className="pesquisar" onClick={() => setFiltrosAbertos(false)}>Pesquisar</button>
-                <button className="limpar" onClick={() => { setBusca(''); setEmailFiltro(''); setCodigoFiltro(''); setCadastroFiltro(''); setUltimoFiltro(''); setTipoFiltro('todos'); setStatusFiltro('todas'); setCursoFiltro(''); setPlanoFiltro('') }}>Limpar filtros</button>
+                <button className="limpar" onClick={() => { setBusca(''); setEmailFiltro(''); setCodigoFiltro(''); setCadastroFiltro(''); setUltimoFiltro(''); setTipoFiltro('todos'); setStatusFiltro('todas'); setCursoFiltro(''); setPlanosFiltro([]) }}>Limpar filtros</button>
               </div>}
             </div>
             <button className="primary" onClick={() => setMassaAberto(true)}>＋ Subir planilha</button>
