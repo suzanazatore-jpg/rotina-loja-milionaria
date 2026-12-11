@@ -264,6 +264,6 @@
 @media (min-width: 980px) {
   .rotina-panel-linked .rotina-panel-section { padding-bottom: 52px; }
   .rotina-panel-linked .traffic-dashboard .td-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .rotina-panel-linked .pro-section-nav { top: 76px; }
+  .rotina-panel-linked .pro-section-nav { top: 64px; }
   .rotina-panel-linked .pro-main { width: min(100%, 1150px); margin-inline: auto; }
 }

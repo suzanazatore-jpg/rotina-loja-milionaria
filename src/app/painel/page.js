@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import HomeDashboard from './HomeDashboard'
-import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation, mobileAccessItems } from './MobilePanel'
+import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation, PanelDesktopSidebar, mobileAccessItems } from './MobilePanel'
 import ProtocolAccess from './ProtocolAccess'
 import { PanelEmpty, PanelSectionHeader } from './PanelSection'
 import { painelCores, usePanelTheme } from './panel-theme'
@@ -606,7 +606,8 @@ export default function Painel() {
   return (
     <div className={`premium-painel tema-${temaPainel}${mobilePreview ? ' rotina-mobile-visual' : ''}`} style={{ display: 'flex', minHeight: '100vh', background: cores.bg, color: cores.tx, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', transition: 'background .2s, color .2s' }}>
 
-      {!mobilePreview && <NotificationCenter cores={cores} ouro={ouro} onNavigate={irPara} />}
+      {mobilePreview ? <PanelDesktopSidebar atalhos={atalhosMobile} secao={secao} onSelect={abrirNoMobile} onSignOut={sair} isAdmin={isAdmin} />
+        : <NotificationCenter cores={cores} ouro={ouro} onNavigate={irPara} />}
 
       {/* ═══════ SIDEBAR (desktop) ═══════ */}
       {!mobilePreview && <aside className="sidebar-desktop" style={{ width: '230px', minWidth: '230px', background: cores.card, borderRight: `1px solid ${cores.borda}`, display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, height: '100vh' }}>
@@ -640,6 +641,7 @@ export default function Painel() {
 
         {mobilePreview ? (
           <MobilePanelHeader
+            secao={secao === 'inicio' ? 'Hoje' : secaoEditorial?.titulo || tituloSecao}
             onSelect={abrirNoMobile}
             tema={temaPainel}
             navegacao={<MobilePanelNavigation secao={mobileDrawer === 'menu' ? 'menu' : secao} onSelect={abrirNoMobile} rotinaLiberada={rotinaLiberada} precificacaoLiberada={precificacaoLiberada} />}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation } from './MobilePanel'
+import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation, PanelDesktopSidebar, mobileAccessItems } from './MobilePanel'
 import { PanelSectionHeader } from './PanelSection'
 import { usePanelTheme } from './panel-theme'
 import './mobile-panel.css'
@@ -19,6 +19,18 @@ const menu = [
   { id: 'ajuda', label: 'Suporte', icone: 'support' },
   { id: 'escritorio', label: 'Meu escritório', icone: 'settings' },
 ]
+
+const atalhosDesktop = mobileAccessItems({
+  trafegoLiberado: true,
+  metasLiberadas: true,
+  cursosLiberados: true,
+  rotinaLiberada: true,
+  precificacaoLiberada: true,
+  campanhasLiberadas: true,
+  calendarioLiberado: true,
+  mentoriaLiberada: true,
+  protocolos: [],
+})
 
 export function useLinkedPanelPreview() {
   const [preview, setPreview] = useState(false)
@@ -63,6 +75,7 @@ export default function LinkedPanelFrame({ preview, secao, titulo, descricao, on
     setDrawer(null)
     if (id === secao) return
     if (id === 'trafego') router.push('/trafego')
+    else if (id === 'mentoria') router.push('/mentoria')
     else if (id === 'escritorio') router.push('/admin')
     else router.push(id === 'inicio' ? '/painel' : `/painel?secao=${id}`)
   }
@@ -76,14 +89,17 @@ export default function LinkedPanelFrame({ preview, secao, titulo, descricao, on
 
   return (
     <div className={`premium-painel rotina-mobile-visual rotina-panel-linked tema-${tema}`}>
-      <MobilePanelHeader onSelect={selecionar} tema={tema}
-        navegacao={<MobilePanelNavigation secao={drawer === 'menu' ? 'menu' : secao} onSelect={selecionar} rotinaLiberada precificacaoLiberada />}
-      />
-      <div className="rotina-panel-section">
-        <PanelSectionHeader titulo={titulo} descricao={descricao}
-          onBack={onBack || (() => selecionar('conteudos'))} textoVoltar={textoVoltar}
-        >{acao}</PanelSectionHeader>
-        {children}
+      <PanelDesktopSidebar atalhos={atalhosDesktop} secao={secao} onSelect={selecionar} onSignOut={sair} isAdmin />
+      <div className="rotina-panel-linked-workspace">
+        <MobilePanelHeader onSelect={selecionar} tema={tema} secao={titulo}
+          navegacao={<MobilePanelNavigation secao={drawer === 'menu' ? 'menu' : secao} onSelect={selecionar} rotinaLiberada precificacaoLiberada />}
+        />
+        <div className="rotina-panel-section">
+          <PanelSectionHeader titulo={titulo} descricao={descricao}
+            onBack={onBack || (() => selecionar('conteudos'))} textoVoltar={textoVoltar}
+          >{acao}</PanelSectionHeader>
+          {children}
+        </div>
       </div>
       {drawer && <MobilePanelDrawer view={drawer} onClose={() => setDrawer(null)} onSelect={selecionar}
         onSignOut={sair} menu={menu} tema={preferencia} onThemeChange={alterarTema}
