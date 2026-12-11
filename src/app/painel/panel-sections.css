@@ -49,19 +49,19 @@
 }
 .rotina-panel-back > span { font-size: 18px; }
 
-.rotina-panel-tutorial, .rotina-panel-empty {
+.rotina-panel-tutorial { max-width: 760px; }
+.rotina-panel-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  max-width: 760px;
   margin-bottom: 20px;
-  padding: 2px 14px;
+  padding: 19px;
   border: 1px solid var(--mobile-line);
   border-radius: 9px 9px 17px 9px;
   background: var(--mobile-tint);
 }
-.rotina-panel-tutorial summary { display: flex; gap: 9px; align-items: center; min-height: 44px; color: var(--mobile-paper); font-size: 13px; font-weight: 630; cursor: pointer; }
-.rotina-panel-tutorial summary svg, .rotina-panel-empty > svg { color: var(--mobile-accent); flex-shrink: 0; }
-.rotina-panel-tutorial summary::after { content: "+"; color: var(--mobile-accent); margin-inline-start: auto; font-size: 20px; }
-.rotina-panel-tutorial[open] summary::after { content: "−"; }
-.rotina-panel-tutorial > div { position: relative; width: min(100%, 780px); aspect-ratio: 16/9; overflow: hidden; margin: 0 0 12px; border-radius: 9px; background: #171511; }
-.rotina-panel-empty { display: flex; align-items: flex-start; gap: 13px; max-width: 760px; padding: 19px; }
+.rotina-panel-empty > svg { color: var(--mobile-accent); flex-shrink: 0; }
 .rotina-panel-empty strong { font-size: 14px; }
 .rotina-panel-empty p { margin: 4px 0 0; color: var(--mobile-muted); font-size: 13px; }
 
