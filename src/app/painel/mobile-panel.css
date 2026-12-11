@@ -96,7 +96,8 @@
   background: var(--mobile-canvas);
 }
 
-.rotina-desktop-sidebar, .rotina-desktop-section-name,
+.rotina-desktop-sidebar,
+.rotina-mobile-visual .rotina-desktop-only,
 .rotina-mobile-visual .rotina-desktop-notice-heading { display: none; }
 
 .rotina-mobile-brand, .rotina-mobile-header-actions { display: flex; align-items: center; gap: 9px; }
@@ -673,7 +674,7 @@
 
   .rotina-desktop-nav-group ul { list-style: none; margin: 0; padding: 0; }
 
-  .rotina-desktop-sidebar button {
+  .rotina-desktop-sidebar :is(button, summary) {
     display: flex;
     width: 100%;
     min-height: 39px;
@@ -689,10 +690,23 @@
     cursor: pointer;
   }
 
-  .rotina-desktop-sidebar button svg { flex: none; width: 17px; height: 17px; color: var(--mobile-accent); }
-  .rotina-desktop-sidebar button span { min-width: 0; overflow-wrap: anywhere; }
-  .rotina-desktop-sidebar button:hover { transform: none; background: var(--mobile-tint); }
-  .rotina-desktop-sidebar button:focus-visible { outline-offset: -2px; }
+  .rotina-desktop-sidebar :is(button, summary) svg { flex: none; width: 17px; height: 17px; color: var(--mobile-accent); }
+  .rotina-desktop-sidebar :is(button, summary) span { min-width: 0; overflow-wrap: anywhere; }
+  .rotina-desktop-sidebar :is(button, summary):hover { transform: none; background: var(--mobile-tint); }
+  .rotina-desktop-sidebar :is(button, summary):focus-visible { outline: 2px solid var(--mobile-accent); outline-offset: -2px; }
+  .rotina-desktop-nav-group details {
+    padding-block: 4px;
+    border-block: 1px solid var(--mobile-line);
+  }
+  .rotina-desktop-nav-group summary { list-style: none; font-weight: 680; }
+  .rotina-desktop-nav-group summary::-webkit-details-marker { display: none; }
+  .rotina-desktop-nav-group summary svg:last-child { margin-inline-start: auto; }
+  .rotina-desktop-nav-group details[open] summary svg:last-child { transform: rotate(90deg); }
+  .rotina-desktop-nav-group details ul {
+    margin: 2px 0 4px 15px;
+    padding-inline-start: 7px;
+    border-inline-start: 1px solid var(--mobile-line);
+  }
   .rotina-desktop-sidebar button[aria-current] { background: var(--mobile-fill); color: #292115; font-weight: 680; }
   .rotina-desktop-sidebar button[aria-current] svg { color: inherit; }
   .rotina-desktop-sidebar .rotina-desktop-signout {
@@ -706,6 +720,7 @@
   }
 
   .rotina-mobile-header {
+    justify-content: flex-end;
     width: min(100%, var(--mobile-max));
     min-height: 64px;
     border-bottom: 1px solid var(--mobile-line);
@@ -713,13 +728,6 @@
 
   .rotina-mobile-header .rotina-mobile-brand, .rotina-mobile-header .rotina-mobile-nav { display: none; }
 
-  .rotina-desktop-section-name {
-    display: block;
-    color: var(--mobile-paper);
-    font-size: 14px;
-    font-weight: 660;
-    overflow-wrap: anywhere;
-  }
   .rotina-mobile-visual .rotina-mobile-header .notification-panel { top: 70px; }
 
   .rotina-mobile-home {
@@ -774,7 +782,9 @@
   .rotina-mobile-access, .rotina-mobile-notices, .rotina-mobile-agents { min-width: 0; margin-top: 0; }
   .rotina-mobile-section-header { min-height: 38px; margin-bottom: 9px; }
   .rotina-mobile-visual .rotina-mobile-section-header h2 { font-size: 24px; }
-  .rotina-mobile-access-controls { display: none; }
+  .rotina-mobile-visual .rotina-mobile-only { display: none; }
+  .rotina-mobile-visual .rotina-desktop-only { display: inline; }
+  .rotina-mobile-visual .rotina-mobile-access-controls .rotina-desktop-only { display: inline-flex; }
 
   .rotina-mobile-home .rotina-mobile-action-list {
     grid-auto-flow: row;

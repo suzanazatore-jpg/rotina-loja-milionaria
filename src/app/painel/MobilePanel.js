@@ -90,18 +90,24 @@ function AccessIcon({ icon }) {
   return icon === 'lucro' ? <Control name="lucro" size={20} /> : <AppIcon name={icon} size={20} />
 }
 
+const atalhosGestao = ['rotina', 'vendas', 'precificacao', 'trafego']
+
 function AccessTiles({ items, onSelect, totalTarefas, tarefasFeitas }) {
   return (
     <section className="rotina-mobile-access" aria-labelledby="rotina-mobile-access-title">
       <header className="rotina-mobile-section-header">
-        <h2 id="rotina-mobile-access-title">Seus acessos</h2>
+        <h2 id="rotina-mobile-access-title">
+          <span className="rotina-mobile-only">Seus acessos</span>
+          <span className="rotina-desktop-only">Conteúdos do seu plano</span>
+        </h2>
         <div className="rotina-mobile-access-controls">
-          <button type="button" onClick={() => onSelect('acessos')}>Ver todos <Control name="chevron" size={14} /></button>
+          <button type="button" className="rotina-mobile-only" onClick={() => onSelect('acessos')}>Ver todos <Control name="chevron" size={14} /></button>
+          <button type="button" className="rotina-desktop-only" onClick={() => onSelect('conteudos')}>Ver todos <Control name="chevron" size={14} /></button>
         </div>
       </header>
       <ul className="rotina-mobile-action-list" aria-label="Atalhos do plano">
         {items.map(item => (
-          <li key={item.id}>
+          <li key={item.id} className={atalhosGestao.includes(item.id) || item.id === 'conteudos' ? 'rotina-mobile-only' : undefined}>
             <AccessControl item={item} className="rotina-mobile-action" onSelect={onSelect}>
               <span className="rotina-mobile-action-icon"><AccessIcon icon={item.icon} /></span>
               <span className="rotina-mobile-copy">
@@ -215,9 +221,13 @@ const escritorio = { id: 'escritorio', title: 'Meu escritório', icon: 'settings
 
 export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdmin }) {
   const porId = new Map(atalhos.map(item => [item.id, item]))
+  const biblioteca = ['cursos', 'mentoria', 'campanhas', 'calendario', 'bonus'].map(id => porId.get(id)).filter(Boolean)
+  const todosMateriais = porId.get('conteudos')
+  if (todosMateriais) biblioteca.push({ ...todosMateriais, title: 'Todos os materiais' })
+
   const grupos = [
-    { titulo: 'Gestão da loja', items: [primeiroAcesso, ...['rotina', 'vendas', 'precificacao', 'trafego'].map(id => porId.get(id)).filter(Boolean)] },
-    { titulo: 'Aulas e materiais', items: ['conteudos', 'cursos', 'campanhas', 'calendario', 'mentoria', 'bonus'].map(id => porId.get(id)).filter(Boolean) },
+    { titulo: 'Gestão da loja', items: [primeiroAcesso, ...atalhosGestao.map(id => porId.get(id)).filter(Boolean)] },
+    { titulo: 'Aulas e materiais', items: biblioteca, recolhivel: true },
     { titulo: 'Conta', items: isAdmin ? [...conta, escritorio] : conta },
   ]
   const ativo = ['suporte', 'assistente'].includes(secao) ? 'ajuda' : secao === 'protocolo' ? 'cursos' : secao
@@ -229,16 +239,27 @@ export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdm
         <small>Estratégia • Equipe • Resultados</small>
       </div>
       <nav aria-label="Menu principal">
-        {grupos.map(({ titulo, items }) => items.length > 0 && (
-          <div className="rotina-desktop-nav-group" key={titulo}>
-            <p>{titulo}</p>
-            <ul>{items.map(item => <li key={item.id}>
-              <button type="button" aria-current={item.id === ativo ? 'page' : undefined} onClick={() => onSelect(item.id)}>
-                <AccessIcon icon={item.icon} /><span>{item.title}</span>
-              </button>
-            </li>)}</ul>
+        {grupos.map(({ titulo, items, recolhivel }) => {
+          if (!items.length) return null
+          const lista = <ul>{items.map(item => <li key={item.id}>
+            <button type="button" aria-current={item.id === ativo ? 'page' : undefined} onClick={() => onSelect(item.id)}>
+              <AccessIcon icon={item.icon} /><span>{item.title}</span>
+            </button>
+          </li>)}</ul>
+
+          return <div className="rotina-desktop-nav-group" key={titulo}>
+            {recolhivel ? (
+              <details key={ativo} open={items.some(item => item.id === ativo)}>
+                <summary>
+                  <AppIcon name="content" size={17} />
+                  <span>{titulo}</span>
+                  <Control name="chevron" size={15} />
+                </summary>
+                {lista}
+              </details>
+            ) : <><p>{titulo}</p>{lista}</>}
           </div>
-        ))}
+        })}
       </nav>
       <button type="button" className="rotina-desktop-signout" onClick={onSignOut}>
         <Control name="sair" size={20} /> Sair
@@ -247,11 +268,10 @@ export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdm
   )
 }
 
-export function MobilePanelHeader({ onSelect, tema, navegacao, secao, children }) {
+export function MobilePanelHeader({ onSelect, tema, navegacao, children }) {
   return (
     <header className="rotina-mobile-header">
       <div className="rotina-mobile-brand"><span aria-hidden="true">SZ</span><strong>Rotina</strong></div>
-      <span className="rotina-desktop-section-name">{secao}</span>
       {navegacao}
       <div className="rotina-mobile-header-actions">
         {children}

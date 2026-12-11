@@ -91,7 +91,7 @@ export default function LinkedPanelFrame({ preview, secao, titulo, descricao, on
     <div className={`premium-painel rotina-mobile-visual rotina-panel-linked tema-${tema}`}>
       <PanelDesktopSidebar atalhos={atalhosDesktop} secao={secao} onSelect={selecionar} onSignOut={sair} isAdmin />
       <div className="rotina-panel-linked-workspace">
-        <MobilePanelHeader onSelect={selecionar} tema={tema} secao={titulo}
+        <MobilePanelHeader onSelect={selecionar} tema={tema}
           navegacao={<MobilePanelNavigation secao={drawer === 'menu' ? 'menu' : secao} onSelect={selecionar} rotinaLiberada precificacaoLiberada />}
         />
         <div className="rotina-panel-section">

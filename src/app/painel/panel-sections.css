@@ -181,6 +181,9 @@
 }
 
 @media (min-width: 980px) {
+  .rotina-panel-tutorial { margin-inline: auto; }
+  .rotina-panel-section[data-secao="conteudos"] .premium-hub-grid { border-top: 1px solid var(--mobile-line); }
+  .rotina-panel-section[data-secao="conteudos"] .rotina-panel-directory-item { border-top: 0; }
   .rotina-panel-section .rotina-panel-directory-item { min-height: 86px; }
   .rotina-panel-section .team-goals .tg-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .rotina-panel-section :is(.routine-week-header, .campaign-journey-header) {

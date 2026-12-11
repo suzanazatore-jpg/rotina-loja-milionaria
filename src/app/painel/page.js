@@ -641,7 +641,6 @@ export default function Painel() {
 
         {mobilePreview ? (
           <MobilePanelHeader
-            secao={secao === 'inicio' ? 'Hoje' : secaoEditorial?.titulo || tituloSecao}
             onSelect={abrirNoMobile}
             tema={temaPainel}
             navegacao={<MobilePanelNavigation secao={mobileDrawer === 'menu' ? 'menu' : secao} onSelect={abrirNoMobile} rotinaLiberada={rotinaLiberada} precificacaoLiberada={precificacaoLiberada} />}
@@ -750,10 +749,10 @@ export default function Painel() {
                   <ProtocolAccess protocols={protocolos} cores={cores} />
                   <div className="premium-hub-heading" hidden={mobilePreview}><p>CONTEÚDOS LIBERADOS</p><h2>Acesse seus materiais</h2><span>Cursos, campanhas, calendários e mentorias em um só lugar.</span></div>
                   <div className="premium-hub-grid">
-                    {trafegoLiberado && <CardAcesso editorial={mobilePreview} cores={cores} icone="content" titulo="Meus relatórios de tráfego" sub="Anúncios e resultados da sua loja" onClick={() => irPara('trafego')} destaque ouroGrad={ouroGrad} />}
+                    {trafegoLiberado && <CardAcesso editorial={mobilePreview} apenasMobile cores={cores} icone="content" titulo="Meus relatórios de tráfego" sub="Anúncios e resultados da sua loja" onClick={() => irPara('trafego')} destaque ouroGrad={ouroGrad} />}
                     {campanhasLiberadas && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCampaigns" titulo="Campanhas" sub="Vendas prontas" onClick={() => irPara('campanhas')} destaque ouroGrad={ouroGrad} />}
                     {calendarioLiberado && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCalendar" titulo="Calendário" sub="Conteúdo do mês" onClick={() => irPara('calendario')} />}
-                    {precificacaoLiberada && <CardAcesso editorial={mobilePreview} cores={cores} icone="content" titulo="Precificação e Lucro" sub="Preço, margem e descontos" onClick={() => irPara('precificacao')} />}
+                    {precificacaoLiberada && <CardAcesso editorial={mobilePreview} apenasMobile cores={cores} icone="content" titulo="Precificação e Lucro" sub="Preço, margem e descontos" onClick={() => irPara('precificacao')} />}
                     {cursosLiberados && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCourses" titulo="Meus Cursos" sub="Aulas dos seus cursos" onClick={() => irPara('cursos')} />}
                     <CardAcesso editorial={mobilePreview} cores={cores} icone="content" titulo="Bônus" sub="Seus PDFs de bônus" onClick={() => irPara('bonus')} />
                     {mentoriaLiberada && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCourses" titulo="Mentorias" sub="Aulas gravadas" onClick={() => irPara('mentoria')} />}
@@ -1080,8 +1079,8 @@ function AcessoBloqueado({ titulo, texto, ouroGrad, cores }) {
   </div>
 }
 
-function CardAcesso({ editorial, cores, icone, titulo, sub, onClick, destaque, ouroGrad }) {
-  if (editorial) return <button type="button" className="rotina-panel-directory-item" onClick={onClick}>
+function CardAcesso({ editorial, apenasMobile, cores, icone, titulo, sub, onClick, destaque, ouroGrad }) {
+  if (editorial) return <button type="button" className={`rotina-panel-directory-item${apenasMobile ? ' rotina-mobile-only' : ''}`} onClick={onClick}>
     <span className="rotina-panel-directory-icon"><AppIcon name={icone} size={21} /></span>
     <span><strong>{titulo}</strong><small>{sub}</small></span>
     <span className="rotina-panel-directory-arrow" aria-hidden="true">↗</span>
