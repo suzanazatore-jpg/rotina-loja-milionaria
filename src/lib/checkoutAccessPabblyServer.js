@@ -1,14 +1,14 @@
 import {randomUUID} from 'node:crypto'
+import { accessLoginUrl } from './brandOnboarding.js'
 import {sendWebhook} from './checkoutOutboundServer.js'
 import {ensureProductIdentification} from './checkoutTagFirstServer.js'
 
 // Entrega de acesso é separada do pagamento e não altera o checkout.
 // O endereço do Pabbly fica no banco administrativo, nunca no navegador ou no GitHub.
 const INTEGRATION_ID = 'principal'
-const LOGIN_URL = 'https://rotina.suzanazatorre.com.br/login'
 const RECOVERY_URL = 'https://rotina.suzanazatorre.com.br/esqueci-senha'
 
-export async function notifyAccessPabbly(db, {order, customer, password, productName, sender = sendWebhook, productTagGate = ensureProductIdentification}) {
+export async function notifyAccessPabbly(db, {order, customer, password, productName, brandOnboarding = false, sender = sendWebhook, productTagGate = ensureProductIdentification}) {
   const marker = `access-pabbly:${order.id}`
   const eventResult = await db.from('webhook_events').select('id,error,processed_at').eq('pagarme_event_id',marker).maybeSingle()
   if (eventResult.error) return {status:'failed',reason:'status_unavailable'}
@@ -23,7 +23,7 @@ export async function notifyAccessPabbly(db, {order, customer, password, product
   if (!customer?.email || !customer?.phone || !customer?.name || !order?.paid_at) return {status:'incomplete_customer'}
   // Contas existentes recebem instruções para definir uma senha; nunca copiamos nem alteramos a senha atual.
   // Nunca registrar a senha no banco, logs ou auditoria.
-  const created = await db.from('webhook_events').insert({pagarme_event_id:marker,type:'checkout.access.pabbly',payload:{order_id:order.id,channel:'pabbly'},error:'ready'})
+  const created = await db.from('webhook_events').insert({pagarme_event_id:marker,type:'checkout.access.pabbly',payload:{order_id:order.id,channel:'pabbly',brand_onboarding:brandOnboarding},error:'ready'})
   if (created.error && created.error.code !== '23505') return {status:'failed',reason:'receipt_unavailable'}
   // A etiqueta de produto deve ser recebida pelo BotConversa ANTES de
   // dispararmos o fluxo com login e senha. Não interferimos no pagamento ou no
@@ -41,12 +41,16 @@ export async function notifyAccessPabbly(db, {order, customer, password, product
   try {
     const phoneDigits = String(customer.phone).replace(/\D/g,'')
     const phone = phoneDigits.startsWith('55') ? phoneDigits : `55${phoneDigits}`
+    const linkApp = brandOnboarding ? accessLoginUrl({ brandOnboarding }) : password ? accessLoginUrl() : RECOVERY_URL
+    const instructions = brandOnboarding
+      ? 'Use a sua senha atual. Se não lembrar, clique em Esqueci minha senha na tela de login.'
+      : 'Use a sua senha atual; para criar outra, utilize o link de recuperação.'
     const response = await sender(hook.url, {
       email: customer.email,
       nome: customer.name,
       telefone: phone,
-      senha: password || 'Use a sua senha atual; para criar outra, utilize o link de recuperação.',
-      link_app: password ? LOGIN_URL : RECOVERY_URL,
+      senha: password || instructions,
+      link_app: linkApp,
       nome_produto: productName || 'Curso adquirido',
       evento: 'acesso_liberado',
       tipo_acesso: 'curso',
@@ -84,7 +88,7 @@ export async function retryWaitingTagAccess(db, { limit = 3, notify = notifyAcce
     if (customer.error || !customer.data) continue
     const offer = await db.from('offers').select('name').eq('id',purchase.data.offer_id).maybeSingle()
     try {
-      const result = await notify(db,{order:purchase.data,customer:customer.data,productName:offer.data?.name})
+      const result = await notify(db,{order:purchase.data,customer:customer.data,productName:offer.data?.name,brandOnboarding:event.payload?.brand_onboarding === true})
       if (result?.status === 'accepted_by_pabbly') sent++
     } catch { /* O registro fica na fila para uma próxima tentativa. */ }
   }

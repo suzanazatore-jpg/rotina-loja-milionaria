@@ -1,11 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-
-const arquivo = readFileSync(new URL('../src/lib/enviarEmailBoasVindas.js', import.meta.url), 'utf8')
-const { montarEmailBoasVindas, enviarEmailBoasVindas } = await import(
-  'data:text/javascript;base64,' + Buffer.from(arquivo).toString('base64')
-)
+import { montarEmailBoasVindas, enviarEmailBoasVindas } from '../src/lib/enviarEmailBoasVindas.js'
 
 test('e-mail de acesso tem botão visível e link alternativo', () => {
   const { htmlContent, textContent, linkLogin } = montarEmailBoasVindas({
@@ -60,4 +55,15 @@ test('Brevo recebe conteúdo HTML com CTA, sem depender do template externo', as
     if (apiAnterior === undefined) delete process.env.BREVO_API_KEY
     else process.env.BREVO_API_KEY = apiAnterior
   }
+})
+
+
+test('e-mail da Minha Marca leva ao checklist e aceita uma conta já cadastrada', () => {
+  const { htmlContent, textContent, linkLogin } = montarEmailBoasVindas({
+    nome: 'Aluna Teste', email: 'aluna@example.test', brandOnboarding: true,
+  })
+  assert.match(htmlContent, /CONFIGURAR MINHA LOJA/)
+  assert.match(textContent, /sua senha atual/)
+  assert.doesNotMatch(textContent, /Senha:/)
+  assert.equal(new URL(linkLogin).searchParams.get('next'), '/minha-marca')
 })

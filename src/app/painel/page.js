@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
+import { BRAND_PATH, hasBrandAccess } from '@/lib/brandOnboarding'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import HomeDashboard from './HomeDashboard'
@@ -492,6 +493,8 @@ export default function Painel() {
   const rotinaLiberada = conteudosLiberados.includes('routine')
   const campanhasLiberadas = conteudosLiberados.includes('campaigns')
   const calendarioLiberado = conteudosLiberados.includes('calendar')
+  const minhaMarca = hasBrandAccess(conteudosLiberados)
+    ? [{ id: 'minha-marca', icone: 'profile', label: 'Minha Marca' }] : []
 
   const atalhosMobile = mobilePreview ? mobileAccessItems({
     trafegoLiberado,
@@ -511,6 +514,7 @@ export default function Painel() {
     ...(rotinaLiberada ? [{ id: 'rotina', icone: 'routine', label: 'Rotina' }] : []),
     { id: 'conteudos', icone: 'content', label: 'Conteúdos' },
     ...(trafegoLiberado ? [{ id: 'trafego', icone: 'campaigns', label: 'Relatórios de tráfego' }] : []),
+    ...minhaMarca,
     { id: 'dados', icone: 'profile', label: 'Meus Dados' },
     { id: 'ajuda', icone: 'support', label: 'Suporte' },
   ]
@@ -528,6 +532,7 @@ export default function Painel() {
     ...(metasLiberadas ? [{ id: 'vendas', icone: 'goals', label: 'Vendas e Metas' }] : []),
     ...(rotinaLiberada ? [{ id: 'rotina', icone: 'routine', label: 'Rotina' }] : []),
     { id: 'conteudos', icone: 'content', label: 'Conteúdos' },
+    ...minhaMarca,
     { id: 'dados', icone: 'profile', label: 'Meus Dados' },
     { id: 'mais', icone: 'more', label: 'Mais' },
   ]
@@ -585,6 +590,7 @@ export default function Painel() {
     if (mobilePreview) setMobileDrawer(null)
     if (id === 'trafego') { if (trafegoLiberado) router.push('/trafego'); setMenuMobile(false); return }
     if ((id === 'rotina' && !rotinaLiberada) || (id === 'campanhas' && !campanhasLiberadas) || (id === 'calendario' && !calendarioLiberado)) { setSecao('conteudos'); setMenuMobile(false); return }
+    if (id === 'minha-marca') { router.push(BRAND_PATH); return }
     if (id === 'calculadora') { router.push('/calculadora'); return }
     if (id === 'markup') { router.push('/markup'); return }
     if (id === 'mentoria') { router.push('/mentoria'); return }
