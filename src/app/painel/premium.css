@@ -283,7 +283,7 @@
 .premium-hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 13px; }
 
 @media (min-width: 900px) {
-  .premium-painel main {
+  .premium-painel:not(.rotina-mobile-visual) main {
     padding-left: 34px !important;
     padding-right: 34px !important;
   }
@@ -419,7 +419,7 @@
     display: none !important;
   }
 
-  .premium-painel main {
+  .premium-painel:not(.rotina-mobile-visual) main {
     padding-bottom: 96px !important;
   }
 

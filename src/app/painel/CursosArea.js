@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { activeCourseEnrollments, isRegularCourse } from '@/lib/courseAccess'
 
-export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = null, onBack = null }) {
+export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = null, onBack = null, editorial = false }) {
   const router = useRouter()
   const [cursos, setCursos] = useState([])
   const [carrosseis, setCarrosseis] = useState([])
@@ -91,11 +91,11 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
   if (carregando) return <p style={{ color: cores.tx2, textAlign: 'center', padding: '50px 0' }}>Carregando seus cursos...</p>
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-      {onBack && <button onClick={onBack} style={{ background: 'transparent', border: `1px solid ${cores.borda}`, borderRadius: '9px', color: cores.tx, padding: '9px 12px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', marginBottom: '16px' }}>← Voltar</button>}
-      <div style={{ marginBottom: '20px' }}>
+    <div className="rotina-panel-course-area" style={{ maxWidth: '1100px', margin: '0 auto' }}>
+      {!editorial && onBack && <button onClick={onBack} style={{ background: 'transparent', border: `1px solid ${cores.borda}`, borderRadius: '9px', color: cores.tx, padding: '9px 12px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', marginBottom: '16px' }}>← Voltar</button>}
+      {!editorial && <div style={{ marginBottom: '20px' }}>
         <h2 style={{ fontSize: '22px', fontWeight: 900, margin: 0, color: cores.tx }}>🎓 Meus Cursos</h2>
-      </div>
+      </div>}
 
       {erro ? (
         <p role="alert" style={{ color: cores.tx2, textAlign: 'center', padding: '36px 0' }}>Não foi possível carregar seus cursos. Tente abrir a seção novamente.</p>
@@ -109,7 +109,7 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
         <div style={{ display: 'grid', gap: '27px' }}>
           {secoes.map(secao => <section key={secao.id}>
             {(secao.title || secao.subtitle) && <div style={{ marginBottom: '11px' }}>{secao.title && <h3 style={{ fontSize: '18px', fontWeight: 900, color: cores.tx, margin: 0 }}>{secao.title}</h3>}{secao.subtitle && <p style={{ fontSize: '12px', color: cores.tx2, margin: '4px 0 0' }}>{secao.subtitle}</p>}</div>}
-            <div style={{ display: 'flex', gap: '16px', overflowX: 'auto', padding: '2px 2px 10px', scrollSnapType: 'x proximity' }}>
+            <div className="rotina-panel-course-list" style={{ display: 'flex', gap: '16px', overflowX: 'auto', padding: '2px 2px 10px', scrollSnapType: 'x proximity' }}>
           {secao.courses.map(curso => {
             const p = progresso[curso.id] || { total: 0, feitas: 0, percentual: 0 }
             return (

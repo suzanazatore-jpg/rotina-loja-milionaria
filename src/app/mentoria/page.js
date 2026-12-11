@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import LinkedPanelFrame, { useLinkedPanelPreview } from '@/app/painel/LinkedPanelFrame'
+import { painelCores, useLegacyPanelTheme } from '@/app/painel/panel-theme'
 import { registerContentAccess } from '@/lib/contentAccess'
 
 const OURO = '#D4AF37'
@@ -25,6 +27,7 @@ function urlVideo(url) {
 
 export default function Mentoria() {
   const router = useRouter()
+  const preview = useLinkedPanelPreview()
   const [aulas, setAulas] = useState([])
   const [programas, setProgramas] = useState([])
   const [cursosMentoria, setCursosMentoria] = useState([])
@@ -39,15 +42,15 @@ export default function Mentoria() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [usuarioId, setUsuarioId] = useState('')
-  const [tema] = useState(() => {
-    if (typeof window === 'undefined') return 'claro'
-    return window.localStorage.getItem('rotina-tema') === 'escuro' ? 'escuro' : 'claro'
-  })
-  const cores = tema === 'escuro'
+  const tema = useLegacyPanelTheme()
+  const cores = preview ? painelCores : tema === 'escuro'
     ? { bg: '#0A0A0A', card: '#111111', card2: '#171717', borda: '#292929', borda2: '#333333', tx: '#FFFFFF', tx2: '#AAAAAA', tx3: '#777777', ativo: '#211E13', lateral: '#101010' }
     : { bg: '#F7F6F2', card: '#FFFFFF', card2: '#F3F1EB', borda: '#E2E0D8', borda2: '#D5D2C8', tx: '#1A1A18', tx2: '#6A6A62', tx3: '#8A8A82', ativo: '#FFF6D8', lateral: '#F0EFEA' }
+  const ouroTema = preview ? 'var(--mobile-accent)' : OURO
+  const fundoAcao = preview ? 'var(--mobile-fill)' : GRADIENTE
+  const botaoPrincipalTema = { ...botaoPrincipal, background: fundoAcao }
   const botaoSecundarioTema = { background: cores.card2, color: cores.tx, border: `1px solid ${cores.borda2}`, borderRadius: '9px', padding: '9px 12px', fontWeight: 700, cursor: 'pointer' }
-  const abaStyleTema = ativa => ({ background: 'transparent', color: ativa ? OURO : cores.tx3, border: 0, borderBottom: ativa ? `2px solid ${OURO}` : '2px solid transparent', padding: '0 0 10px', fontWeight: 800, cursor: 'pointer' })
+  const abaStyleTema = ativa => ({ background: 'transparent', color: ativa ? ouroTema : cores.tx3, border: 0, borderBottom: ativa ? `2px solid ${ouroTema}` : '2px solid transparent', padding: '0 0 10px', fontWeight: 800, cursor: 'pointer' })
 
   useEffect(() => {
     async function carregar() {
@@ -153,22 +156,31 @@ export default function Mentoria() {
   if (carregando) return <Estado texto="Carregando Mentoria..." />
   if (erro) return <Estado texto={erro} botao={() => router.push('/painel?secao=conteudos')} />
 
+  function voltarMentorias() {
+    setPrograma(null)
+    setAulaId(null)
+    router.replace('/mentoria')
+  }
+
   return (
-    <div style={{ minHeight: '100vh', background: cores.bg, color: cores.tx, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
-      <header style={{ minHeight: '64px', padding: '12px 20px', borderBottom: `1px solid ${cores.borda}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px', position: 'sticky', top: 0, zIndex: 20, background: cores.bg }}>
+    <LinkedPanelFrame preview={preview} secao="mentoria" titulo={programa ? `Mentoria ${programa.toUpperCase()}` : 'Mentorias'}
+      onBack={programa ? voltarMentorias : undefined} textoVoltar={programa ? 'Voltar às mentorias' : undefined}
+      acao={programa && <span className="rotina-panel-progress-label">{percentual}% concluído</span>}>
+    <div className="mentoria-page" style={preview ? undefined : { minHeight: '100vh', background: cores.bg, color: cores.tx, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
+      {!preview && <header style={{ minHeight: '64px', padding: '12px 20px', borderBottom: `1px solid ${cores.borda}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px', position: 'sticky', top: 0, zIndex: 20, background: cores.bg }}>
         <button onClick={() => programa ? (setPrograma(null), setAulaId(null), router.replace('/mentoria')) : router.push('/painel?secao=conteudos')} style={botaoSecundarioTema}>← {programa ? 'Mentorias' : 'Voltar aos conteúdos'}</button>
-        <div style={{ flex: 1, minWidth: 0 }}><p style={{ margin: 0, fontSize: '10px', color: OURO, fontWeight: 800, letterSpacing: '.1em' }}>ROTINA DA LOJA MILIONÁRIA</p><h1 style={{ margin: '2px 0 0', fontSize: '16px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{programa ? `Mentoria ${programa.toUpperCase()}` : 'Aulas da Mentoria'}</h1></div>
-        {programa && <strong style={{ fontSize: '12px', color: OURO, whiteSpace: 'nowrap' }}>{percentual}% concluído</strong>}
-      </header>
+        <div style={{ flex: 1, minWidth: 0 }}><p style={{ margin: 0, fontSize: '10px', color: ouroTema, fontWeight: 800, letterSpacing: '.1em' }}>ROTINA DA LOJA MILIONÁRIA</p><h1 style={{ margin: '2px 0 0', fontSize: '16px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{programa ? `Mentoria ${programa.toUpperCase()}` : 'Aulas da Mentoria'}</h1></div>
+        {programa && <strong style={{ fontSize: '12px', color: ouroTema, whiteSpace: 'nowrap' }}>{percentual}% concluído</strong>}
+      </header>}
 
       {!programa ? <main className="mentoria-hub">
-        <div className="mentoria-intro"><p>MENTORIAS LIBERADAS</p><h2>Escolha sua mentoria</h2></div>
+        {!preview && <div className="mentoria-intro"><p>MENTORIAS LIBERADAS</p><h2>Escolha sua mentoria</h2></div>}
         <div className="mentoria-capas">{programas.map(tipo => { const curso=cursosMentoria.find(item=>item.mentorship_type===tipo); return <button key={tipo} onClick={() => abrirPrograma(tipo)} className={`mentoria-capa mentoria-capa-${tipo}`}><div className="mentoria-capa-arte">{curso?.cover_image_url ? <img src={curso.cover_image_url} alt={`Capa da ${curso.title}`} style={{width:'100%',height:'100%',objectFit:'cover',position:'absolute',inset:0}} /> : <><small>SUZANA ZATORRE</small><strong>MENTORIA<br />{tipo.toUpperCase()}</strong><span>Estratégia • Equipe • Resultados</span></>}<b>▶</b></div><div className="mentoria-capa-info"><strong>{curso?.title || `Mentoria ${tipo.toUpperCase()}`}</strong><span>{curso?.subtitle || 'Aulas e encontros liberados'}</span></div></button> })}</div>
       </main> : <div className="mentoria-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 350px', maxWidth: '1500px', margin: '0 auto' }}>
         <main style={{ padding: '26px', minWidth: 0 }}>
           {aulaAtual ? <>
             <div style={{ width: '100%', aspectRatio: '16/9', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', overflow: 'hidden', display: 'grid', placeItems: 'center' }}>
-              {aulaAtual.video_url ? <iframe src={urlVideo(aulaAtual.video_url)} title={aulaAtual.titulo} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ width: '100%', height: '100%', border: 0 }} /> : <span style={{ color: cores.tx3 }}>🎬 Vídeo em breve</span>}
+              {aulaAtual.video_url ? <iframe src={urlVideo(aulaAtual.video_url)} title={aulaAtual.titulo} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ width: '100%', height: '100%', border: 0 }} /> : <span style={{ color: cores.tx3 }}>{preview ? 'Vídeo ainda não disponível.' : '🎬 Vídeo em breve'}</span>}
             </div>
 
             <div style={{ display: 'flex', gap: 22, borderBottom: `1px solid ${cores.borda}`, marginTop: 20 }}>
@@ -177,30 +189,31 @@ export default function Mentoria() {
             </div>
 
             {abaConteudo === 'informacoes' ? <div style={{ padding: '22px 2px' }}>
-              <p style={{ color: OURO, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', margin: '0 0 7px' }}>Aula da Mentoria</p>
+              <p style={{ color: ouroTema, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', margin: '0 0 7px' }}>Aula da Mentoria</p>
               <h2 style={{ margin: '0 0 8px', fontSize: '24px' }}>{aulaAtual.titulo}</h2>
               {aulaAtual.descricao && <p style={{ color: cores.tx2, fontSize: '14px', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>{aulaAtual.descricao}</p>}
-              <button onClick={alternarConclusao} style={{ ...botaoPrincipal, background: concluidas.has(String(aulaAtual.id)) ? '#17351F' : GRADIENTE, color: concluidas.has(String(aulaAtual.id)) ? '#4ADE80' : '#0A0A0A' }}>{concluidas.has(String(aulaAtual.id)) ? '✓ Aula concluída' : 'Marcar como concluída'}</button>
-            </div> : <section style={{ padding: '22px 2px' }}><h3>Comentários e dúvidas</h3><p style={{ color: cores.tx3, fontSize: 13 }}>Sua mensagem é privada e a resposta aparecerá aqui.</p><form onSubmit={publicarComentario}><textarea value={novoComentario} onChange={e => setNovoComentario(e.target.value)} maxLength={1000} placeholder="Escreva sua dúvida..." style={{ width:'100%',minHeight:95,boxSizing:'border-box',background:cores.card2,color:cores.tx,border:`1px solid ${cores.borda2}`,borderRadius:10,padding:12 }} /><button disabled={enviandoComentario} style={{...botaoPrincipal,marginTop:10}}>{enviandoComentario?'Enviando...':'Enviar comentário'}</button></form><div style={{display:'grid',gap:10,marginTop:18}}>{comentarios.map(c=><article key={c.id} style={{background:cores.card,border:`1px solid ${cores.borda}`,borderRadius:10,padding:13}}><p style={{margin:0,color:cores.tx}}>{c.body}</p>{(c.respostas||[]).map(r=><div key={r.id} style={{borderLeft:`2px solid ${OURO}`,paddingLeft:10,marginTop:12}}><strong style={{color:OURO,fontSize:12}}>Resposta da Suzana</strong><p>{r.body}</p></div>)}</article>)}</div></section>}
+              <button onClick={alternarConclusao} style={{ ...botaoPrincipalTema, background: concluidas.has(String(aulaAtual.id)) ? '#17351F' : fundoAcao, color: concluidas.has(String(aulaAtual.id)) ? '#4ADE80' : '#0A0A0A' }}>{concluidas.has(String(aulaAtual.id)) ? '✓ Aula concluída' : 'Marcar como concluída'}</button>
+            </div> : <section style={{ padding: '22px 2px' }}><h3>Comentários e dúvidas</h3><p style={{ color: cores.tx3, fontSize: 13 }}>Sua mensagem é privada e a resposta aparecerá aqui.</p><form onSubmit={publicarComentario}><textarea value={novoComentario} onChange={e => setNovoComentario(e.target.value)} maxLength={1000} placeholder="Escreva sua dúvida..." style={{ width:'100%',minHeight:95,boxSizing:'border-box',background:cores.card2,color:cores.tx,border:`1px solid ${cores.borda2}`,borderRadius:10,padding:12 }} /><button disabled={enviandoComentario} style={{...botaoPrincipalTema,marginTop:10}}>{enviandoComentario?'Enviando...':'Enviar comentário'}</button></form><div style={{display:'grid',gap:10,marginTop:18}}>{comentarios.map(c=><article key={c.id} style={{background:cores.card,border:`1px solid ${cores.borda}`,borderRadius:10,padding:13}}><p style={{margin:0,color:cores.tx}}>{c.body}</p>{(c.respostas||[]).map(r=><div key={r.id} style={{borderLeft:`2px solid ${ouroTema}`,paddingLeft:10,marginTop:12}}><strong style={{color:ouroTema,fontSize:12}}>Resposta da Suzana</strong><p>{r.body}</p></div>)}</article>)}</div></section>}
             {materiaisAula.length > 0 && <section style={{ borderTop: `1px solid ${cores.borda}`, padding: '20px 2px' }}><h3>Materiais desta aula</h3>{materiaisAula.map(m => <button key={m.id} onClick={() => abrirMaterial(m)} style={{...botaoSecundarioTema,width:'100%',textAlign:'left',marginBottom:8}}>↗ {m.title}</button>)}</section>}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', marginTop: '18px', borderTop: '1px solid #292929', paddingTop: '20px' }}>
               <button disabled={indiceAtual <= 0} onClick={() => escolherAula(aulasPrograma[indiceAtual - 1].id)} style={{ ...botaoSecundarioTema, opacity: indiceAtual <= 0 ? .35 : 1 }}>← Aula anterior</button>
-              <button disabled={indiceAtual >= aulasPrograma.length - 1} onClick={() => escolherAula(aulasPrograma[indiceAtual + 1].id)} style={{ ...botaoPrincipal, opacity: indiceAtual >= aulasPrograma.length - 1 ? .35 : 1 }}>Próxima aula →</button>
+              <button disabled={indiceAtual >= aulasPrograma.length - 1} onClick={() => escolherAula(aulasPrograma[indiceAtual + 1].id)} style={{ ...botaoPrincipalTema, opacity: indiceAtual >= aulasPrograma.length - 1 ? .35 : 1 }}>Próxima aula →</button>
             </div>
           </> : <Estado texto="Nenhuma aula disponível na Mentoria." />}
         </main>
 
         <aside style={{ borderLeft: `1px solid ${cores.borda}`, padding: '22px 16px', background: cores.lateral }}>
-          <div style={{ height: '6px', background: cores.card2, borderRadius: 99, overflow: 'hidden', marginBottom: '22px' }}><div style={{ width: `${percentual}%`, height: '100%', background: GRADIENTE }} /></div>
+          <div style={{ height: '6px', background: cores.card2, borderRadius: 99, overflow: 'hidden', marginBottom: '22px' }}><div style={{ width: `${percentual}%`, height: '100%', background: fundoAcao }} /></div>
           <div style={{ border: `1px solid ${cores.borda}`, borderRadius: '12px', overflow: 'hidden' }}>
             <div style={{ width: '100%', padding: '13px', background: cores.card2, color: cores.tx, fontWeight: 800 }}>▾ Mentoria {programa.toUpperCase()} <span style={{ color: cores.tx3, fontWeight: 500 }}>· {aulasPrograma.length}</span></div>
-            {aulasPrograma.map((aula, i) => <button key={aula.id} onClick={() => escolherAula(aula.id)} style={{ width: '100%', padding: '12px 13px', border: 0, borderTop: `1px solid ${cores.borda}`, background: aulaAtual?.id === aula.id ? cores.ativo : cores.card, color: aulaAtual?.id === aula.id ? OURO : cores.tx2, textAlign: 'left', cursor: 'pointer', display: 'flex', gap: '9px' }}><span>{concluidas.has(String(aula.id)) ? '✓' : aula.ordem || i + 1}</span><span>{aula.titulo}</span></button>)}
+            {aulasPrograma.map((aula, i) => <button key={aula.id} onClick={() => escolherAula(aula.id)} style={{ width: '100%', padding: '12px 13px', border: 0, borderTop: `1px solid ${cores.borda}`, background: aulaAtual?.id === aula.id ? cores.ativo : cores.card, color: aulaAtual?.id === aula.id ? ouroTema : cores.tx2, textAlign: 'left', cursor: 'pointer', display: 'flex', gap: '9px' }}><span>{concluidas.has(String(aula.id)) ? '✓' : aula.ordem || i + 1}</span><span>{aula.titulo}</span></button>)}
           </div>
         </aside>
       </div>}
-      <style jsx global>{`.mentoria-hub{max-width:1100px;margin:0 auto;padding:46px 24px}.mentoria-intro p{margin:0;color:${OURO};font-size:11px;font-weight:900;letter-spacing:.12em}.mentoria-intro h2{font-family:Georgia,serif;font-size:32px;margin:8px 0}.mentoria-intro span{color:${cores.tx2}}.mentoria-capas{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,280px));gap:20px;margin-top:28px}.mentoria-capa{padding:0;background:${cores.card};border:1px solid ${cores.borda};border-radius:15px;overflow:hidden;color:${cores.tx};text-align:left;cursor:pointer;transition:.2s}.mentoria-capa:hover{transform:translateY(-4px);border-color:${OURO}}.mentoria-capa-arte{aspect-ratio:2/3;padding:24px;position:relative;display:flex;flex-direction:column;justify-content:flex-end;background:radial-gradient(circle at 75% 20%,#735c17 0,transparent 28%),linear-gradient(145deg,#050505 38%,#2c240b 70%,#050505);overflow:hidden}.mentoria-capa-cvm .mentoria-capa-arte{background:radial-gradient(circle at 75% 20%,#6a2444 0,transparent 28%),linear-gradient(145deg,#050505 38%,#321222 70%,#050505)}.mentoria-capa-arte:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(125deg,transparent 0 26px,rgba(212,175,55,.11) 27px 28px)}.mentoria-capa-arte small,.mentoria-capa-arte strong,.mentoria-capa-arte span{position:relative;z-index:1}.mentoria-capa-arte small{color:${OURO};font-weight:900;letter-spacing:.13em}.mentoria-capa-arte strong{font-family:Georgia,serif;font-size:38px;line-height:.95;margin:13px 0}.mentoria-capa-arte span{font-size:10px;color:#bbb}.mentoria-capa-arte b{position:absolute;right:18px;top:18px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.7);border:1px solid #777}.mentoria-capa-info{padding:15px;display:flex;flex-direction:column;gap:5px}.mentoria-capa-info span{font-size:12px;color:${cores.tx2}}@media (max-width:800px){.mentoria-layout{grid-template-columns:1fr!important}.mentoria-layout aside{border-left:0!important;border-top:1px solid ${cores.borda}!important}.mentoria-layout main{padding:18px!important}.mentoria-hub{padding:28px 18px}.mentoria-capas{grid-template-columns:repeat(2,minmax(0,1fr))}.mentoria-capa-arte{padding:15px}.mentoria-capa-arte strong{font-size:27px}}@media (max-width:520px){header strong{font-size:10px!important}.mentoria-capas{grid-template-columns:1fr}.mentoria-capa{max-width:280px}}`}</style>
+      <style jsx global>{`.mentoria-hub{max-width:1100px;margin:0 auto;padding:46px 24px}.mentoria-intro p{margin:0;color:${ouroTema};font-size:11px;font-weight:900;letter-spacing:.12em}.mentoria-intro h2{font-family:Georgia,serif;font-size:32px;margin:8px 0}.mentoria-intro span{color:${cores.tx2}}.mentoria-capas{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,280px));gap:20px;margin-top:28px}.mentoria-capa{padding:0;background:${cores.card};border:1px solid ${cores.borda};border-radius:15px;overflow:hidden;color:${cores.tx};text-align:left;cursor:pointer;transition:.2s}.mentoria-capa:hover{transform:translateY(-4px);border-color:${ouroTema}}.mentoria-capa-arte{aspect-ratio:2/3;padding:24px;position:relative;display:flex;flex-direction:column;justify-content:flex-end;background:radial-gradient(circle at 75% 20%,#735c17 0,transparent 28%),linear-gradient(145deg,#050505 38%,#2c240b 70%,#050505);overflow:hidden}.mentoria-capa-cvm .mentoria-capa-arte{background:radial-gradient(circle at 75% 20%,#6a2444 0,transparent 28%),linear-gradient(145deg,#050505 38%,#321222 70%,#050505)}.mentoria-capa-arte:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(125deg,transparent 0 26px,rgba(212,175,55,.11) 27px 28px)}.mentoria-capa-arte small,.mentoria-capa-arte strong,.mentoria-capa-arte span{position:relative;z-index:1}.mentoria-capa-arte small{color:${ouroTema};font-weight:900;letter-spacing:.13em}.mentoria-capa-arte strong{font-family:Georgia,serif;font-size:38px;line-height:.95;margin:13px 0}.mentoria-capa-arte span{font-size:10px;color:#bbb}.mentoria-capa-arte b{position:absolute;right:18px;top:18px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.7);border:1px solid #777}.mentoria-capa-info{padding:15px;display:flex;flex-direction:column;gap:5px}.mentoria-capa-info span{font-size:12px;color:${cores.tx2}}@media (max-width:800px){.mentoria-layout{grid-template-columns:1fr!important}.mentoria-layout aside{border-left:0!important;border-top:1px solid ${cores.borda}!important}.mentoria-layout main{padding:18px!important}.mentoria-hub{padding:28px 18px}.mentoria-capas{grid-template-columns:repeat(2,minmax(0,1fr))}.mentoria-capa-arte{padding:15px}.mentoria-capa-arte strong{font-size:27px}}@media (max-width:520px){.mentoria-page > header strong{font-size:10px!important}.mentoria-capas{grid-template-columns:1fr}.mentoria-capa{max-width:280px}}`}</style>
     </div>
+    </LinkedPanelFrame>
   )
 }
 
@@ -209,6 +222,6 @@ const botaoPrincipal = { background: GRADIENTE, color: '#0A0A0A', border: 0, bor
 const abaStyle = ativa => ({ background: 'transparent', color: ativa ? OURO : '#777', border: 0, borderBottom: ativa ? `2px solid ${OURO}` : '2px solid transparent', padding: '0 0 10px', fontWeight: 800, cursor: 'pointer' })
 
 function Estado({ texto, botao }) {
-  const claro = typeof window !== 'undefined' && window.localStorage.getItem('rotina-tema') !== 'escuro'
+  const claro = useLegacyPanelTheme() === 'claro'
   return <div style={{ minHeight: '100vh', background: claro ? '#F7F6F2' : '#0A0A0A', color: claro ? '#6A6A62' : '#AAA', display: 'grid', placeItems: 'center', textAlign: 'center', padding: 20 }}><div><p>{texto}</p>{botao && <button onClick={botao} style={botaoPrincipal}>Voltar aos conteúdos</button>}</div></div>
 }

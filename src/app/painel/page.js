@@ -1,11 +1,13 @@
 'use client'
-import { useState, useEffect, useSyncExternalStore } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import HomeDashboard from './HomeDashboard'
 import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation, mobileAccessItems } from './MobilePanel'
 import ProtocolAccess from './ProtocolAccess'
+import { PanelEmpty, PanelSectionHeader } from './PanelSection'
+import { painelCores, usePanelTheme } from './panel-theme'
 import { registerContentAccess } from '@/lib/contentAccess'
 import CampaignJourney from './CampaignJourney'
 import InteractiveCalendar from './InteractiveCalendar'
@@ -17,6 +19,7 @@ import NotificationPreference from './NotificationPreference'
 import TutorialVideoPlayer from '@/app/components/TutorialVideoPlayer'
 import './premium.css'
 import './mobile-panel.css'
+import './panel-sections.css'
 
 const BonusArea = dynamic(() => import('./BonusArea'))
 const CursosArea = dynamic(() => import('./CursosArea'), {
@@ -48,36 +51,24 @@ const BANNERS_PADRAO = [
   { tag: '🔥 Oferta', titulo: 'Mentoria mensal ao vivo', texto: 'Não perca a próxima mentoria gravada.' },
 ]
 
-const MEDIA_TEMA_ESCURO = '(prefers-color-scheme: dark)'
-const CHAVE_TEMA_MOBILE = 'rotina-tema-mobile'
-const CORES_MOBILE = {
-  claro: { bg: '#F7F5EE', card: '#FCFAF5', card2: '#EFE9DC', borda: '#DED7C8', tx: '#1B1915', tx2: '#615B50', tx3: '#615B50' },
-  escuro: { bg: '#11110F', card: '#191815', card2: '#272217', borda: '#39352D', tx: '#F5F0E4', tx2: '#C0B8A8', tx3: '#C0B8A8' },
+const PAINEL_SECOES = {
+  conteudos: { titulo: 'Acesse seus materiais', descricao: 'Cursos, campanhas e calendários do seu plano.' },
+  rotina: { titulo: 'Minha rotina', descricao: 'Escolha o dia e marque o que já fez na loja.' },
+  precificacao: { titulo: 'Calculadora de lucro', descricao: 'Calcule o preço da peça e veja quanto sobra em cada venda.' },
+  vendas: { titulo: 'Vendas e metas', descricao: 'Acompanhe o mês e registre as vendas da equipe.' },
+  campanhas: { titulo: 'Campanhas de venda', descricao: 'Escolha o mês e acompanhe as ações da campanha.' },
+  calendario: { titulo: 'Calendário de conteúdo', descricao: 'Abra o dia para ver o que postar e marcar o que já saiu.' },
+  cursos: { titulo: 'Meus cursos', descricao: 'Retome uma aula ou escolha o que estudar.' },
+  bonus: { titulo: 'Bônus', descricao: 'Materiais complementares para consultar no app.' },
+  ajuda: { titulo: 'Como podemos ajudar?' },
+  suporte: { titulo: 'Suporte' },
+  assistente: { titulo: 'Assistente virtual', descricao: 'Tire dúvidas sobre os materiais e o método da Suzana.' },
+  dados: { titulo: 'Meus dados' },
+  mais: { titulo: 'Conta e ferramentas' },
+  acessos: { titulo: 'Seus acessos' },
 }
 
-function lerTemaMobile() {
-  if (typeof window === 'undefined') return 'automatico'
-  try {
-    const salvo = window.localStorage.getItem(CHAVE_TEMA_MOBILE)
-    return salvo === 'claro' || salvo === 'escuro' ? salvo : 'automatico'
-  } catch {
-    return 'automatico'
-  }
-}
-
-function observarTemaDoCelular(callback) {
-  const media = window.matchMedia(MEDIA_TEMA_ESCURO)
-  media.addEventListener('change', callback)
-  return () => media.removeEventListener('change', callback)
-}
-
-function lerTemaDoCelular() {
-  return window.matchMedia(MEDIA_TEMA_ESCURO).matches ? 'escuro' : 'claro'
-}
-
-function temaInicialDoCelular() {
-  return 'claro'
-}
+const SECOES_COM_VOLTA = new Set(['rotina', 'precificacao', 'campanhas', 'calendario', 'cursos', 'bonus', 'suporte', 'assistente'])
 
 function SectionLoading({ label = 'Carregando...' }) {
   return (
@@ -184,8 +175,7 @@ export default function Painel() {
   const [menuMobile, setMenuMobile] = useState(false)
   const [mobilePreview, setMobilePreview] = useState(false)
   const [mobileDrawer, setMobileDrawer] = useState(null)
-  const [temaMobile, setTemaMobile] = useState(lerTemaMobile)
-  const temaDoCelular = useSyncExternalStore(observarTemaDoCelular, lerTemaDoCelular, temaInicialDoCelular)
+  const { preferencia: temaMobile, tema: temaResolvido, alterarTema: alterarTemaMobile } = usePanelTheme()
   const [bannerAtual, setBannerAtual] = useState(0)
   const [banners, setBanners] = useState([])
   const [termosPendentes, setTermosPendentes] = useState(null)
@@ -244,25 +234,15 @@ export default function Painel() {
     window.localStorage.setItem('rotina-tema', novoTema)
   }
 
-  function alterarTemaMobile(novoTema) {
-    setTemaMobile(novoTema)
-    try {
-      window.localStorage.setItem(CHAVE_TEMA_MOBILE, novoTema)
-    } catch {
-      // A escolha ainda vale nesta sessão se o navegador bloquear o armazenamento.
-    }
-  }
-
-  const temaResolvido = temaMobile === 'automatico' ? temaDoCelular : temaMobile
   const temaPainel = mobilePreview ? temaResolvido : tema
   const cores = mobilePreview
-    ? CORES_MOBILE[temaPainel]
+    ? painelCores
     : temaPainel === 'escuro'
     ? { bg: '#0A0A0A', card: '#111111', card2: '#1A1A1A', borda: '#2A2A2A', tx: '#FFFFFF', tx2: '#888888', tx3: '#555555' }
     : { bg: '#F7F6F2', card: '#FFFFFF', card2: '#F0EFEA', borda: '#E2E0D8', tx: '#1A1A18', tx2: '#6A6A62', tx3: '#A0A098' }
   const temAcessoPremium = ['implementacao', 'mentoria'].includes(tipoAcesso)
-  const ouro = mobilePreview ? (temaPainel === 'claro' ? '#825E27' : '#E0BA75') : '#D4AF37'
-  const ouroGrad = mobilePreview ? (temaPainel === 'claro' ? '#E9D8B1' : '#E6CC96') : 'linear-gradient(135deg, #D4AF37, #F5D76E)'
+  const ouro = mobilePreview ? 'var(--mobile-accent)' : '#D4AF37'
+  const ouroGrad = mobilePreview ? 'var(--mobile-fill)' : 'linear-gradient(135deg, #D4AF37, #F5D76E)'
   const bannersLegados = banners.length ? banners : BANNERS_PADRAO
   const totalBannersLegados = bannersLegados.length
 
@@ -346,7 +326,12 @@ export default function Painel() {
           if (session.user.email !== ADMIN_EMAIL) setAcesso(verificarAcesso(perfil))
         }
 
-        setMobilePreview(dados.acessos?.mobile_visual_preview === true)
+        const preview = dados.acessos?.mobile_visual_preview === true
+        setMobilePreview(preview)
+        if (preview) {
+          const destino = new URLSearchParams(window.location.search).get('secao')
+          if (['dados', 'ajuda', 'cursos'].includes(destino)) setSecao(destino)
+        }
         setMentoriaLiberada(dados.mentoria?.liberado === true)
         setAulas(dados.mentoria?.aulas || [])
         setCursosLiberados(dados.acessos?.has_courses === true)
@@ -610,6 +595,14 @@ export default function Painel() {
 
   const tituloSecao = [...menu, ...menuMobileDrawer].find(m => m.id === secao)?.label || (secao === 'bonus' ? 'Bônus' : secao === 'dados' ? 'Meus Dados' : secao === 'precificacao' ? 'Precificação e Lucro' : '')
 
+  const secaoEditorial = mobilePreview ? PAINEL_SECOES[secao] : null
+  function voltarSecao() {
+    if (secao === 'cursos') return irPara(origemCursos)
+    if (secao === 'suporte' || secao === 'assistente') return irPara('ajuda')
+    if (secao === 'bonus') return irPara('inicio')
+    irPara('conteudos')
+  }
+
   return (
     <div className={`premium-painel tema-${temaPainel}${mobilePreview ? ' rotina-mobile-visual' : ''}`} style={{ display: 'flex', minHeight: '100vh', background: cores.bg, color: cores.tx, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', transition: 'background .2s, color .2s' }}>
 
@@ -647,10 +640,9 @@ export default function Painel() {
 
         {mobilePreview ? (
           <MobilePanelHeader
-            tituloSecao={tituloSecao}
             onSelect={abrirNoMobile}
             tema={temaPainel}
-            navegacao={<MobilePanelNavigation secao={mobileDrawer || secao} onSelect={abrirNoMobile} rotinaLiberada={rotinaLiberada} precificacaoLiberada={precificacaoLiberada} />}
+            navegacao={<MobilePanelNavigation secao={mobileDrawer === 'menu' ? 'menu' : secao} onSelect={abrirNoMobile} rotinaLiberada={rotinaLiberada} precificacaoLiberada={precificacaoLiberada} />}
           >
             <NotificationCenter cores={cores} ouro={ouro} onNavigate={irPara} />
           </MobilePanelHeader>
@@ -668,7 +660,7 @@ export default function Painel() {
           </div>
         </header>}
 
-        <main style={{ flex: 1, overflowY: 'auto', paddingBottom: '80px' }}>
+        <main className={mobilePreview ? 'rotina-panel-main' : undefined} style={{ flex: 1, overflowY: 'auto', paddingBottom: '80px' }}>
 
           {/* ─── INÍCIO ─── */}
           {secao === 'inicio' && (
@@ -708,12 +700,16 @@ export default function Painel() {
 
           {/* ─── conteúdo interno (com padding) ─── */}
           {secao !== 'inicio' && (
-            <div style={{ padding: '20px 18px' }}>
+            <div className={mobilePreview ? 'rotina-panel-section' : undefined} data-secao={mobilePreview ? secao : undefined} style={mobilePreview ? undefined : { padding: '20px 18px' }}>
+              {secaoEditorial && <PanelSectionHeader {...secaoEditorial}
+                onBack={SECOES_COM_VOLTA.has(secao) ? voltarSecao : undefined}
+                textoVoltar={secao === 'bonus' || (secao === 'cursos' && origemCursos === 'inicio') ? 'Voltar para Hoje' : secao === 'suporte' || secao === 'assistente' ? 'Voltar à ajuda' : undefined}
+              />}
 
               {/* TODOS OS ACESSOS — conteúdo completo em cascata no desktop */}
               {secao === 'acessos' && (
                 <div className="premium-hub premium-mobile-all-access premium-access-cascade">
-                  <div className="premium-hub-heading"><p>SEUS ACESSOS</p><h2>Tudo o que está liberado</h2><span>Role a página para acessar todos os conteúdos disponíveis no seu plano.</span></div>
+                  <div className="premium-hub-heading" hidden={mobilePreview}><p>SEUS ACESSOS</p><h2>Tudo o que está liberado</h2><span>Role a página para acessar todos os conteúdos disponíveis no seu plano.</span></div>
 
                   <BlocoCascata titulo="Calendário" subtitulo="Planejamento mensal de conteúdo" cores={cores} ouro={ouro}>
                     {calendario.length ? calendario.map(item => <ItemCascata key={item.id} titulo={item.titulo} descricao={item.descricao || rotuloMesCompleto(item.mes_ano)} url={item.arquivo_url} textoLink="Visualizar calendário" onDownload={() => baixarPdf(item)} cores={cores} ouroGrad={ouroGrad} />) : <VazioCascata texto="Nenhum calendário disponível." cores={cores} />}
@@ -750,15 +746,15 @@ export default function Painel() {
               {secao === 'conteudos' && (
                 <div className="premium-hub">
                   <ProtocolAccess protocols={protocolos} cores={cores} />
-                  <div className="premium-hub-heading"><p>CONTEÚDOS LIBERADOS</p><h2>Acesse seus materiais</h2><span>Cursos, campanhas, calendários e mentorias em um só lugar.</span></div>
+                  <div className="premium-hub-heading" hidden={mobilePreview}><p>CONTEÚDOS LIBERADOS</p><h2>Acesse seus materiais</h2><span>Cursos, campanhas, calendários e mentorias em um só lugar.</span></div>
                   <div className="premium-hub-grid">
-                    {trafegoLiberado && <CardAcesso cores={cores} icone="content" titulo="Meus relatórios de tráfego" sub="Anúncios e resultados da sua loja" onClick={() => router.push('/trafego')} destaque ouroGrad={ouroGrad} />}
-                    {campanhasLiberadas && <CardAcesso cores={cores} icone="quickCampaigns" titulo="Campanhas" sub="Vendas prontas" onClick={() => irPara('campanhas')} destaque ouroGrad={ouroGrad} />}
-                    {calendarioLiberado && <CardAcesso cores={cores} icone="quickCalendar" titulo="Calendário" sub="Conteúdo do mês" onClick={() => irPara('calendario')} />}
-                    {precificacaoLiberada && <CardAcesso cores={cores} icone="content" titulo="Precificação e Lucro" sub="Preço, margem e descontos" onClick={() => irPara('precificacao')} />}
-                    {cursosLiberados && <CardAcesso cores={cores} icone="quickCourses" titulo="Meus Cursos" sub="Aulas dos seus cursos" onClick={() => irPara('cursos')} />}
-                    <CardAcesso cores={cores} icone="content" titulo="Bônus" sub="Seus PDFs de bônus" onClick={() => irPara('bonus')} />
-                    {mentoriaLiberada && <CardAcesso cores={cores} icone="quickCourses" titulo="Mentorias" sub="Aulas gravadas" onClick={() => irPara('mentoria')} />}
+                    {trafegoLiberado && <CardAcesso editorial={mobilePreview} cores={cores} icone="content" titulo="Meus relatórios de tráfego" sub="Anúncios e resultados da sua loja" onClick={() => irPara('trafego')} destaque ouroGrad={ouroGrad} />}
+                    {campanhasLiberadas && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCampaigns" titulo="Campanhas" sub="Vendas prontas" onClick={() => irPara('campanhas')} destaque ouroGrad={ouroGrad} />}
+                    {calendarioLiberado && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCalendar" titulo="Calendário" sub="Conteúdo do mês" onClick={() => irPara('calendario')} />}
+                    {precificacaoLiberada && <CardAcesso editorial={mobilePreview} cores={cores} icone="content" titulo="Precificação e Lucro" sub="Preço, margem e descontos" onClick={() => irPara('precificacao')} />}
+                    {cursosLiberados && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCourses" titulo="Meus Cursos" sub="Aulas dos seus cursos" onClick={() => irPara('cursos')} />}
+                    <CardAcesso editorial={mobilePreview} cores={cores} icone="content" titulo="Bônus" sub="Seus PDFs de bônus" onClick={() => irPara('bonus')} />
+                    {mentoriaLiberada && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCourses" titulo="Mentorias" sub="Aulas gravadas" onClick={() => irPara('mentoria')} />}
                   </div>
                 </div>
               )}
@@ -766,10 +762,10 @@ export default function Painel() {
               {/* SUPORTE — navegação mobile */}
               {secao === 'ajuda' && (
                 <div className="premium-hub premium-mobile-support">
-                  <div className="premium-hub-heading"><p>AJUDA E ATENDIMENTO</p><h2>{assistenteLiberado ? 'Suporte e Assistente Virtual' : 'Suporte'}</h2><span>{assistenteLiberado ? 'Escolha como você quer receber ajuda.' : 'Envie sua dúvida e acompanhe a resposta por aqui.'}</span></div>
+                  <div className="premium-hub-heading" hidden={mobilePreview}><p>AJUDA E ATENDIMENTO</p><h2>{assistenteLiberado ? 'Suporte e Assistente Virtual' : 'Suporte'}</h2><span>{assistenteLiberado ? 'Escolha como você quer receber ajuda.' : 'Envie sua dúvida e acompanhe a resposta por aqui.'}</span></div>
                   <div className="premium-hub-grid">
-                    <CardAcesso cores={cores} icone="support" titulo="Suporte" sub="Chamados e atendimento" onClick={() => irPara('suporte')} destaque ouroGrad={ouroGrad} />
-                    {assistenteLiberado && <CardAcesso cores={cores} icone="quickAssistant" titulo="Assistente Virtual" sub="Orientação rápida com IA" onClick={() => irPara('assistente')} />}
+                    <CardAcesso editorial={mobilePreview} cores={cores} icone="support" titulo="Suporte" sub="Chamados e atendimento" onClick={() => irPara('suporte')} destaque ouroGrad={ouroGrad} />
+                    {assistenteLiberado && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickAssistant" titulo="Assistente Virtual" sub="Orientação rápida com IA" onClick={() => irPara('assistente')} />}
                   </div>
                 </div>
               )}
@@ -777,12 +773,12 @@ export default function Painel() {
               {/* MAIS — mantido no desktop */}
               {secao === 'mais' && (
                 <div className="premium-hub">
-                  <div className="premium-hub-heading"><p>CONTA E FERRAMENTAS</p><h2>Mais opções</h2><span>Atendimento, configurações e ferramentas da sua loja.</span></div>
+                  <div className="premium-hub-heading" hidden={mobilePreview}><p>CONTA E FERRAMENTAS</p><h2>Mais opções</h2><span>Atendimento, configurações e ferramentas da sua loja.</span></div>
                   <div className="premium-hub-grid">
-                    {precificacaoLiberada && <CardAcesso cores={cores} icone="content" titulo="Precificação e Lucro" sub="Preço, margem e descontos" onClick={() => irPara('precificacao')} destaque ouroGrad={ouroGrad} />}
-                    {assistenteLiberado && <CardAcesso cores={cores} icone="quickAssistant" titulo="Assistente Virtual" sub="Orientação com IA" onClick={() => irPara('assistente')} />}
-                    <CardAcesso cores={cores} icone="support" titulo="Suporte" sub="Chamados e atendimento" onClick={() => irPara('suporte')} />
-                    <CardAcesso cores={cores} icone="profile" titulo="Meus Dados" sub="Informações da conta" onClick={() => irPara('dados')} />
+                    {precificacaoLiberada && <CardAcesso editorial={mobilePreview} cores={cores} icone="content" titulo="Precificação e Lucro" sub="Preço, margem e descontos" onClick={() => irPara('precificacao')} destaque ouroGrad={ouroGrad} />}
+                    {assistenteLiberado && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickAssistant" titulo="Assistente Virtual" sub="Orientação com IA" onClick={() => irPara('assistente')} />}
+                    <CardAcesso editorial={mobilePreview} cores={cores} icone="support" titulo="Suporte" sub="Chamados e atendimento" onClick={() => irPara('suporte')} />
+                    <CardAcesso editorial={mobilePreview} cores={cores} icone="profile" titulo="Meus Dados" sub="Informações da conta" onClick={() => irPara('dados')} />
                   </div>
                 </div>
               )}
@@ -791,7 +787,7 @@ export default function Painel() {
               {secao === 'dados' && (
                 <div style={{ maxWidth: '500px', margin: '0 auto' }}>
                   <div style={{ background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '14px', padding: '20px' }}>
-                    <h2 style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 16px', color: cores.tx }}>👤 Meus Dados</h2>
+                    {!mobilePreview && <h2 style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 16px', color: cores.tx }}>👤 Meus Dados</h2>}
                     <Campo label="Nome" valor={nome || '—'} onChange={() => {}} placeholder="" cores={cores} ouro={ouro} disabled />
                     <Campo label="E-mail" valor={usuario?.email || ''} onChange={() => {}} placeholder="" cores={cores} ouro={ouro} disabled />
                     <Campo label="WhatsApp" valor={whatsapp || '—'} onChange={() => {}} placeholder="" cores={cores} ouro={ouro} disabled />
@@ -806,15 +802,15 @@ export default function Painel() {
                     </div>
                     <NotificationPreference cores={cores} ouro={ouro} ouroGrad={ouroGrad} />
                     <p style={{ fontSize: '12px', color: cores.tx3, margin: '10px 0 0', textAlign: 'center', lineHeight: 1.5 }}>
-                      Seus dados cadastrais são gerenciados pela administração. Para alterá-los, fale com o suporte. 💬
+                      Seus dados cadastrais são gerenciados pela administração. Para alterá-los, fale com o suporte.{!mobilePreview && ' 💬'}
                     </p>
                   </div>
                 </div>
               )}
 
               {/* MENTORIA / AULAS */}
-              {secao === 'bonus' && <BonusArea cores={cores} ouro={ouro} onBack={() => setSecao('inicio')} />}
-              {secao === 'cursos' && <CursosArea cores={cores} ouro={ouro} ouroGrad={ouroGrad} authenticatedUser={usuario} onBack={() => setSecao(origemCursos)} />}
+              {secao === 'bonus' && <BonusArea editorial={mobilePreview} cores={cores} ouro={ouro} onBack={() => setSecao('inicio')} />}
+              {secao === 'cursos' && <CursosArea editorial={mobilePreview} cores={cores} ouro={ouro} ouroGrad={ouroGrad} authenticatedUser={usuario} onBack={() => setSecao(origemCursos)} />}
 
               {secao === 'mentoria' && (
                 <div style={{ maxWidth: '720px', margin: '0 auto' }}>
@@ -855,8 +851,8 @@ export default function Painel() {
 
               {secao === 'precificacao' && (
                 precificacaoLiberada ? <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
-                  <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />
-                  <VideoEmBreve cores={cores} ouro={ouro} titulo={videosExplicativos.pricing?.title || 'Como usar a calculadora de precificação'} videoUrl={videosExplicativos.pricing?.video_url} coverUrl={videosExplicativos.pricing?.cover_image_url} />
+                  {!mobilePreview && <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />}
+                  <VideoEmBreve editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.pricing?.title || 'Como usar a calculadora de precificação'} videoUrl={videosExplicativos.pricing?.video_url} coverUrl={videosExplicativos.pricing?.cover_image_url} />
                   <PricingCenter userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} />
                 </div> : <AcessoBloqueado titulo="Precificação e Lucro" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />
               )}
@@ -866,20 +862,20 @@ export default function Painel() {
               {/* SUPORTE */}
               {secao === 'suporte' && (
                 <div style={{ maxWidth: '720px', margin: '0 auto' }}>
-                  <SupportCenter cores={cores} ouro={ouro} ouroGrad={ouroGrad} whatsapp={WHATSAPP} />
+                  <SupportCenter editorial={mobilePreview} cores={cores} ouro={ouro} ouroGrad={ouroGrad} whatsapp={WHATSAPP} />
                 </div>
               )}
 
               {/* ASSISTENTE VIRTUAL */}
               {secao === 'assistente' && assistenteLiberado && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-                  <VirtualAssistant cores={cores} ouro={ouro} ouroGrad={ouroGrad} onOpenSupport={() => irPara('suporte')} onNavigate={irPara} />
+                  <VirtualAssistant editorial={mobilePreview} cores={cores} ouro={ouro} ouroGrad={ouroGrad} onOpenSupport={() => irPara('suporte')} onNavigate={irPara} />
                 </div>
               )}
 
               {/* VENDAS E METAS */}
               {secao === 'vendas' && (
-                metasLiberadas ? <div style={{ maxWidth: '980px', margin: '0 auto' }}><VideoEmBreve cores={cores} ouro={ouro} titulo={videosExplicativos.team_goals?.title || 'Como usar a calculadora de metas'} videoUrl={videosExplicativos.team_goals?.video_url} coverUrl={videosExplicativos.team_goals?.cover_image_url} /><SalesCenter cores={cores} ouro={ouro} ouroGrad={ouroGrad} initialTab={vendasAbaInicial} rotinaSemanal={rotinaSemanal} onOpenRoutine={() => irPara('rotina')} /></div> : <AcessoBloqueado titulo="Calculadora de Metas" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />
+                metasLiberadas ? <div style={{ maxWidth: '980px', margin: '0 auto' }}><VideoEmBreve editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.team_goals?.title || 'Como usar a calculadora de metas'} videoUrl={videosExplicativos.team_goals?.video_url} coverUrl={videosExplicativos.team_goals?.cover_image_url} /><SalesCenter cores={cores} ouro={ouro} ouroGrad={ouroGrad} initialTab={vendasAbaInicial} rotinaSemanal={rotinaSemanal} onOpenRoutine={() => irPara('rotina')} /></div> : <AcessoBloqueado titulo="Calculadora de Metas" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />
               )}
 
               {secao === 'metas-bloqueadas' && <AcessoBloqueado titulo="Calculadora de Metas" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />}
@@ -889,17 +885,17 @@ export default function Painel() {
               {/* CAMPANHAS DE VENDA (PDFs por mês) */}
               {secao === 'campanhas' && campanhasLiberadas && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-                  <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />
-                  <VideoEmBreve cores={cores} ouro={ouro} titulo={videosExplicativos.campaigns?.title || 'Como usar a campanha do mês'} videoUrl={videosExplicativos.campaigns?.video_url} coverUrl={videosExplicativos.campaigns?.cover_image_url} />
-                  <div style={{ position: 'relative', overflow: 'hidden', background: tema === 'escuro' ? 'linear-gradient(135deg,#1b1608,#111 65%)' : 'linear-gradient(135deg,#fff4c7,#fff 70%)', border: `1px solid ${tema === 'escuro' ? '#554717' : '#ddc779'}`, borderRadius: '18px', padding: '23px', marginBottom: '18px' }}>
+                  {!mobilePreview && <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />}
+                  <VideoEmBreve editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.campaigns?.title || 'Como usar a campanha do mês'} videoUrl={videosExplicativos.campaigns?.video_url} coverUrl={videosExplicativos.campaigns?.cover_image_url} />
+                  {!mobilePreview && <div style={{ position: 'relative', overflow: 'hidden', background: tema === 'escuro' ? 'linear-gradient(135deg,#1b1608,#111 65%)' : 'linear-gradient(135deg,#fff4c7,#fff 70%)', border: `1px solid ${tema === 'escuro' ? '#554717' : '#ddc779'}`, borderRadius: '18px', padding: '23px', marginBottom: '18px' }}>
                     <div style={{ position: 'absolute', right: '-18px', top: '-22px', fontSize: '100px', opacity: .055 }}>🎯</div>
                     <p style={{ color: ouro, fontSize: '10px', fontWeight: 900, letterSpacing: '.13em', margin: '0 0 7px' }}>AÇÃO DO MÊS</p>
                     <h2 style={{ fontSize: '22px', fontWeight: 900, margin: '0 0 6px', color: cores.tx }}>Campanhas de Venda</h2>
                     <p style={{ fontSize: '13px', color: cores.tx2, margin: 0, lineHeight: 1.55, maxWidth: '520px' }}>Estratégias prontas para movimentar sua loja, ativar clientes e vender mais.</p>
-                  </div>
+                  </div>}
 
-                  {conteudosCarregando ? <SectionLoading label="Carregando campanhas..." /> : !campanhas.length ? <div style={{ textAlign: 'center', padding: '54px 20px', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', color: cores.tx3 }}><div style={{ fontSize: '42px', marginBottom: '10px' }}>🎯</div><strong style={{ color: cores.tx2 }}>A próxima campanha aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>Ainda não há material disponível.</p></div> : <>
-                    <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '1px 1px 7px', marginBottom: '12px' }}>{campanhas.map(item => <button key={item.mes_ano} onClick={() => setMesSelecionadoCamp(item.mes_ano)} style={{ flexShrink: 0, padding: '9px 15px', borderRadius: '9px', whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 800, cursor: 'pointer', border: mesSelecionadoCamp === item.mes_ano ? `1px solid ${ouro}` : `1px solid ${cores.borda}`, background: mesSelecionadoCamp === item.mes_ano ? (tema === 'escuro' ? '#2d270f' : '#fff5cf') : cores.card, color: mesSelecionadoCamp === item.mes_ano ? ouro : cores.tx2 }}>{rotuloMesCurto(item.mes_ano)}</button>)}</div>
+                  {conteudosCarregando ? <SectionLoading label="Carregando campanhas..." /> : !campanhas.length ? (mobilePreview ? <PanelEmpty icon="campaigns" title="Ainda não há campanha para este mês" /> : <div style={{ textAlign: 'center', padding: '54px 20px', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', color: cores.tx3 }}><div style={{ fontSize: '42px', marginBottom: '10px' }}>🎯</div><strong style={{ color: cores.tx2 }}>A próxima campanha aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>Ainda não há material disponível.</p></div>) : <>
+                    <div className="rotina-panel-months" style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '1px 1px 7px', marginBottom: '12px' }}>{campanhas.map(item => <button key={item.mes_ano} aria-pressed={mesSelecionadoCamp === item.mes_ano} onClick={() => setMesSelecionadoCamp(item.mes_ano)} style={{ flexShrink: 0, padding: '9px 15px', borderRadius: '9px', whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 800, cursor: 'pointer', border: mesSelecionadoCamp === item.mes_ano ? `1px solid ${ouro}` : `1px solid ${cores.borda}`, background: mesSelecionadoCamp === item.mes_ano ? (tema === 'escuro' ? '#2d270f' : '#fff5cf') : cores.card, color: mesSelecionadoCamp === item.mes_ano ? ouro : cores.tx2 }}>{rotuloMesCurto(item.mes_ano)}</button>)}</div>
                     {(() => {
                       const item = campanhas.find(c => c.mes_ano === mesSelecionadoCamp) || campanhas[0]
                       if (!item) return null
@@ -912,13 +908,13 @@ export default function Painel() {
               {/* CALENDÁRIO DE CONTEÚDO INTERATIVO */}
               {secao === 'calendario' && calendarioLiberado && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-                  <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />
-                  <VideoEmBreve cores={cores} ouro={ouro} titulo={videosExplicativos.calendar?.title || 'Como usar o calendário de postagens'} videoUrl={videosExplicativos.calendar?.video_url} coverUrl={videosExplicativos.calendar?.cover_image_url} />
-                  <div style={{ background: tema === 'escuro' ? 'linear-gradient(145deg,#17150f,#111)' : 'linear-gradient(145deg,#fffaf0,#fff)', border: `1px solid ${tema === 'escuro' ? '#4a4020' : '#ddc779'}`, borderRadius: '18px', padding: '22px', marginBottom: '18px' }}>
+                  {!mobilePreview && <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />}
+                  <VideoEmBreve editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.calendar?.title || 'Como usar o calendário de postagens'} videoUrl={videosExplicativos.calendar?.video_url} coverUrl={videosExplicativos.calendar?.cover_image_url} />
+                  {!mobilePreview && <div style={{ background: tema === 'escuro' ? 'linear-gradient(145deg,#17150f,#111)' : 'linear-gradient(145deg,#fffaf0,#fff)', border: `1px solid ${tema === 'escuro' ? '#4a4020' : '#ddc779'}`, borderRadius: '18px', padding: '22px', marginBottom: '18px' }}>
                     <p style={{ color: ouro, fontSize: '10px', fontWeight: 900, letterSpacing: '.13em', margin: '0 0 7px' }}>PLANEJAMENTO MENSAL</p>
                     <h2 style={{ fontSize: '22px', fontWeight: 900, margin: '0 0 6px', color: cores.tx }}>Calendário de Conteúdo</h2>
                     <p style={{ fontSize: '13px', color: cores.tx2, margin: 0, lineHeight: 1.55 }}>Abra cada data, execute a ação e acompanhe seu progresso durante o mês.</p>
-                  </div>
+                  </div>}
 
                   {conteudosCarregando ? <SectionLoading label="Carregando calendário..." /> : (() => {
                     const meses = [...new Set([
@@ -926,12 +922,12 @@ export default function Painel() {
                       ...pdfsCalendario.map(item => item.mes_ano),
                       ...acoesCalendario.map(item => item.planning_month || String(item.action_date).slice(0, 7)),
                     ])].filter(Boolean).sort().reverse()
-                    if (!meses.length) return <div style={{ textAlign: 'center', padding: '54px 20px', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', color: cores.tx3 }}><div style={{ fontSize: '42px', marginBottom: '10px' }}>📅</div><strong style={{ color: cores.tx2 }}>O próximo calendário aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>Ainda não há ações disponíveis.</p></div>
+                    if (!meses.length) return mobilePreview ? <PanelEmpty icon="calendar" title="Ainda não há ações no calendário" /> : <div style={{ textAlign: 'center', padding: '54px 20px', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', color: cores.tx3 }}><div style={{ fontSize: '42px', marginBottom: '10px' }}>📅</div><strong style={{ color: cores.tx2 }}>O próximo calendário aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>Ainda não há ações disponíveis.</p></div>
                     const mesAtivo = meses.includes(mesSelecionado) ? mesSelecionado : meses[0]
                     const itemPdf = calendario.find(item => item.mes_ano === mesAtivo)
                     const acoesDoMes = acoesCalendario.filter(item => (item.planning_month || String(item.action_date).slice(0, 7)) === mesAtivo)
                     return <>
-                      <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '1px 1px 7px', marginBottom: '12px' }}>{meses.map(mes => <button key={mes} onClick={() => setMesSelecionado(mes)} style={{ flexShrink: 0, padding: '9px 15px', borderRadius: '9px', whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 800, cursor: 'pointer', border: mesAtivo === mes ? `1px solid ${ouro}` : `1px solid ${cores.borda}`, background: mesAtivo === mes ? (tema === 'escuro' ? '#2d270f' : '#fff5cf') : cores.card, color: mesAtivo === mes ? ouro : cores.tx2 }}>{rotuloMesCurto(mes)}</button>)}</div>
+                      <div className="rotina-panel-months" style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '1px 1px 7px', marginBottom: '12px' }}>{meses.map(mes => <button key={mes} aria-pressed={mesAtivo === mes} onClick={() => setMesSelecionado(mes)} style={{ flexShrink: 0, padding: '9px 15px', borderRadius: '9px', whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 800, cursor: 'pointer', border: mesAtivo === mes ? `1px solid ${ouro}` : `1px solid ${cores.borda}`, background: mesAtivo === mes ? (tema === 'escuro' ? '#2d270f' : '#fff5cf') : cores.card, color: mesAtivo === mes ? ouro : cores.tx2 }}>{rotuloMesCurto(mes)}</button>)}</div>
                       <InteractiveCalendar key={mesAtivo} mesAno={mesAtivo} actions={acoesDoMes} pdfItem={itemPdf} pdfs={pdfsCalendario.filter(item => item.mes_ano === mesAtivo)} userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} onDownload={() => itemPdf && baixarPdf(itemPdf)} />
                     </>
                   })()}
@@ -941,10 +937,11 @@ export default function Painel() {
               {/* ROTINA SEMANAL INTERATIVA */}
               {secao === 'rotina' && rotinaLiberada && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-                  <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />
-                  <VideoEmBreve cores={cores} ouro={ouro} titulo={videosExplicativos.routine?.title || 'Como executar a rotina da loja'} videoUrl={videosExplicativos.routine?.video_url} coverUrl={videosExplicativos.routine?.cover_image_url} />
+                  {!mobilePreview && <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />}
+                  <VideoEmBreve editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.routine?.title || 'Como executar a rotina da loja'} videoUrl={videosExplicativos.routine?.video_url} coverUrl={videosExplicativos.routine?.cover_image_url} />
 
                   {conteudosCarregando ? <SectionLoading label="Carregando rotina..." /> : !rotinaSemanal ? (
+                    mobilePreview ? <PanelEmpty icon="routine" title="A rotina da semana ainda não foi publicada" /> :
                     <div style={{ textAlign: 'center', padding: '54px 20px', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', color: cores.tx3 }}>
                       <div style={{ fontSize: '42px', marginBottom: '10px' }}>🔄</div>
                       <strong style={{ color: cores.tx2 }}>Sua rotina aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>O material ainda não foi publicado.</p>
@@ -1036,7 +1033,14 @@ function VoltarConteudos({ onClick, cores }) {
   return <button onClick={onClick} style={{ background: 'transparent', border: `1px solid ${cores.borda}`, borderRadius: '9px', color: cores.tx, padding: '9px 12px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', marginBottom: '14px' }}>← Voltar aos conteúdos</button>
 }
 
-function VideoEmBreve({ cores, ouro, titulo, videoUrl, coverUrl }) {
+function VideoEmBreve({ editorial, cores, ouro, titulo, videoUrl, coverUrl }) {
+  if (editorial) {
+    if (!videoUrl) return null
+    return <details className="rotina-panel-tutorial">
+      <summary><AppIcon name="quickCourses" size={19} /> {titulo}</summary>
+      <div><TutorialVideoPlayer videoUrl={videoUrl} coverUrl={coverUrl} title={titulo} /></div>
+    </details>
+  }
   return <section style={{ marginBottom: '18px' }}>
     <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: '16px', border: `1px solid ${cores.borda}`, background: `linear-gradient(145deg, ${cores.card2}, ${cores.card})`, display: 'grid', placeItems: 'center', overflow: 'hidden', position: 'relative' }}>
       <TutorialVideoPlayer videoUrl={videoUrl} coverUrl={coverUrl} title={titulo} fallback={
@@ -1081,7 +1085,12 @@ function AcessoBloqueado({ titulo, texto, ouroGrad, cores }) {
   </div>
 }
 
-function CardAcesso({ cores, icone, titulo, sub, onClick, destaque, ouroGrad }) {
+function CardAcesso({ editorial, cores, icone, titulo, sub, onClick, destaque, ouroGrad }) {
+  if (editorial) return <button type="button" className="rotina-panel-directory-item" onClick={onClick}>
+    <span className="rotina-panel-directory-icon"><AppIcon name={icone} size={21} /></span>
+    <span><strong>{titulo}</strong><small>{sub}</small></span>
+    <span className="rotina-panel-directory-arrow" aria-hidden="true">↗</span>
+  </button>
   return (
     <div onClick={onClick} style={{
       background: destaque ? ouroGrad : cores.card,

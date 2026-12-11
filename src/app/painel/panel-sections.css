@@ -1,0 +1,269 @@
+.rotina-panel-section {
+  width: min(100%, var(--mobile-max));
+  min-width: 0;
+  margin-inline: auto;
+  padding: clamp(20px, 3.4vw, 52px) var(--mobile-pad) 8px;
+  color: var(--mobile-paper);
+}
+
+.rotina-panel-section-header { margin: 0 0 clamp(19px, 2.6vw, 37px); }
+.rotina-panel-section-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 clamp(16px, 2vw, 28px);
+  border-bottom: 1px solid var(--mobile-line);
+}
+.rotina-panel-section-title > div { min-width: 0; }
+.rotina-panel-section-title h1 {
+  margin: 0;
+  font: 400 clamp(40px, 5.8vw, 77px)/.96 var(--mobile-editorial);
+  color: var(--mobile-paper);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.rotina-panel-section-title h1::before {
+  display: block;
+  width: 24px;
+  height: 2px;
+  margin-bottom: 12px;
+  background: var(--mobile-accent);
+  content: "";
+}
+.rotina-panel-section-title p { margin: 8px 0 0; color: var(--mobile-muted); font-size: clamp(13px, 1.1vw, 15px); line-height: 1.5; }
+
+.rotina-panel-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: -8px 0 8px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--mobile-accent);
+  font: 650 12px/1.3 "Rotina Inter", sans-serif;
+  cursor: pointer;
+}
+.rotina-panel-back > span { font-size: 18px; }
+
+.rotina-panel-tutorial, .rotina-panel-empty {
+  margin-bottom: 20px;
+  padding: 2px 14px;
+  border: 1px solid var(--mobile-line);
+  border-radius: 9px 9px 17px 9px;
+  background: var(--mobile-tint);
+}
+.rotina-panel-tutorial summary { display: flex; gap: 9px; align-items: center; min-height: 44px; color: var(--mobile-paper); font-size: 13px; font-weight: 630; cursor: pointer; }
+.rotina-panel-tutorial summary svg, .rotina-panel-empty > svg { color: var(--mobile-accent); flex-shrink: 0; }
+.rotina-panel-tutorial summary::after { content: "+"; color: var(--mobile-accent); margin-inline-start: auto; font-size: 20px; }
+.rotina-panel-tutorial[open] summary::after { content: "−"; }
+.rotina-panel-tutorial > div { position: relative; width: min(100%, 780px); aspect-ratio: 16/9; overflow: hidden; margin: 0 0 12px; border-radius: 9px; background: #171511; }
+.rotina-panel-empty { display: flex; align-items: flex-start; gap: 13px; max-width: 760px; padding: 19px; }
+.rotina-panel-empty strong { font-size: 14px; }
+.rotina-panel-empty p { margin: 4px 0 0; color: var(--mobile-muted); font-size: 13px; }
+
+.rotina-panel-section .premium-hub { padding: 0; max-width: none; margin: 0; }
+.rotina-panel-section .premium-hub-heading[hidden] { display: none; }
+.rotina-panel-section .premium-hub-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; border-top: 1px solid var(--mobile-line); }
+
+.rotina-panel-directory-item {
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr) 18px;
+  gap: 13px;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--mobile-line);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rotina-panel-directory-icon { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 9px; background: var(--mobile-tint); color: var(--mobile-accent); }
+.rotina-panel-directory-item strong, .rotina-panel-directory-item small { display: block; overflow-wrap: anywhere; }
+.rotina-panel-directory-item strong { font-size: 15px; font-weight: 670; }
+.rotina-panel-directory-item small { margin-top: 4px; font-size: 12px; color: var(--mobile-muted); }
+.rotina-panel-directory-arrow { justify-self: end; color: var(--mobile-accent); }
+.rotina-panel-directory-item:hover { transform: none; background: var(--mobile-surface); }
+
+.rotina-panel-section[data-secao] > :is(div, section, article):not(.premium-hub) { max-width: none !important; }
+.rotina-panel-section[data-secao]:is([data-secao="dados"], [data-secao="suporte"], [data-secao="assistente"]) > div { max-width: 920px !important; margin-inline-start: 0 !important; }
+
+.rotina-panel-section .rotina-panel-months button,
+.rotina-panel-section .routine-week-days button {
+  min-height: 44px;
+  border-radius: 8px !important;
+  background: var(--mobile-surface) !important;
+  font-weight: 650 !important;
+}
+.rotina-panel-section .rotina-panel-months button[aria-pressed="true"],
+.rotina-panel-section .routine-week-days button.is-active {
+  border-color: var(--mobile-gold-line) !important;
+  background: var(--mobile-fill) !important;
+  color: #292115 !important;
+}
+
+.rotina-panel-section :is(.routine-week-card, .campaign-journey, .interactive-calendar-package, .pricing-panel, .pricing-hero, .virtual-assistant) {
+  border-color: var(--mobile-line) !important;
+  border-radius: 11px 11px 23px 11px !important;
+  box-shadow: none !important;
+}
+
+.rotina-panel-section :is(.routine-week-header, .campaign-journey-header, .interactive-calendar-package-header, .pricing-hero, .tg-today, .tg-hero) {
+  padding: clamp(16px, 2vw, 30px);
+}
+.rotina-panel-section :is(.routine-week-mark, .campaign-journey-mark) {
+  background: var(--mobile-tint) !important;
+  color: var(--mobile-accent);
+  box-shadow: none;
+  border: 1px solid var(--mobile-line);
+  border-radius: 10px;
+}
+.rotina-panel-section :is(.routine-week-header h3, .routine-day-focus h4, .campaign-journey-header p, .pricing-title h2) {
+  font-size: clamp(19px, 2vw, 29px);
+  font-weight: 680;
+  letter-spacing: -.04em;
+}
+.rotina-panel-section .routine-progress-track { background: color-mix(in srgb, var(--mobile-accent) 24%, var(--mobile-surface)); }
+.rotina-panel-section :is(.routine-day-focus, .routine-week-progress, .campaign-journey-progress, .interactive-calendar-package-status, .pricing-form-help) { background: var(--mobile-tint); }
+
+.rotina-panel-section :is(.routine-week-tasks, .campaign-journey-list) { gap: 0 16px; }
+.rotina-panel-section :is(.routine-week-tasks, .campaign-journey-list) > button {
+  min-width: 0;
+  border-width: 0 0 1px;
+  border-color: var(--mobile-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.rotina-panel-section :is(.routine-week-tasks, .campaign-journey-list) > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mobile-fill) 16%, var(--mobile-surface));
+  border-color: var(--mobile-line);
+}
+
+.rotina-panel-section :is(.routine-week-tasks strong, .campaign-step-copy strong) { font-size: 14px; }
+.rotina-panel-section :is(.routine-week-tasks small, .campaign-step-copy small) { font-size: 12px; }
+.rotina-panel-section :is(.routine-week-tasks, .campaign-journey-list) button.is-done :is(b, .campaign-step-action) { color: var(--mobile-accent); }
+.rotina-panel-section :is(.routine-week-tasks, .campaign-journey-list) button.is-done :is(.routine-task-check, .campaign-step-check) {
+  background: var(--mobile-fill);
+  border-color: var(--mobile-gold-line);
+  color: #292115;
+}
+
+.rotina-panel-section .team-goals :is(.tg-heading, .tg-hero, .tg-today, .tg-metrics > article, .tg-panel, .tg-week) {
+  box-shadow: none;
+  border-radius: 11px 11px 20px 11px;
+}
+.rotina-panel-section .team-goals :is(.tg-hero, .tg-today) { background: var(--mobile-surface) !important; }
+.rotina-panel-section .team-goals .tg-tabs { border-radius: 8px; }
+.rotina-panel-section .team-goals .tg-tabs button.active { color: #292115; background: var(--mobile-fill); }
+.rotina-panel-section .team-goals .tg-heading h2 { font: 400 30px/1 var(--mobile-editorial); }
+
+.rotina-panel-section [aria-label="Etapas da precificação"] button[aria-pressed="true"] { background: var(--mobile-fill) !important; color: #292115 !important; }
+.rotina-panel-section .rotina-panel-pricing-expenses { max-width: none !important; border-radius: 11px 11px 20px 11px !important; }
+.rotina-panel-section .rotina-panel-pricing-expenses input { min-width: 0; }
+.rotina-panel-section .rotina-panel-pricing-expenses h2 { font: 400 32px/1 var(--mobile-editorial); }
+.rotina-panel-section .pricing-hero { background: var(--mobile-tint); }
+
+.rotina-panel-section .rotina-panel-course-list { padding-left: 0 !important; }
+.rotina-panel-section .rotina-panel-course-list > article { border-radius: 9px 9px 19px 9px !important; box-shadow: none !important; }
+.rotina-panel-section .bonus-area > div > article { border-radius: 9px 9px 19px 9px !important; }
+
+@media (min-width: 720px) {
+  .rotina-panel-section .premium-hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; border-top: 0; }
+  .rotina-panel-section .rotina-panel-directory-item:nth-child(-n + 2) { border-top: 1px solid var(--mobile-line); }
+  .rotina-panel-section .routine-week-tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 980px) {
+  .rotina-panel-section .rotina-panel-directory-item { min-height: 86px; }
+  .rotina-panel-section .team-goals .tg-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rotina-panel-section :is(.routine-week-header, .campaign-journey-header) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .rotina-panel-section .routine-week-progress {
+    display: grid;
+    grid-template-columns: minmax(215px, .4fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+  }
+  .rotina-panel-section .routine-week-progress > div:first-child { margin: 0; }
+}
+
+.rotina-panel-linked { min-height: 100vh; color: var(--mobile-paper); }
+.rotina-panel-linked .rotina-panel-section { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+.rotina-panel-linked .rotina-panel-progress-label {
+  padding: 7px 0;
+  color: var(--mobile-accent);
+  font-size: 13px;
+  font-weight: 650;
+}
+.rotina-panel-linked :is(.curso-layout, .mentoria-layout, .mentoria-hub, .traffic-client-shell, .traffic-dashboard, .pro-main) {
+  max-width: none !important;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.rotina-panel-linked :is(.curso-layout, .mentoria-layout) > main { padding: 0 !important; }
+.rotina-panel-linked :is(.curso-layout, .mentoria-layout) > aside { border-radius: 12px; }
+.rotina-panel-linked :is(.mentoria-hub, .traffic-client-shell) { padding-block: 0; background: transparent; color: inherit; font: inherit; }
+.rotina-panel-linked .mentoria-capas { margin-top: 0; }
+.rotina-panel-linked .mentoria-capa { border-radius: 10px 10px 20px 10px; }
+.rotina-panel-linked .mentoria-capa .mentoria-capa-arte { background: var(--mobile-dock); color: #f5eee0; }
+.rotina-panel-linked .mentoria-capa-arte strong { font-family: var(--mobile-editorial); font-weight: 400; }
+.rotina-panel-linked .mentoria-capa-arte small { color: #e9d8b1; }
+.rotina-panel-linked .mentoria-capa-arte::before { content: none; }
+
+.rotina-panel-linked .traffic-dashboard { color-scheme: inherit; color: inherit; font: inherit; }
+.rotina-panel-linked .td-heading { min-height: 0; padding: 0 0 14px; border-color: var(--mobile-line); }
+.rotina-panel-linked .td-heading h2 { margin: 0 0 5px; color: inherit; font: 400 clamp(26px, 3vw, 38px)/1 var(--mobile-editorial); }
+.rotina-panel-linked :is(.td-card, .td-card:first-child, .td-panel, .td-filters, .tr-modal) {
+  background: var(--mobile-surface);
+  border-color: var(--mobile-line);
+  border-radius: 10px 10px 19px 10px;
+  color: var(--mobile-paper);
+  box-shadow: none;
+}
+.rotina-panel-linked .td-card, .rotina-panel-linked .td-card:first-child { text-align: start; }
+.rotina-panel-linked .td-card:first-child { background: var(--mobile-routine); color: var(--mobile-routine-ink); }
+.rotina-panel-linked :is(.td-heading span, .td-card small, .td-card span, .td-filters label, .td-panel p, .tr-report .tr-muted, .td-empty, .td-notice) { color: var(--mobile-muted); }
+.rotina-panel-linked .td-card:first-child :is(small, span) { color: var(--mobile-routine-muted); }
+.rotina-panel-linked :is(.td-notice, .td-badge, .tr-report th) { background: var(--mobile-tint); border-color: var(--mobile-line); color: var(--mobile-muted); }
+.rotina-panel-linked .traffic-dashboard :is(button, input, select) { background: var(--mobile-surface); color: var(--mobile-paper); border-color: var(--mobile-line); }
+.rotina-panel-linked .traffic-dashboard :is(th, td) { border-color: var(--mobile-line); }
+.rotina-panel-linked .td-charts svg [stroke="#e8e8e8"] { stroke: var(--mobile-line); }
+.rotina-panel-linked .td-charts svg text { fill: var(--mobile-muted); }
+
+.rotina-panel-linked .pro-page { min-height: 0; padding-bottom: 0; background: transparent; color: var(--mobile-paper); font: inherit; }
+.rotina-panel-linked .pro-section-nav { top: 62px; justify-content: flex-start; overflow-x: auto; padding-inline: 0; background: var(--mobile-canvas); border-color: var(--mobile-line); }
+.rotina-panel-linked .pro-main section[id] { scroll-margin-top: 132px; }
+.rotina-panel-linked .pro-card { background: var(--mobile-surface); border-color: var(--mobile-line); border-radius: 11px 11px 21px 11px; }
+.rotina-panel-linked :is(.pro-card p, .pro-material span) { color: var(--mobile-muted); }
+.rotina-panel-linked :is(.pro-overline, .pro-continue a, .pro-help-toggle) { color: var(--mobile-accent); }
+.rotina-panel-linked :is(.pro-material, .pro-days button, .pro-help button, .pro-card input:not([type="checkbox"]), .pro-card textarea, .pro-card select) {
+  background: var(--mobile-tint);
+  border-color: var(--mobile-line);
+  color: var(--mobile-paper);
+}
+.rotina-panel-linked :is(.pro-primary, .pro-days button[aria-current="step"]) { background: var(--mobile-fill); color: #292115; border-color: var(--mobile-gold-line); }
+
+@media (max-width: 680px) {
+  .rotina-panel-linked .tr-report .td-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rotina-panel-linked :is(.td-toolbar, .tr-toolbar) { max-width: 100%; }
+  .rotina-panel-linked :is(.td-card, .td-panel) { overflow-wrap: anywhere; }
+}
+@media (min-width: 801px) {
+  .rotina-panel-linked :is(.curso-layout, .mentoria-layout) { gap: 24px; }
+}
+@media (min-width: 980px) {
+  .rotina-panel-linked .rotina-panel-section { padding-bottom: 52px; }
+  .rotina-panel-linked .traffic-dashboard .td-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rotina-panel-linked .pro-section-nav { top: 76px; }
+  .rotina-panel-linked .pro-main { width: min(100%, 1150px); margin-inline: auto; }
+}

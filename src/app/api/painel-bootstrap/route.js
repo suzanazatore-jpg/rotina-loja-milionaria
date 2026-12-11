@@ -196,6 +196,10 @@ export async function GET(request) {
     const url = new URL(request.url)
     const scope = url.searchParams.get('scope') || 'critical'
 
+    if (scope === 'visual') {
+      return privateJson({ mobile_visual_preview: user.email === ADMIN_EMAIL })
+    }
+
     if (scope === 'critical') {
       return privateJson(await loadCritical(supabase, user))
     }

@@ -43,7 +43,7 @@ async function requestBonus(id) {
   }
 }
 
-export default function BonusArea({ cores, ouro, onBack }) {
+export default function BonusArea({ cores, ouro, onBack, editorial = false }) {
   const [materials, setMaterials] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -63,8 +63,8 @@ export default function BonusArea({ cores, ouro, onBack }) {
   }
   const button = { border: `1px solid ${cores.borda}`, borderRadius: 9, padding: '10px 14px', background: cores.card, color: ouro, cursor: 'pointer' }
   return <section className="bonus-area" style={{ maxWidth: 900, margin: '0 auto', color: cores.tx }}>
-    <button onClick={onBack} style={button}>← Voltar para Hoje</button>
-    <h2>Bônus</h2><p style={{ color: cores.tx2 }}>Seus materiais complementares em PDF.</p>
+    {!editorial && <><button onClick={onBack} style={button}>← Voltar para Hoje</button>
+    <h2>Bônus</h2><p style={{ color: cores.tx2 }}>Seus materiais complementares em PDF.</p></>}
     {loading && <p role="status">Carregando bônus…</p>}
     {error && <p role="alert">{error}</p>}
     {needsLogin && <button style={button} onClick={() => { void supabase.auth.signOut().finally(() => { window.location.assign('/login') }) }}>Entrar novamente</button>}

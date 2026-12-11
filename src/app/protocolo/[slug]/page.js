@@ -13,6 +13,7 @@ import { protocolDay, protocolGuidance } from '@/lib/protocolGuidance'
 import { PROTOCOL_DAYS } from '@/lib/protocolContent'
 import { PROTOCOL_EDITING_OPEN } from '@/lib/protocolEditing'
 import NotificationPreference from '@/app/painel/NotificationPreference'
+import LinkedPanelFrame, { useLinkedPanelPreview } from '@/app/painel/LinkedPanelFrame'
 import './protocolo.css'
 
 const money = cents => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format((cents || 0) / 100)
@@ -45,6 +46,7 @@ function embed(url) {
 export default function Protocolo({ params }) {
   const { slug } = use(params)
   const router = useRouter()
+  const painelPreview = useLinkedPanelPreview()
   const [pdfUrl, setPdfUrl] = useState('')
   const [theme] = useState(() => typeof window !== 'undefined' && window.localStorage.getItem('rotina-tema') === 'escuro' ? 'escuro' : 'claro')
   const [course, setCourse] = useState(null)
@@ -233,11 +235,13 @@ export default function Protocolo({ params }) {
   if (loading) return <ProtocolLoading theme={theme} />
   if (!course || !data) return <div className="pro-page pro-center"><p>{error || 'Protocolo não disponível.'}</p><button onClick={() => router.push('/painel?secao=conteudos')}>Voltar</button></div>
 
-  return <div className={`pro-page pro-theme-${theme}`}>
-    <header className="pro-header"><div><span className="pro-overline">Suzana Zatorre · meu curso</span><h1>{course.title}</h1></div>{preview && <button className="pro-quiet" onClick={()=>router.push(`/admin/cursos/conteudo?id=${course.id}`)}>← Voltar ao ADM</button>}</header>
+  const editorial = painelPreview && !preview && !demo
+  return <LinkedPanelFrame preview={editorial} secao="protocolo" titulo={course.title}>
+    <div className={`pro-page${editorial ? '' : ` pro-theme-${theme}`}`}>
+    {!editorial && <header className="pro-header"><div><span className="pro-overline">Suzana Zatorre · meu curso</span><h1>{course.title}</h1></div>{preview && <button className="pro-quiet" onClick={()=>router.push(`/admin/cursos/conteudo?id=${course.id}`)}>← Voltar ao ADM</button>}</header>}
     <nav className="pro-section-nav" aria-label="Conteúdo deste dia"><a href="#pro-aula">Aula</a><a href="#pro-tarefa">PDF</a>{data.run?<><a href="#pro-acoes">Tarefas</a><a href="#pro-registro">Registro</a><a href="#pro-vendas">Vendas</a></>:<a href="#pro-produtos">Produtos</a>}</nav>
     <main className="pro-main">
-      {!preview && <button className="pro-quiet" onClick={() => router.push('/painel?secao=conteudos')}>← Voltar ao painel</button>}
+      {!preview && !editorial && <button className="pro-quiet" onClick={() => router.push('/painel?secao=conteudos')}>← Voltar ao painel</button>}
       {preview&&<div className="pro-preview" role="status"><strong>{demo?'Demonstração do aplicativo':'Prévia do ADM'}</strong> · dados fictícios. Você pode navegar e testar os registros; nada aqui é salvo na conta da aluna.</div>}
       {error && <div role="alert" className="pro-error">{error}</div>}
       {lesson && <section id="pro-aula" className="pro-card pro-lesson-first"><div className="pro-video">{embed(lesson.video_url) ? <iframe key={lesson.id} src={embed(lesson.video_url)} title={lesson.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen /> : <p>Vídeo ainda não disponível.</p>}</div><div className="pro-continue"><a href="#pro-tarefa">Continue abaixo: PDF, tarefas e vendas ↓</a></div><span className="pro-overline">Dia {selected+1} de 7 · aula + missão</span><h2>{lesson.title}</h2><details className="pro-lesson-description"><summary>Ver orientação completa do dia</summary><p>{lesson.description}</p></details></section>}
@@ -281,5 +285,6 @@ export default function Protocolo({ params }) {
         </>:<section className="pro-card"><h2>As aulas serão publicadas em breve.</h2></section>}
       </>}
     </main>
-  </div>
+    </div>
+  </LinkedPanelFrame>
 }

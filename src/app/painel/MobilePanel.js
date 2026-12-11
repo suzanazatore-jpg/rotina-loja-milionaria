@@ -213,7 +213,7 @@ export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAv
         </div>
         <figure className="rotina-mobile-portrait">
           <div className="rotina-mobile-portrait-crop">
-            <Image src="/suzana-autoridade.jpg" alt="Suzana Zatorre" fill sizes="(max-width: 350px) 185px, (max-width: 979px) 225px, 440px" loading="eager" />
+            <Image src="/suzana-autoridade.jpg" alt="Suzana Zatorre" fill sizes="(max-width: 350px) 185px, (max-width: 979px) 225px, 560px" loading="eager" />
           </div>
           <figcaption>Suzana Zatorre</figcaption>
         </figure>
@@ -240,10 +240,10 @@ export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAv
   )
 }
 
-export function MobilePanelHeader({ tituloSecao, onSelect, tema, navegacao, children }) {
+export function MobilePanelHeader({ onSelect, tema, navegacao, children }) {
   return (
     <header className="rotina-mobile-header">
-      <div className="rotina-mobile-brand"><span aria-hidden="true">SZ</span><strong>Rotina</strong>{tituloSecao !== 'Hoje' && tituloSecao && <small>{tituloSecao}</small>}</div>
+      <div className="rotina-mobile-brand"><span aria-hidden="true">SZ</span><strong>Rotina</strong></div>
       {navegacao}
       <div className="rotina-mobile-header-actions">
         {children}
@@ -260,10 +260,11 @@ export function MobilePanelNavigation({ secao, onSelect, rotinaLiberada, precifi
     ...(rotinaLiberada ? [{ id: 'rotina', label: 'Rotina', icon: 'routine' }] : []),
     { id: 'menu', label: 'Menu' },
   ]
+  const ativo = items.some(item => item.id === secao) ? secao : 'menu'
   return (
     <nav className="rotina-mobile-nav" aria-label="Menu principal">
       {items.map(item => (
-        <button type="button" key={item.id} aria-current={secao === item.id ? 'page' : undefined} onClick={() => onSelect(item.id)}>
+        <button type="button" key={item.id} aria-current={ativo === item.id ? 'page' : undefined} onClick={() => onSelect(item.id)}>
           {item.id === 'menu' ? <Control name="menu" size={20} /> : <AccessIcon icon={item.icon} />}<span>{item.label}</span>
         </button>
       ))}

@@ -12,7 +12,7 @@ const sugestoes = [
 
 const boasVindas = { role: 'assistant', content: 'Olá! Sou a Assistente da Rotina. Posso analisar sua meta, vendas, rotina e campanha para orientar seu próximo passo. O que você precisa agora?' }
 
-export default function VirtualAssistant({ cores, ouro, ouroGrad, onOpenSupport, onNavigate }) {
+export default function VirtualAssistant({ cores, ouro, ouroGrad, onOpenSupport, onNavigate, editorial = false }) {
   const [mensagens, setMensagens] = useState([
     boasVindas,
   ])
@@ -68,11 +68,11 @@ export default function VirtualAssistant({ cores, ouro, ouroGrad, onOpenSupport,
   }
 
   return <section className="virtual-assistant" style={{ background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: 20, overflow: 'hidden' }}>
-    <header style={{ padding: '20px', borderBottom: `1px solid ${cores.borda}` }}>
+    {!editorial && <header style={{ padding: '20px', borderBottom: `1px solid ${cores.borda}` }}>
       <p style={{ color: ouro, fontSize: 10, fontWeight: 900, letterSpacing: '.14em', margin: '0 0 5px' }}>ATENDIMENTO 24 HORAS</p>
       <h2 style={{ color: cores.tx, fontSize: 22, margin: 0 }}>✦ Assistente Virtual</h2>
       <p style={{ color: cores.tx2, fontSize: 13, margin: '5px 0 0' }}>Orientação personalizada com os dados da sua loja e o método da Suzana.</p>
-    </header>
+    </header>}
 
     <div aria-live="polite" style={{ display: 'grid', gap: 10, minHeight: 280, maxHeight: 430, overflowY: 'auto', padding: 18 }}>
       {mensagens.map((mensagem, index) => <div key={index} style={{ justifySelf: mensagem.role === 'user' ? 'end' : 'start', maxWidth: '86%' }}>

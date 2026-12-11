@@ -1,0 +1,93 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { supabase } from '@/lib/supabase'
+import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation } from './MobilePanel'
+import { PanelSectionHeader } from './PanelSection'
+import { usePanelTheme } from './panel-theme'
+import './mobile-panel.css'
+import './panel-sections.css'
+
+const menu = [
+  { id: 'inicio', label: 'Hoje', icone: 'home' },
+  { id: 'vendas', label: 'Vendas e metas', icone: 'goals' },
+  { id: 'rotina', label: 'Rotina', icone: 'routine' },
+  { id: 'conteudos', label: 'Conteúdos', icone: 'content' },
+  { id: 'trafego', label: 'Relatórios de tráfego', icone: 'campaigns' },
+  { id: 'dados', label: 'Meus dados', icone: 'profile' },
+  { id: 'ajuda', label: 'Suporte', icone: 'support' },
+  { id: 'escritorio', label: 'Meu escritório', icone: 'settings' },
+]
+
+export function useLinkedPanelPreview() {
+  const [preview, setPreview] = useState(false)
+
+  useEffect(() => {
+    const request = new AbortController()
+
+    async function load() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!session || request.signal.aborted) return
+        const response = await fetch('/api/painel-bootstrap?scope=visual', {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: 'no-store',
+          signal: request.signal,
+        })
+        if (!response.ok) return
+        const data = await response.json()
+        if (!request.signal.aborted) setPreview(data.mobile_visual_preview === true)
+      } catch {
+        // Sem confirmação do servidor, continua no visual atual.
+      }
+    }
+
+    void load()
+    return () => request.abort()
+  }, [])
+
+  return preview
+}
+
+export default function LinkedPanelFrame({ preview, secao, titulo, descricao, onBack, textoVoltar, acao, children }) {
+  const router = useRouter()
+  const [drawer, setDrawer] = useState(null)
+  const { tema, preferencia, alterarTema } = usePanelTheme()
+
+  function selecionar(id) {
+    if (id === 'menu' || id === 'aparencia') {
+      setDrawer(id)
+      return
+    }
+    setDrawer(null)
+    if (id === secao) return
+    if (id === 'trafego') router.push('/trafego')
+    else if (id === 'escritorio') router.push('/admin')
+    else router.push(id === 'inicio' ? '/painel' : `/painel?secao=${id}`)
+  }
+
+  async function sair() {
+    await supabase.auth.signOut()
+    router.replace('/login')
+  }
+
+  if (!preview) return children
+
+  return (
+    <div className={`premium-painel rotina-mobile-visual rotina-panel-linked tema-${tema}`}>
+      <MobilePanelHeader onSelect={selecionar} tema={tema}
+        navegacao={<MobilePanelNavigation secao={drawer === 'menu' ? 'menu' : secao} onSelect={selecionar} rotinaLiberada precificacaoLiberada />}
+      />
+      <div className="rotina-panel-section">
+        <PanelSectionHeader titulo={titulo} descricao={descricao}
+          onBack={onBack || (() => selecionar('conteudos'))} textoVoltar={textoVoltar}
+        >{acao}</PanelSectionHeader>
+        {children}
+      </div>
+      {drawer && <MobilePanelDrawer view={drawer} onClose={() => setDrawer(null)} onSelect={selecionar}
+        onSignOut={sair} menu={menu} tema={preferencia} onThemeChange={alterarTema}
+      />}
+    </div>
+  )
+}
