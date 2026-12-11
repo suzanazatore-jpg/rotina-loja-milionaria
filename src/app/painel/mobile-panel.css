@@ -1,7 +1,30 @@
+@font-face {
+  font-family: "Rotina Inter";
+  src: url("./fontes/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Rotina Editorial";
+  src: url("./fontes/instrument-serif-latin.woff2") format("woff2");
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Rotina Editorial";
+  src: url("./fontes/instrument-serif-latin-italic.woff2") format("woff2");
+  font-style: italic;
+  font-display: swap;
+}
+
 .rotina-mobile-visual.tema-escuro,
 .rotina-mobile-visual.tema-claro {
-  font-family: var(--font-geist-sans), system-ui, sans-serif !important;
-  --mobile-pad: clamp(16px, 4.8vw, 24px);
+  font-family: "Rotina Inter", system-ui, sans-serif !important;
+  --mobile-pad: clamp(16px, 5vw, 24px);
+  --mobile-max: 1200px;
+  --mobile-editorial: "Rotina Editorial", Georgia, serif;
   --premium-gold: var(--mobile-accent);
   --premium-gold-soft: var(--mobile-fill);
   --premium-cream: var(--mobile-canvas);
@@ -12,46 +35,51 @@
   background: var(--mobile-canvas) !important;
 }
 
-.rotina-mobile-visual.tema-escuro {
-  color-scheme: dark;
-  --mobile-canvas: #0b0b0b;
-  --mobile-surface: #141414;
-  --mobile-paper: #f7f6f3;
-  --mobile-muted: #b4b0a7;
-  --mobile-accent: #d8b675;
-  --mobile-fill: #e5c68d;
-  --mobile-line: #39342b;
-  --mobile-gold-line: #806842;
-  --mobile-tint: #272118;
-  --mobile-control: #1a1815;
-  --mobile-bar: #151413f5;
-  --mobile-drawer-paper: #1a1815;
-}
-
 .rotina-mobile-visual.tema-claro {
   color-scheme: light;
-  --mobile-canvas: #f7f4ee;
-  --mobile-surface: #fffdfa;
-  --mobile-paper: #201d17;
-  --mobile-muted: #655d50;
-  --mobile-accent: #76551f;
-  --mobile-fill: #e5cc9c;
-  --mobile-line: #ddd0ba;
-  --mobile-gold-line: #ad8d55;
-  --mobile-tint: #f0e5cf;
-  --mobile-control: #f5efe4;
-  --mobile-bar: #fffdfaf5;
-  --mobile-drawer-paper: #fff9ed;
+  --mobile-canvas: #f7f5ee;
+  --mobile-surface: #fcfaf5;
+  --mobile-paper: #1b1915;
+  --mobile-muted: #615b50;
+  --mobile-accent: #825e27;
+  --mobile-fill: #e9d8b1;
+  --mobile-line: #ded7c8;
+  --mobile-gold-line: #8b6d40;
+  --mobile-tint: #efe9dc;
+  --mobile-routine: #1d1b17;
+  --mobile-routine-ink: #fff9eb;
+  --mobile-routine-muted: #d6cbb6;
+  --mobile-routine-accent: #ebc779;
+  --mobile-dock: #211e18;
+  --mobile-dock-ink: #ede5d4;
+}
+
+.rotina-mobile-visual.tema-escuro {
+  color-scheme: dark;
+  --mobile-canvas: #11110f;
+  --mobile-surface: #191815;
+  --mobile-paper: #f5f0e4;
+  --mobile-muted: #c0b8a8;
+  --mobile-accent: #e0ba75;
+  --mobile-fill: #e6cc96;
+  --mobile-line: #39352d;
+  --mobile-gold-line: #977649;
+  --mobile-tint: #272217;
+  --mobile-routine: #e6cc96;
+  --mobile-routine-ink: #231a0e;
+  --mobile-routine-muted: #4c3d23;
+  --mobile-routine-accent: #705027;
+  --mobile-dock: #211f19;
+  --mobile-dock-ink: #e6decf;
 }
 
 .rotina-mobile-visual button { -webkit-tap-highlight-color: transparent; }
 .rotina-mobile-visual :is(button, a):focus-visible { outline: 2px solid var(--mobile-accent); outline-offset: 3px; }
 .rotina-mobile-visual :is(.rotina-mobile-home, .rotina-mobile-drawer, .rotina-mobile-nav, .rotina-mobile-header) button:hover { transform: none; }
-.rotina-mobile-visual :is(.rotina-mobile-home, .rotina-mobile-drawer, .rotina-mobile-header, .rotina-mobile-nav) svg { flex-shrink: 0; vertical-align: middle; }
-.rotina-mobile-visual main { padding-bottom: calc(90px + env(safe-area-inset-bottom)) !important; }
+.rotina-mobile-visual :is(.rotina-mobile-home, .rotina-mobile-drawer, .rotina-mobile-header) svg { flex-shrink: 0; vertical-align: middle; }
+.rotina-mobile-visual main { padding-bottom: calc(92px + env(safe-area-inset-bottom)) !important; }
 .rotina-mobile-visual .premium-hub-heading h2 { font-family: inherit; font-weight: 680; letter-spacing: -.045em; }
 .rotina-mobile-visual .team-goals :is(.tg-primary, .tg-avatar) { background: var(--mobile-fill); color: #17140e; }
-
 
 .rotina-mobile-header {
   position: sticky;
@@ -60,17 +88,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: min(100%, 900px);
-  min-height: 64px;
+  gap: 8px;
+  width: min(100%, 560px);
+  min-height: 62px;
   margin-inline: auto;
-  padding: max(7px, env(safe-area-inset-top)) var(--mobile-pad) 7px;
-  border-bottom: 1px solid var(--mobile-line);
-  background: var(--mobile-bar);
+  padding: max(9px, env(safe-area-inset-top)) var(--mobile-pad) 8px;
+  background: var(--mobile-canvas);
 }
 
 .rotina-mobile-brand, .rotina-mobile-header-actions { display: flex; align-items: center; gap: 9px; }
 .rotina-mobile-brand { min-width: 0; }
-.rotina-mobile-brand strong { font-size: 17px; font-weight: 710; letter-spacing: -.045em; }
+.rotina-mobile-brand strong { font-size: 19px; font-weight: 710; letter-spacing: -.06em; }
 .rotina-mobile-brand small { color: var(--mobile-muted); font-size: 11px; overflow-wrap: anywhere; }
 .rotina-mobile-brand > span {
   display: grid;
@@ -79,27 +107,25 @@
   height: 35px;
   flex-shrink: 0;
   border: 1px solid var(--mobile-gold-line);
-  border-radius: 10px;
-  background: var(--mobile-tint);
+  border-radius: 10px 10px 10px 3px;
   color: var(--mobile-accent);
-  font-size: 13px;
-  font-weight: 750;
-  letter-spacing: -.055em;
+  font: 400 20px/1 var(--mobile-editorial);
+  letter-spacing: -.075em;
 }
 
 .rotina-mobile-header-actions { flex-shrink: 0; gap: 6px; }
-.rotina-mobile-icon-button, .rotina-mobile-avatar {
+.rotina-mobile-icon-button {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
   border: 1px solid var(--mobile-line);
-  border-radius: 14px;
-  background: var(--mobile-control);
+  border-radius: 50%;
+  background: var(--mobile-surface);
   color: var(--mobile-paper);
+  cursor: pointer;
 }
-.rotina-mobile-avatar { color: var(--mobile-accent); font-size: 14px; font-weight: 730; }
 
 .rotina-mobile-visual .rotina-mobile-header .notification-center-anchor {
   position: relative;
@@ -111,83 +137,204 @@
 .rotina-mobile-visual .rotina-mobile-header .notification-bell {
   width: 44px;
   height: 44px;
-  border-radius: 14px;
-  background: var(--mobile-control) !important;
+  border-radius: 50%;
+  background: var(--mobile-surface) !important;
 }
 
 .rotina-mobile-visual .rotina-mobile-header .notification-panel {
   position: fixed;
-  inset: 64px max(12px, calc((100vw - 900px) / 2 + 20px)) auto auto;
+  inset: 66px max(12px, calc((100vw - var(--mobile-max)) / 2 + var(--mobile-pad))) auto auto;
   width: min(390px, calc(100vw - 24px));
 }
 
 .rotina-mobile-home {
-  position: relative;
   display: flex;
   flex-direction: column;
   width: min(100%, 560px);
-  min-height: calc(100svh - 154px - env(safe-area-inset-bottom));
   margin-inline: auto;
-  padding: 14px var(--mobile-pad) 0;
+  padding: 7px var(--mobile-pad) 4px;
   container-type: inline-size;
 }
 
 .rotina-mobile-welcome {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  min-height: clamp(122px, 38cqw, 165px);
+  grid-area: welcome;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 124px;
   align-items: center;
-  overflow: hidden;
-  border: 1px solid #7d6742;
-  border-radius: 19px;
-  background: radial-gradient(ellipse at 84% 20%, #3e3020 0%, #1a1711 43%, #101010 85%);
+  gap: 13px;
+  min-height: 153px;
 }
 
 .rotina-mobile-portrait {
+  position: relative;
+  isolation: isolate;
+  height: 147px;
+  margin: 0 4px 0 0;
+  border-radius: 59px 59px 13px 13px;
+  background: #222019;
+}
+
+.rotina-mobile-portrait::after {
   position: absolute;
   z-index: -1;
-  inset: 0 0 0 auto;
-  width: 42%;
-  margin: 0;
+  inset: -4px -4px 7px 5px;
+  border: 1px solid var(--mobile-gold-line);
+  border-bottom-width: 0;
+  border-radius: inherit;
+  content: "";
 }
+
+.rotina-mobile-portrait-crop { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
 
 .rotina-mobile-portrait img {
   object-fit: cover;
-  object-position: 48% 23%;
-  filter: grayscale(1) contrast(1.06) brightness(.89);
-  mask-image: linear-gradient(to right, transparent 0%, #000 25%);
+  object-position: 42% 19%;
+  filter: grayscale(1) contrast(1.035);
+  transform: scale(1.1);
+  transform-origin: center 28%;
 }
 
 .rotina-mobile-portrait figcaption {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  padding: 13px 10px 7px 12px;
-  background: linear-gradient(0deg, #090909dc, transparent);
-  color: #f7f6f3;
+  inset: auto 0 0;
+  padding: 14px 5px 8px;
+  border-radius: 0 0 13px 13px;
+  background: linear-gradient(0deg, #100e0ceb, transparent);
+  color: #faf4e6;
   font-size: 9px;
-  font-weight: 560;
-  text-shadow: 0 1px 4px #000;
+  font-weight: 650;
+  text-align: center;
 }
 
-.rotina-mobile-intro { position: relative; z-index: 1; width: 65%; padding: 13px 0 15px clamp(14px, 5cqw, 23px); }
-.rotina-mobile-intro p { margin: 0 0 6px; color: #e7d4a9; font-size: 12px; font-weight: 570; overflow-wrap: anywhere; }
+.rotina-mobile-intro p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 9px;
+  color: var(--mobile-accent);
+  font-size: 12px;
+  font-weight: 670;
+  letter-spacing: .018em;
+  overflow-wrap: anywhere;
+}
+
+.rotina-mobile-intro p::before { flex: 0 0 16px; height: 1px; background: var(--mobile-gold-line); content: ""; }
+
 .rotina-mobile-visual .rotina-mobile-intro h1 {
   margin: 0;
-  color: #f7f6f3;
-  font-size: clamp(20px, 7.4cqw, 37px);
-  font-weight: 680;
-  letter-spacing: -.055em;
-  line-height: 1.06;
-  text-shadow: 0 2px 9px #0009;
+  color: var(--mobile-paper);
+  font-size: clamp(27px, 9.25cqw, 37px);
+  font-weight: 700;
+  letter-spacing: -.073em;
+  line-height: 1.01;
 }
-.rotina-mobile-intro h1 em { display: block; color: #ebc989; font-style: normal; }
 
-.rotina-mobile-access, .rotina-mobile-notices { margin-top: 15px; }
-.rotina-mobile-section-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }
-.rotina-mobile-visual .rotina-mobile-section-header h2 { margin: 0; font-size: 18px; font-weight: 680; letter-spacing: -.04em; }
-.rotina-mobile-section-header > button,
+.rotina-mobile-intro h1 span { display: block; }
+
+.rotina-mobile-intro h1 em {
+  display: block;
+  margin-top: 2px;
+  color: var(--mobile-accent);
+  font: italic 400 clamp(38px, 13.6cqw, 57px)/.9 var(--mobile-editorial);
+  letter-spacing: -.035em;
+}
+
+.rotina-mobile-routine {
+  grid-area: routine;
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr) 35px;
+  align-items: center;
+  align-self: start;
+  width: 100%;
+  min-height: 76px;
+  gap: 11px;
+  overflow: hidden;
+  margin-top: 14px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 11px 22px 11px 11px;
+  background: var(--mobile-routine);
+  color: var(--mobile-routine-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rotina-mobile-routine::after {
+  position: absolute;
+  z-index: -1;
+  inset: auto -7px -49px auto;
+  width: 125px;
+  height: 113px;
+  border: 1px solid var(--mobile-routine-accent);
+  border-radius: 50%;
+  transform: rotate(-29deg) scaleX(1.32);
+  opacity: .37;
+  content: "";
+}
+
+.rotina-mobile-routine-icon,
+.rotina-mobile-routine-arrow { display: grid; place-items: center; }
+
+.rotina-mobile-routine-icon {
+  width: 39px;
+  height: 39px;
+  border: 1px solid color-mix(in srgb, var(--mobile-routine-accent) 60%, transparent);
+  border-radius: 11px;
+  color: var(--mobile-routine-accent);
+}
+
+.rotina-mobile-routine-copy { display: grid; gap: 4px; min-width: 0; }
+.rotina-mobile-routine-copy > strong { font-size: 15.5px; font-weight: 700; letter-spacing: -.024em; overflow-wrap: anywhere; }
+.rotina-mobile-routine-copy > small { color: var(--mobile-routine-muted); font-size: 11.5px; line-height: 1.2; }
+.rotina-mobile-routine progress {
+  appearance: none;
+  width: min(127px, 100%);
+  height: 4px;
+  margin-top: 2px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--mobile-routine-accent) 32%, transparent);
+  color: var(--mobile-routine-accent);
+}
+.rotina-mobile-routine progress::-webkit-progress-bar { background: transparent; }
+.rotina-mobile-routine progress::-webkit-progress-value { border-radius: inherit; background: var(--mobile-routine-accent); }
+.rotina-mobile-routine progress::-moz-progress-bar { border-radius: inherit; background: var(--mobile-routine-accent); }
+.rotina-mobile-routine-next { display: none; }
+
+.rotina-mobile-routine-arrow {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  background: var(--mobile-routine-ink);
+  color: var(--mobile-routine);
+  transition: transform .18s ease;
+}
+
+.rotina-mobile-access { grid-area: access; margin-top: 13px; }
+.rotina-mobile-notices { grid-area: notices; margin-top: 12px; }
+.rotina-mobile-agents { grid-area: agents; margin-top: 17px; }
+
+.rotina-mobile-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  margin-bottom: 5px;
+}
+
+.rotina-mobile-visual .rotina-mobile-section-header h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 690;
+  letter-spacing: -.055em;
+  line-height: 1.1;
+}
+
+.rotina-mobile-access-controls button,
 .rotina-mobile-notice-nav button {
   display: inline-flex;
   align-items: center;
@@ -199,19 +346,20 @@
   background: transparent;
   color: var(--mobile-accent);
   font-size: 12px;
-  font-weight: 660;
+  font-weight: 680;
   cursor: pointer;
 }
-.rotina-mobile-copy { display: grid; gap: 4px; min-width: 0; }
-.rotina-mobile-copy > strong { font-weight: 660; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.rotina-mobile-copy > small { color: var(--mobile-muted); font-size: 11.5px; line-height: 1.32; overflow-wrap: anywhere; }
+
+.rotina-mobile-copy { display: grid; gap: 3px; min-width: 0; }
+.rotina-mobile-copy > strong { font-weight: 680; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.rotina-mobile-copy > small { color: var(--mobile-muted); font-size: 11px; line-height: 1.32; overflow-wrap: anywhere; }
 .rotina-mobile-home ul, .rotina-mobile-drawer ul { margin: 0; padding: 0; list-style: none; }
 
 .rotina-mobile-home .rotina-mobile-action-list {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: clamp(128px, 42cqw, 181px);
-  gap: 9px;
+  grid-auto-columns: clamp(122px, 43cqw, 181px);
+  gap: 8px;
   overflow-x: auto;
   margin-inline-end: calc(-1 * var(--mobile-pad));
   padding: 3px var(--mobile-pad) 5px 3px;
@@ -220,14 +368,16 @@
   scrollbar-width: thin;
   scrollbar-color: var(--mobile-gold-line) transparent;
 }
+
 .rotina-mobile-action-list > li { min-width: 0; scroll-snap-align: start; }
+
 .rotina-mobile-action {
   display: grid;
-  width: 100%;
-  min-height: 93px;
-  height: 100%;
   align-content: start;
-  gap: 8px;
+  width: 100%;
+  min-height: 77px;
+  height: 100%;
+  gap: 5px;
   padding: 9px 10px;
   border: 1px solid var(--mobile-line);
   border-radius: 13px;
@@ -237,66 +387,92 @@
   text-decoration: none;
   cursor: pointer;
 }
-.rotina-mobile-action-icons { display: flex; align-items: center; justify-content: space-between; gap: 3px; color: var(--mobile-accent); }
+
+.rotina-mobile-action-icons { display: flex; align-items: center; justify-content: space-between; gap: 4px; color: var(--mobile-accent); }
 .rotina-mobile-action-icons svg:last-child { color: var(--mobile-muted); }
 .rotina-mobile-action .rotina-mobile-copy > strong { font-size: 13px; line-height: 1.2; }
-.rotina-mobile-action .rotina-mobile-copy > small { font-size: 11px; }
 
-.rotina-mobile-notice-nav { display: flex; align-items: center; gap: 2px; color: var(--mobile-muted); font-size: 11px; }
-.rotina-mobile-notice-nav button { min-width: 44px; }
+.rotina-mobile-access-controls { display: flex; align-items: center; gap: 11px; }
+.rotina-mobile-access-arrows { display: none; align-items: center; gap: 5px; }
+.rotina-mobile-access-arrows button { width: 37px; min-height: 37px; border: 1px solid var(--mobile-line); border-radius: 50%; }
+.rotina-mobile-access-arrows button:disabled { opacity: .45; cursor: default; }
+.rotina-mobile-access-arrows button:first-child svg { transform: rotate(180deg); }
+
+.rotina-mobile-notice-nav { display: flex; align-items: center; justify-content: flex-end; gap: 2px; color: var(--mobile-muted); font-size: 11px; }
+.rotina-mobile-notice-nav button { min-width: 44px; min-height: 40px; margin-block: -7px; }
 .rotina-mobile-notice-nav button:first-child svg { transform: rotate(180deg); }
+
 .rotina-mobile-notice {
   display: grid;
-  gap: 5px;
-  min-height: 88px;
-  align-content: center;
-  padding: 13px;
-  border: 1px solid var(--mobile-line);
-  border-left: 3px solid var(--mobile-gold-line);
-  border-radius: 13px;
+  grid-template-columns: 43px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 11px;
+  min-height: 67px;
+  padding: 8px 10px;
+  border-radius: 10px 10px 19px 10px;
   background: var(--mobile-tint);
+  box-shadow: inset 2px 0 var(--mobile-gold-line);
   overflow-wrap: anywhere;
 }
-.rotina-mobile-notice img { width: 100%; max-height: 160px; object-fit: contain; border-radius: 8px; }
-.rotina-mobile-notice h3 { margin: 0; font-size: 14px; font-weight: 670; }
-.rotina-mobile-notice p { margin: 0; color: var(--mobile-muted); font-size: 12px; line-height: 1.4; }
-.rotina-mobile-notice a { display: inline-flex; width: fit-content; align-items: center; gap: 6px; color: var(--mobile-accent); font-size: 12px; font-weight: 650; }
 
-.rotina-mobile-agents { margin-top: auto; padding-top: 15px; }
-.rotina-mobile-agent-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.rotina-mobile-notice:has(.rotina-mobile-notice-image) { grid-template-columns: minmax(0, 1fr) auto; }
+.rotina-mobile-notice-image { grid-column: 1 / -1; width: 100%; max-height: 180px; object-fit: contain; border-radius: 8px; }
+
+.rotina-mobile-notice-icon {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  border-right: 1px solid color-mix(in srgb, var(--mobile-gold-line) 35%, transparent);
+  color: var(--mobile-accent);
+}
+
+.rotina-mobile-notice-copy { display: grid; gap: 2px; }
+.rotina-mobile-notice-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 15px; }
+.rotina-mobile-notice-label > span { color: var(--mobile-accent); font-size: 11px; font-weight: 690; }
+.rotina-mobile-notice h3 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: -.02em; }
+.rotina-mobile-notice p { margin: 0; color: var(--mobile-muted); font-size: 11.5px; line-height: 1.35; }
+.rotina-mobile-notice a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 9px; color: var(--mobile-accent); }
+
+.rotina-mobile-agent-list { border-top: 1px solid var(--mobile-line); }
+
 .rotina-mobile-agent {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-height: 58px;
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) 15px;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 5px;
-  border: 1px solid var(--mobile-line);
-  border-radius: 11px;
-  background: var(--mobile-surface);
-  font-size: 11.5px;
+  width: 100%;
+  min-height: 50px;
+  gap: 9px;
+  padding: 6px 2px 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--mobile-line);
+  background: transparent;
+  color: var(--mobile-paper);
+  text-align: left;
   cursor: pointer;
 }
-.rotina-mobile-agent strong { font-weight: 630; overflow-wrap: anywhere; }
+
+.rotina-mobile-agent .rotina-mobile-copy { gap: 2px; }
+.rotina-mobile-agent .rotina-mobile-copy > strong { font-size: 13px; }
+.rotina-mobile-agent > svg { color: var(--mobile-accent); }
 .rotina-mobile-agent-icon { display: grid; flex-shrink: 0; place-items: center; color: var(--mobile-accent); }
-.rotina-mobile-agent-intro .rotina-mobile-agent-icon { width: 36px; height: 36px; border: 1px solid var(--mobile-line); border-radius: 10px; background: var(--mobile-tint); }
+.rotina-mobile-agent .rotina-mobile-agent-icon,
+.rotina-mobile-agent-intro .rotina-mobile-agent-icon { width: 35px; height: 35px; border-radius: 10px; background: var(--mobile-tint); }
 
 .rotina-mobile-nav {
   position: fixed;
-  z-index: 100;
-  inset: auto 0 0;
+  inset: auto max(var(--mobile-pad), env(safe-area-inset-right)) calc(11px + env(safe-area-inset-bottom)) max(var(--mobile-pad), env(safe-area-inset-left));
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 4px;
-  width: min(100%, 460px);
-  min-height: 64px;
+  max-width: 512px;
+  min-height: 61px;
   margin-inline: auto;
-  padding: 6px max(8px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  border-top: 1px solid var(--mobile-gold-line);
-  background: var(--mobile-bar);
-  backdrop-filter: blur(18px);
+  padding: 5px 7px;
+  border: 1px solid #50432e;
+  border-radius: 20px;
+  background: var(--mobile-dock);
+  color: var(--mobile-dock-ink);
+  box-shadow: 0 7px 20px #0002;
 }
 
 .rotina-mobile-nav button {
@@ -304,23 +480,21 @@
   flex: 1;
   justify-items: center;
   align-content: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  min-height: 49px;
+  min-height: 44px;
   padding: 4px;
-  border: 1px solid transparent;
-  border-radius: 11px;
+  border: 0;
+  border-radius: 13px;
   background: transparent;
-  color: var(--mobile-muted);
-  font-size: 10.5px;
-  font-weight: 570;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 620;
   cursor: pointer;
 }
-.rotina-mobile-nav button[aria-current] {
-  border-color: var(--mobile-gold-line);
-  background: var(--mobile-tint);
-  color: var(--mobile-accent);
-}
+
+.rotina-mobile-nav button[aria-current] { background: var(--mobile-fill); color: #292115; }
+.rotina-mobile-visual .rotina-mobile-nav button:focus-visible { outline-color: #e6cc96; }
 
 .rotina-mobile-drawer {
   position: fixed;
@@ -333,10 +507,10 @@
   border: 1px solid var(--mobile-gold-line);
   border-bottom: 0;
   border-radius: 24px 24px 0 0;
-  background: linear-gradient(145deg, var(--mobile-tint), var(--mobile-drawer-paper) 56%);
+  background: var(--mobile-surface);
   color: var(--mobile-paper);
   backdrop-filter: blur(24px);
-  box-shadow: inset 0 1px #f5d39825, 0 -14px 55px #0008;
+  box-shadow: 0 -14px 55px #0004;
 }
 .rotina-mobile-drawer::backdrop { background: #090909a8; }
 .rotina-mobile-drawer[open] { animation: rotina-mobile-slide .22s ease-out; }
@@ -429,27 +603,140 @@
 .rotina-mobile-theme-options input { width: 18px; height: 18px; margin: 0; accent-color: var(--mobile-accent); }
 .rotina-mobile-menu-row { color: var(--mobile-paper); text-decoration: none; }
 
-@media (min-width: 410px) {
-  .rotina-mobile-action { padding-inline: 12px; }
-  .rotina-mobile-action .rotina-mobile-copy > strong { font-size: 13px; }
+@media (max-width: 350px) {
+  .rotina-mobile-welcome { grid-template-columns: minmax(0, 1fr) 105px; min-height: 145px; }
+  .rotina-mobile-portrait { height: 134px; }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 980px) {
+  .rotina-mobile-visual:is(.tema-claro, .tema-escuro) { --mobile-pad: 36px; }
+  .rotina-mobile-visual main { padding-bottom: 54px !important; }
+
+  .rotina-mobile-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    width: min(100%, var(--mobile-max));
+    min-height: 76px;
+    border-bottom: 1px solid var(--mobile-line);
+  }
+
+  .rotina-mobile-header-actions { justify-self: end; }
+  .rotina-mobile-brand { gap: 11px; }
+  .rotina-mobile-brand > span { width: 40px; height: 40px; font-size: 22px; }
+  .rotina-mobile-brand strong { font-size: 21px; }
+  .rotina-mobile-visual .rotina-mobile-header .notification-panel { top: 82px; }
+
+  .rotina-mobile-nav {
+    position: static;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 4px;
+    border-color: var(--mobile-line);
+    border-radius: 11px;
+    background: var(--mobile-surface);
+    color: var(--mobile-paper);
+    box-shadow: none;
+  }
+
+  .rotina-mobile-nav button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding-inline: 14px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .rotina-mobile-nav button svg { width: 17px; height: 17px; }
+  .rotina-mobile-visual .rotina-mobile-nav button:focus-visible { outline-color: var(--mobile-accent); }
+
+  .rotina-mobile-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr);
+    grid-template-areas: "welcome routine" "access agents" "notices agents";
+    align-items: start;
+    gap: 30px clamp(34px, 4vw, 60px);
+    width: min(100%, var(--mobile-max));
+    padding-top: 37px;
+  }
+
+  .rotina-mobile-home[data-rotina="false"] { grid-template-areas: "welcome welcome" "access agents" "notices agents"; }
+  .rotina-mobile-home[data-agentes="false"] { grid-template-areas: "welcome routine" "access access" "notices notices"; }
+  .rotina-mobile-home[data-agentes="false"][data-rotina="false"] { grid-template-areas: "welcome welcome" "access access" "notices notices"; }
+
+  .rotina-mobile-welcome {
+    grid-template-columns: minmax(0, 1fr) clamp(165px, 17vw, 228px);
+    gap: 24px;
+    min-height: 252px;
+    padding-inline-end: 8px;
+  }
+
+  .rotina-mobile-home[data-rotina="false"] .rotina-mobile-welcome { max-width: 760px; }
+  .rotina-mobile-visual .rotina-mobile-intro h1 { font-size: clamp(43px, 4.65vw, 66px); }
+  .rotina-mobile-intro h1 em { margin-top: 4px; font-size: clamp(70px, 7.2vw, 105px); }
+  .rotina-mobile-intro p { gap: 10px; margin-bottom: 14px; font-size: 14px; }
+  .rotina-mobile-intro p::before { flex-basis: 23px; }
+  .rotina-mobile-portrait { height: 246px; border-radius: 120px 120px 15px 15px; }
+  .rotina-mobile-portrait::after { inset: -6px -6px 8px 7px; }
+  .rotina-mobile-portrait figcaption { font-size: 11px; }
+
+  .rotina-mobile-routine {
+    grid-template-columns: 51px minmax(0, 1fr) 42px;
+    align-self: center;
+    gap: 14px;
+    min-height: 174px;
+    margin-top: 0;
+    padding: 21px 19px;
+    border-radius: 14px 36px 14px 14px;
+  }
+
+  .rotina-mobile-routine::after { inset: auto -5px -94px auto; width: 230px; height: 213px; }
+  .rotina-mobile-routine-icon { width: 51px; height: 51px; align-self: start; }
+  .rotina-mobile-routine-arrow { width: 42px; height: 42px; }
+  .rotina-mobile-routine-copy { gap: 7px; }
+  .rotina-mobile-routine-copy > strong { font-size: clamp(18px, 1.7vw, 23px); line-height: 1.14; }
+  .rotina-mobile-routine-copy > small { font-size: 12px; }
+  .rotina-mobile-routine progress { width: min(180px, 100%); height: 5px; }
+  .rotina-mobile-routine-next { display: grid; gap: 4px; margin-top: 7px; color: var(--mobile-routine-ink); font-size: 12px; line-height: 1.35; }
+  .rotina-mobile-routine-next > span { color: var(--mobile-routine-muted); font-size: 11px; font-weight: 650; }
+
+  .rotina-mobile-access, .rotina-mobile-notices, .rotina-mobile-agents { min-width: 0; margin-top: 0; }
+  .rotina-mobile-section-header { min-height: 44px; margin-bottom: 8px; }
+  .rotina-mobile-visual .rotina-mobile-section-header h2 { font-size: 26px; }
+  .rotina-mobile-home .rotina-mobile-action-list { grid-auto-columns: clamp(137px, 29%, 188px); gap: 10px; margin-inline-end: 0; padding: 4px 4px 6px; }
+  .rotina-mobile-access-arrows { display: flex; }
+  .rotina-mobile-action { min-height: 105px; gap: 11px; padding: 12px; }
+  .rotina-mobile-action .rotina-mobile-copy > strong { font-size: 14px; }
+
+  .rotina-mobile-notice { grid-template-columns: 55px minmax(0, 1fr) auto; min-height: 78px; padding: 10px 14px; }
+  .rotina-mobile-notice h3 { font-size: 15px; }
+  .rotina-mobile-agent { grid-template-columns: 40px minmax(0, 1fr) 18px; min-height: 68px; gap: 13px; }
+  .rotina-mobile-agent .rotina-mobile-agent-icon { width: 40px; height: 40px; }
+  .rotina-mobile-agent .rotina-mobile-copy > strong { font-size: 14px; }
+  .rotina-mobile-agent .rotina-mobile-copy > small { font-size: 12px; }
+
   .rotina-mobile-drawer {
-    inset: 76px max(12px, calc((100vw - 900px) / 2 + 20px)) auto auto;
-    width: 360px;
+    inset: 82px max(12px, calc((100vw - var(--mobile-max)) / 2 + var(--mobile-pad))) auto auto;
+    width: 390px;
     margin: 0;
     border-bottom: 1px solid var(--mobile-gold-line);
-    border-radius: 22px;
+    border-radius: 17px;
   }
 }
 
 @media (hover: hover) {
   .rotina-mobile-action:hover,
   .rotina-mobile-agent:hover,
-  .rotina-mobile-drawer nav button:hover, .rotina-mobile-menu-row:hover { background-color: var(--mobile-tint); }
+  .rotina-mobile-notice a:hover,
+  .rotina-mobile-drawer nav button:hover,
+  .rotina-mobile-menu-row:hover { background-color: var(--mobile-tint); }
+  .rotina-mobile-routine:hover .rotina-mobile-routine-arrow { transform: translateX(3px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rotina-mobile-drawer[open] { animation: none; }
+  .rotina-mobile-routine-arrow { transition: none; }
 }

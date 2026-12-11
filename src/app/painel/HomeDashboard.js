@@ -135,8 +135,10 @@ export default function HomeDashboard({
       banners={banners}
       carregandoAvisos={conteudosCarregando}
       assistenteLiberado={assistenteLiberado}
+      rotinaLiberada={rotinaLiberada}
       totalTarefas={progressoCarregado ? tarefasHoje.length : 0}
       tarefasFeitas={totalConcluidas}
+      proximaTarefa={progressoCarregado ? proximaTarefa?.titulo : null}
     />
   }
 

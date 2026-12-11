@@ -9,7 +9,6 @@ const agents = [
   {
     id: 'agente-vendas',
     label: 'Agente de vendas',
-    shortLabel: 'Vendas',
     description: 'Atendimento, WhatsApp e fechamento',
     icon: 'comments',
     examples: [
@@ -20,7 +19,6 @@ const agents = [
   {
     id: 'agente-conteudo',
     label: 'Conteúdo personalizado',
-    shortLabel: 'Conteúdo',
     description: 'Posts, legendas e roteiros para sua loja',
     icon: 'quickAssistant',
     examples: [
@@ -31,7 +29,6 @@ const agents = [
   {
     id: 'agente-suporte',
     label: 'Suporte de conteúdo',
-    shortLabel: 'Suporte',
     description: 'Dúvidas sobre aulas, materiais e campanhas',
     icon: 'support',
     examples: [
@@ -93,13 +90,53 @@ function AccessIcon({ icon }) {
 }
 
 function AccessCarousel({ items, onSelect, totalTarefas, tarefasFeitas }) {
+  const listRef = useRef(null)
+  const [scroll, setScroll] = useState({ previous: false, next: false })
+
+  useEffect(() => {
+    const list = listRef.current
+    function updateScroll() {
+      setScroll({
+        previous: list.scrollLeft > 1,
+        next: list.scrollLeft + list.clientWidth < list.scrollWidth - 1,
+      })
+    }
+
+    const observer = new ResizeObserver(updateScroll)
+    observer.observe(list)
+    list.addEventListener('scroll', updateScroll, { passive: true })
+    updateScroll()
+    return () => {
+      list.removeEventListener('scroll', updateScroll)
+      observer.disconnect()
+    }
+  }, [items.length])
+
+  function scrollAccess(direction) {
+    const list = listRef.current
+    const [first, second] = list.children
+    if (!second) return
+    const distance = second.offsetLeft - first.offsetLeft
+    const maxScroll = list.scrollWidth - list.clientWidth
+    const position = Math.round(list.scrollLeft / distance)
+    const target = Math.max(0, Math.min(maxScroll, (position + direction) * distance))
+    const reduzMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    list.scrollTo({ left: target, behavior: reduzMovimento ? 'instant' : 'smooth' })
+  }
+
   return (
     <section className="rotina-mobile-access" aria-labelledby="rotina-mobile-access-title">
       <header className="rotina-mobile-section-header">
         <h2 id="rotina-mobile-access-title">Seus acessos</h2>
-        <button type="button" onClick={() => onSelect('acessos')}>Ver todos <Control name="chevron" size={14} /></button>
+        <div className="rotina-mobile-access-controls">
+          <div className="rotina-mobile-access-arrows">
+            <button type="button" aria-label="Atalho anterior" disabled={!scroll.previous} onClick={() => scrollAccess(-1)}><Control name="chevron" size={16} /></button>
+            <button type="button" aria-label="Próximo atalho" disabled={!scroll.next} onClick={() => scrollAccess(1)}><Control name="chevron" size={16} /></button>
+          </div>
+          <button type="button" onClick={() => onSelect('acessos')}>Ver todos <Control name="chevron" size={14} /></button>
+        </div>
       </header>
-      <ul className="rotina-mobile-action-list" aria-label="Atalhos do plano">
+      <ul ref={listRef} className="rotina-mobile-action-list" aria-label="Atalhos do plano">
         {items.map(item => (
           <li key={item.id}>
             <AccessControl item={item} className="rotina-mobile-action" onSelect={onSelect}>
@@ -125,43 +162,63 @@ function Avisos({ banners, carregando }) {
   const linkValido = link && (/^https?:\/\//i.test(link) || /^\/(?![\/\\])/.test(link))
 
   return (
-    <section className="rotina-mobile-notices" aria-labelledby="rotina-mobile-notices-title">
-      <header className="rotina-mobile-section-header">
-        <h2 id="rotina-mobile-notices-title">Avisos</h2>
-        {total > 1 && <div className="rotina-mobile-notice-nav">
-          <button type="button" aria-label="Aviso anterior" onClick={() => setIndex((atual - 1 + total) % total)}><Control name="chevron" size={16} /></button>
-          <span>{atual + 1} de {total}</span>
-          <button type="button" aria-label="Próximo aviso" onClick={() => setIndex((atual + 1) % total)}><Control name="chevron" size={16} /></button>
-        </div>}
-      </header>
+    <section className="rotina-mobile-notices" aria-label="Avisos">
       <article className="rotina-mobile-notice" aria-live="polite">
-        {banner?.imagem && (
+        {banner?.imagem ? (
           // Os avisos podem usar imagens hospedadas em vários domínios.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={banner.imagem} alt={banner.titulo ? '' : 'Imagem do aviso'} loading="lazy" />
-        )}
-        {!banner && <p>{carregando ? 'Buscando avisos…' : 'Sem avisos no momento.'}</p>}
-        {banner?.titulo && <h3>{banner.titulo}</h3>}
-        {banner?.texto && <p>{banner.texto}</p>}
-        {linkValido && <a href={link} target="_blank" rel="noopener noreferrer">Abrir aviso <Control name="arrow" size={15} /></a>}
+          <img className="rotina-mobile-notice-image" src={banner.imagem} alt={banner.titulo ? '' : 'Imagem do aviso'} loading="lazy" />
+        ) : <span className="rotina-mobile-notice-icon"><AppIcon name="broadcast" size={24} /></span>}
+        <div className="rotina-mobile-notice-copy">
+          <div className="rotina-mobile-notice-label">
+            <span>Aviso</span>
+            {total > 1 && <div className="rotina-mobile-notice-nav">
+              <button type="button" aria-label="Aviso anterior" onClick={() => setIndex((atual - 1 + total) % total)}><Control name="chevron" size={16} /></button>
+              <span>{atual + 1} de {total}</span>
+              <button type="button" aria-label="Próximo aviso" onClick={() => setIndex((atual + 1) % total)}><Control name="chevron" size={16} /></button>
+            </div>}
+          </div>
+          {!banner && <p>{carregando ? 'Buscando avisos…' : 'Sem avisos no momento.'}</p>}
+          {banner?.titulo && <h3>{banner.titulo}</h3>}
+          {banner?.texto && <p>{banner.texto}</p>}
+        </div>
+        {linkValido && <a aria-label={banner.titulo ? `Abrir aviso: ${banner.titulo}` : 'Abrir aviso'} href={link} target="_blank" rel="noopener noreferrer"><Control name="chevron" size={18} /></a>}
       </article>
     </section>
   )
 }
 
-export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAvisos, assistenteLiberado, totalTarefas, tarefasFeitas }) {
+function RoutineShortcut({ totalTarefas, tarefasFeitas, proximaTarefa, onSelect }) {
   return (
-    <div className="rotina-mobile-home">
+    <button className="rotina-mobile-routine" type="button" onClick={() => onSelect('rotina')}>
+      <span className="rotina-mobile-routine-icon"><AppIcon name="routine" size={22} /></span>
+      <span className="rotina-mobile-routine-copy">
+        <strong>Ver minha rotina</strong>
+        <small>{totalTarefas > 0 ? `${tarefasFeitas} de ${totalTarefas} tarefas feitas` : 'Confira as tarefas do dia'}</small>
+        {totalTarefas > 0 && <progress aria-label="Progresso da rotina" value={tarefasFeitas} max={totalTarefas} />}
+        {proximaTarefa && <span className="rotina-mobile-routine-next"><span>Próxima tarefa</span>{proximaTarefa}</span>}
+      </span>
+      <span className="rotina-mobile-routine-arrow"><Control name="arrow" size={19} /></span>
+    </button>
+  )
+}
+
+export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAvisos, assistenteLiberado, rotinaLiberada, totalTarefas, tarefasFeitas, proximaTarefa }) {
+  return (
+    <div className="rotina-mobile-home" data-agentes={assistenteLiberado} data-rotina={rotinaLiberada}>
       <section className="rotina-mobile-welcome" aria-labelledby="rotina-mobile-title">
-        <figure className="rotina-mobile-portrait">
-          <Image src="/suzana-autoridade.jpg" alt="Suzana Zatorre" fill sizes="(max-width: 419px) 34vw, 180px" loading="eager" />
-          <figcaption>Suzana Zatorre</figcaption>
-        </figure>
         <div className="rotina-mobile-intro">
           <p>Oi, {nome}.</p>
-          <h1 id="rotina-mobile-title">O que você quer <em>fazer hoje?</em></h1>
+          <h1 id="rotina-mobile-title"><span>O que você</span>{' '}<span>quer fazer</span>{' '}<em>hoje?</em></h1>
         </div>
+        <figure className="rotina-mobile-portrait">
+          <div className="rotina-mobile-portrait-crop">
+            <Image src="/suzana-autoridade.jpg" alt="Suzana Zatorre" fill sizes="(max-width: 350px) 185px, (max-width: 979px) 225px, 440px" loading="eager" />
+          </div>
+          <figcaption>Suzana Zatorre</figcaption>
+        </figure>
       </section>
+      {rotinaLiberada && <RoutineShortcut totalTarefas={totalTarefas} tarefasFeitas={tarefasFeitas} proximaTarefa={proximaTarefa} onSelect={onSelect} />}
       <AccessCarousel items={atalhos} onSelect={onSelect} totalTarefas={totalTarefas} tarefasFeitas={tarefasFeitas} />
       <Avisos banners={banners} carregando={carregandoAvisos} />
 
@@ -170,9 +227,10 @@ export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAv
           <header className="rotina-mobile-section-header"><h2 id="rotina-mobile-agents-title">Agentes da loja</h2></header>
           <ul className="rotina-mobile-agent-list">
             {agents.map(agent => <li key={agent.id}>
-              <button className="rotina-mobile-agent" aria-label={agent.label} type="button" onClick={() => onSelect(agent.id)}>
+              <button className="rotina-mobile-agent" type="button" onClick={() => onSelect(agent.id)}>
                 <span className="rotina-mobile-agent-icon"><AppIcon name={agent.icon} size={19} /></span>
-                <strong>{agent.shortLabel}</strong>
+                <span className="rotina-mobile-copy"><strong>{agent.label}</strong><small>{agent.description}</small></span>
+                <Control name="chevron" size={15} />
               </button>
             </li>)}
           </ul>
@@ -182,14 +240,14 @@ export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAv
   )
 }
 
-export function MobilePanelHeader({ nome, tituloSecao, onSelect, tema, children }) {
+export function MobilePanelHeader({ tituloSecao, onSelect, tema, navegacao, children }) {
   return (
     <header className="rotina-mobile-header">
       <div className="rotina-mobile-brand"><span aria-hidden="true">SZ</span><strong>Rotina</strong>{tituloSecao !== 'Hoje' && tituloSecao && <small>{tituloSecao}</small>}</div>
+      {navegacao}
       <div className="rotina-mobile-header-actions">
         {children}
         <button type="button" className="rotina-mobile-icon-button" aria-label="Aparência" aria-haspopup="dialog" onClick={() => onSelect('aparencia')}><Control name={tema} size={19} /></button>
-        <button type="button" className="rotina-mobile-avatar" aria-label="Abrir menu do perfil" aria-haspopup="dialog" onClick={() => onSelect('menu')}>{nome.slice(0, 1).toUpperCase()}</button>
       </div>
     </header>
   )

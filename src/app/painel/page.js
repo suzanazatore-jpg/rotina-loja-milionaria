@@ -51,8 +51,8 @@ const BANNERS_PADRAO = [
 const MEDIA_TEMA_ESCURO = '(prefers-color-scheme: dark)'
 const CHAVE_TEMA_MOBILE = 'rotina-tema-mobile'
 const CORES_MOBILE = {
-  claro: { bg: '#F7F4EE', card: '#FFFDFA', card2: '#F0EAE0', borda: '#DDD0BA', tx: '#201D17', tx2: '#5E574A', tx3: '#655D50' },
-  escuro: { bg: '#0B0B0B', card: '#141414', card2: '#1C1C1C', borda: '#39342B', tx: '#F7F6F3', tx2: '#CCC9C1', tx3: '#B4B0A7' },
+  claro: { bg: '#F7F5EE', card: '#FCFAF5', card2: '#EFE9DC', borda: '#DED7C8', tx: '#1B1915', tx2: '#615B50', tx3: '#615B50' },
+  escuro: { bg: '#11110F', card: '#191815', card2: '#272217', borda: '#39352D', tx: '#F5F0E4', tx2: '#C0B8A8', tx3: '#C0B8A8' },
 }
 
 function lerTemaMobile() {
@@ -261,8 +261,8 @@ export default function Painel() {
     ? { bg: '#0A0A0A', card: '#111111', card2: '#1A1A1A', borda: '#2A2A2A', tx: '#FFFFFF', tx2: '#888888', tx3: '#555555' }
     : { bg: '#F7F6F2', card: '#FFFFFF', card2: '#F0EFEA', borda: '#E2E0D8', tx: '#1A1A18', tx2: '#6A6A62', tx3: '#A0A098' }
   const temAcessoPremium = ['implementacao', 'mentoria'].includes(tipoAcesso)
-  const ouro = mobilePreview ? (temaPainel === 'claro' ? '#76551F' : '#D8B675') : '#D4AF37'
-  const ouroGrad = mobilePreview ? (temaPainel === 'claro' ? '#E5CC9C' : '#D8B675') : 'linear-gradient(135deg, #D4AF37, #F5D76E)'
+  const ouro = mobilePreview ? (temaPainel === 'claro' ? '#825E27' : '#E0BA75') : '#D4AF37'
+  const ouroGrad = mobilePreview ? (temaPainel === 'claro' ? '#E9D8B1' : '#E6CC96') : 'linear-gradient(135deg, #D4AF37, #F5D76E)'
   const bannersLegados = banners.length ? banners : BANNERS_PADRAO
   const totalBannersLegados = bannersLegados.length
 
@@ -646,7 +646,12 @@ export default function Painel() {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
 
         {mobilePreview ? (
-          <MobilePanelHeader nome={nomeExibe} tituloSecao={tituloSecao} onSelect={abrirNoMobile} tema={temaPainel}>
+          <MobilePanelHeader
+            tituloSecao={tituloSecao}
+            onSelect={abrirNoMobile}
+            tema={temaPainel}
+            navegacao={<MobilePanelNavigation secao={mobileDrawer || secao} onSelect={abrirNoMobile} rotinaLiberada={rotinaLiberada} precificacaoLiberada={precificacaoLiberada} />}
+          >
             <NotificationCenter cores={cores} ouro={ouro} onNavigate={irPara} />
           </MobilePanelHeader>
         ) : <header className={secao === 'inicio' ? 'topbar-hide-mobile' : ''} style={{ background: cores.card, borderBottom: `1px solid ${cores.borda}`, padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 10 }}>
@@ -986,9 +991,7 @@ export default function Painel() {
       )}
 
       {/* ═══════ BOTTOM NAV (mobile) — visível desde a primeira tela ═══════ */}
-      {mobilePreview ? <>
-        <MobilePanelNavigation secao={mobileDrawer || secao} onSelect={abrirNoMobile} rotinaLiberada={rotinaLiberada} precificacaoLiberada={precificacaoLiberada} />
-        {mobileDrawer && <MobilePanelDrawer
+      {mobilePreview ? (mobileDrawer && <MobilePanelDrawer
           view={mobileDrawer}
           onClose={() => setMobileDrawer(null)}
           onSelect={abrirNoMobile}
@@ -997,8 +1000,7 @@ export default function Painel() {
           tema={temaMobile}
           onThemeChange={alterarTemaMobile}
           menu={isAdmin ? [...menu, { id: 'escritorio', label: 'Meu escritório', icone: 'settings' }] : menu}
-        />}
-      </> : <nav className="bottom-nav" aria-label="Menu principal" style={{ display: 'none', position: 'fixed', bottom: 0, left: 0, right: 0, height: '68px', background: cores.card, borderTop: `1px solid ${cores.borda}`, zIndex: 90, boxShadow: '0 -8px 24px rgba(0,0,0,.08)' }}>
+        />) : <nav className="bottom-nav" aria-label="Menu principal" style={{ display: 'none', position: 'fixed', bottom: 0, left: 0, right: 0, height: '68px', background: cores.card, borderTop: `1px solid ${cores.borda}`, zIndex: 90, boxShadow: '0 -8px 24px rgba(0,0,0,.08)' }}>
           <div style={{ display: 'flex', height: '100%' }}>
             {menuMobileItens.map(item => (
               <button key={item.id} onClick={() => irPara(item.id)} aria-current={secao === item.id ? 'page' : undefined} style={bniStyle(cores, ouro, secao === item.id)}><AppIcon name={item.icone} size={20} />{item.label}</button>
