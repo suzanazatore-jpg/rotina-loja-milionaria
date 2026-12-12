@@ -5,6 +5,8 @@ import { NextResponse } from 'next/server'
 import { enviarEmailBoasVindas } from '@/lib/enviarEmailBoasVindas'
 import { enviarEmailRenovacao } from '@/lib/enviarEmailRenovacao'
 import { gerarSenhaNumerica } from '@/lib/gerarSenha'
+import { accessLoginUrl } from '@/lib/brandOnboarding'
+import { needsBrandOnboarding } from '@/lib/brandOnboardingServer'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -221,7 +223,7 @@ function normalizarTelefone(telefone) {
   return num
 }
 
-async function dispararWhatsappAcesso({ nome, email, senha, whatsapp, tipo_acesso, nome_produto }) {
+async function dispararWhatsappAcesso({ nome, email, senha, whatsapp, tipo_acesso, nome_produto, brandOnboarding }) {
   const url = process.env.PABBLY_WEBHOOK_ACESSO_URL
   if (!url) { console.error('PABBLY_WEBHOOK_ACESSO_URL nao configurada'); return }
   const telefone = normalizarTelefone(whatsapp)
@@ -236,7 +238,7 @@ async function dispararWhatsappAcesso({ nome, email, senha, whatsapp, tipo_acess
         primeiro_nome: (nome || '').split(' ')[0],
         email, senha, telefone, tipo_acesso,
         nome_produto: nome_produto || '',
-        link_app: 'https://rotina.suzanazatorre.com.br/login',
+        link_app: accessLoginUrl({ brandOnboarding }),
       }),
     })
     console.log('WhatsApp Pabbly disparado:', email, 'status', resp.status)
@@ -336,10 +338,11 @@ export async function POST(request) {
       }
 
       await notifyGuruCommerce(supabaseAdmin, payload, novoUserId, false)
-      try { await enviarEmailBoasVindas({ nome, email, senha }) }
+      const brandOnboarding = await needsBrandOnboarding(supabaseAdmin, [plano.id], novoUserId)
+      try { await enviarEmailBoasVindas({ nome, email, senha, brandOnboarding }) }
       catch (e) { console.error('Erro e-mail boas-vindas:', e) }
 
-      await dispararWhatsappAcesso({ nome, email, senha, whatsapp, tipo_acesso, nome_produto: nomeProduto })
+      await dispararWhatsappAcesso({ nome, email, senha, whatsapp, tipo_acesso, nome_produto: nomeProduto, brandOnboarding })
 
       return NextResponse.json({ success: true, tipo: 'nova_aluna_assinatura', email }, { status: 201 })
     }
@@ -424,10 +427,11 @@ export async function POST(request) {
       }
 
       await notifyGuruCommerce(supabaseAdmin, payload, novoUserId, false)
-      try { await enviarEmailBoasVindas({ nome, email, senha }) }
+      const brandOnboarding = await needsBrandOnboarding(supabaseAdmin, [plano.id], novoUserId)
+      try { await enviarEmailBoasVindas({ nome, email, senha, brandOnboarding }) }
       catch (e) { console.error('Erro e-mail boas-vindas:', e) }
 
-      await dispararWhatsappAcesso({ nome, email, senha, whatsapp, tipo_acesso, nome_produto: nomeProduto })
+      await dispararWhatsappAcesso({ nome, email, senha, whatsapp, tipo_acesso, nome_produto: nomeProduto, brandOnboarding })
 
       return NextResponse.json({ success: true, tipo: 'nova_aluna_venda', email, tipo_acesso, plano: plano.name }, { status: 201 })
     }

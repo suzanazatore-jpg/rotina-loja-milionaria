@@ -161,7 +161,7 @@ test('paid main and additional grant both plans once, preserving the longest sha
     {table:'enrollments',data:[]},{table:'enrollments',data:null,check(ops){assert.equal(ops.find(row=>row[0]==='insert')[1].expires_at,untilMain)}},
     {table:'enrollments',data:[{id:'enrolled',expires_at:untilMain}]},{table:'enrollments',data:null,check(ops){assert.equal(ops.find(row=>row[0]==='update')[1].expires_at,untilBump)}},
     {table:'enrollments',data:[]},{table:'enrollments',data:null,check(ops){assert.equal(ops.find(row=>row[0]==='insert')[1].expires_at,untilBump)}},
-    {table:'customers',data:null},{table:'webhook_events',data:null,check(ops){assert.deepEqual(ops.find(row=>row[0]==='update')[1].payload.plan_ids,['plan-main','plan-bump'])}},
+    {table:'customers',data:null},{table:'plan_app_contents',data:[]},{table:'webhook_events',data:null,check(ops){assert.deepEqual(ops.find(row=>row[0]==='update')[1].payload.plan_ids,['plan-main','plan-bump'])}},
   ]
   const previous=process.env.CHECKOUT_FULFILLMENT_ENABLED,brevo=process.env.BREVO_API_KEY
   process.env.CHECKOUT_FULFILLMENT_ENABLED='true';delete process.env.BREVO_API_KEY

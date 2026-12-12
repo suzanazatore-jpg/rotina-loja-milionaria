@@ -6,6 +6,7 @@ import { enviarEmailBoasVindas } from './enviarEmailBoasVindas.js'
 import { enviarEmailRenovacao } from './enviarEmailRenovacao.js'
 import { notifyAccessPabbly } from './checkoutAccessPabblyServer.js'
 import { canPreparePlanDraft } from './contractPlanLinks.js'
+import { needsBrandOnboarding } from './brandOnboardingServer.js'
 
 async function checked(query) {
   const { data, error } = await query
@@ -145,13 +146,16 @@ export async function fulfillPaidOrder(db, orderId) {
     }
     }
     await checked(db.from('customers').update({ profile_id: profile.id }).eq('id', customer.id))
+    const planIds = plans.map(plan => plan.id)
+    const brandOnboarding = !order.parent_order_id && !order.event_id?.startsWith('cycle:')
+      && await needsBrandOnboarding(db, planIds, profile.id)
     // Falha de email fica registrada para reenvio no painel; não repete a liberação.
     let emailStatus = 'sent'
     try {
-      if (password) await enviarEmailBoasVindas({ nome: customer.name, email: customer.email, senha: password })
+      if (password || brandOnboarding) await enviarEmailBoasVindas({ nome: customer.name, email: customer.email, senha: password, brandOnboarding })
       else await enviarEmailRenovacao({ nome: customer.name, email: customer.email, valor: (order.total_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), proximaCobranca: new Date(expiration).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })
     } catch { emailStatus = 'failed' }
-    await checked(db.from('webhook_events').update({ processed_at: new Date().toISOString(), error: emailStatus === 'failed' ? 'Email não enviado; reenviar pelo painel de alunas.' : null, payload: { order_id: order.id, profile_id: profile.id, plan_ids: plans.map(plan => plan.id), email_status: emailStatus } }).eq('id', event.id))
+    await checked(db.from('webhook_events').update({ processed_at: new Date().toISOString(), error: emailStatus === 'failed' ? 'Email não enviado; reenviar pelo painel de alunas.' : null, payload: { order_id: order.id, profile_id: profile.id, plan_ids: planIds, email_status: emailStatus, brand_onboarding: brandOnboarding } }).eq('id', event.id))
     // Aciona o Pabbly somente depois de concluir a liberação, sem aguardar a rede no checkout.
     // Nunca executa envios reais em build, testes ou ambientes preview.
     if (process.env.VERCEL_ENV === 'production') {
@@ -160,7 +164,7 @@ export async function fulfillPaidOrder(db, orderId) {
         after(async () => {
           try {
             const offering = await db.from('offers').select('name').eq('id',order.offer_id).maybeSingle()
-            await notifyAccessPabbly(db,{order,customer,password,productName:offering.data?.name})
+            await notifyAccessPabbly(db,{order,customer,password,productName:offering.data?.name,brandOnboarding})
           } catch { /* A falha do Pabbly não altera o pagamento ou a liberação. */ }
         })
       } catch { /* O pagamento permanece aprovado mesmo se o agendamento falhar. */ }

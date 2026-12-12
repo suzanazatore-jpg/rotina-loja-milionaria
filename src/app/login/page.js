@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { BRAND_PATH, loginDestination } from '@/lib/brandOnboarding'
 import {
   getRememberLoginPreference,
   getStoredLoginEmail,
@@ -23,6 +24,7 @@ export default function Login() {
   const router = useRouter()
 
   useEffect(() => {
+    let active = true
     const frame = window.requestAnimationFrame(() => {
       setManterConectada(getRememberLoginPreference())
 
@@ -30,12 +32,20 @@ export default function Login() {
       const emailDoLink = (parametrosDoLink.get('email') || '').trim().toLowerCase()
       setEmail(emailDoLink || getStoredLoginEmail())
 
+      if (loginDestination(new URLSearchParams(window.location.search).get('next')) === BRAND_PATH) {
+        supabase.auth.getSession().then(({ data: { session } }) => {
+          if (active && session && (!emailDoLink || session.user.email?.toLowerCase() === emailDoLink)) {
+            router.replace(BRAND_PATH)
+          }
+        }).catch(() => {})
+      }
+
       if (emailDoLink) {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
       }
     })
-    return () => window.cancelAnimationFrame(frame)
-  }, [])
+    return () => { active = false; window.cancelAnimationFrame(frame) }
+  }, [router])
 
   async function handleLogin(e) {
     e.preventDefault()
@@ -48,7 +58,7 @@ export default function Login() {
     else {
       storeLoginEmail(emailNormalizado, manterConectada)
       const next = new URLSearchParams(window.location.search).get('next')
-      router.push(next && /^\/protocolo\/[a-z0-9-]+(?:\?(?:preview=1(?:&aula=[0-9a-f-]+)?|aula=[0-9a-f-]+))?$/.test(next) ? next : '/painel')
+      router.push(loginDestination(next))
     }
   }
 

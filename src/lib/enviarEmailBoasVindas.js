@@ -1,8 +1,9 @@
+import { accessLoginUrl } from './brandOnboarding.js'
+
 // E-mail de boas-vindas enviado pelo Brevo, com botão próprio e link de reserva.
 // Usa HTML inline e tabelas para compatibilidade com Outlook, Gmail e modo escuro.
 // Mantém a mesma interface utilizada nos fluxos de criação e reenvio de acesso.
 
-const LOGIN_PADRAO = 'https://rotina.suzanazatorre.com.br/login'
 const REMETENTE = { name: 'Rotina da Loja Milionária', email: 'suporte@suzanazatorre.com.br' }
 
 function escaparHtml(valor) {
@@ -11,12 +12,14 @@ function escaparHtml(valor) {
   })[caractere])
 }
 
-export function montarEmailBoasVindas({ nome, email, senha }) {
+export function montarEmailBoasVindas({ nome, email, senha, brandOnboarding = false }) {
   const emailNormalizado = String(email || '').trim().toLowerCase()
-  const loginUrl = new URL(process.env.NEXT_PUBLIC_LOGIN_URL || LOGIN_PADRAO)
-  loginUrl.hash = new URLSearchParams({ email: emailNormalizado }).toString()
-  const linkLogin = loginUrl.toString()
-  const linkVisivel = loginUrl.origin + loginUrl.pathname
+  const linkLogin = accessLoginUrl({ email: emailNormalizado, brandOnboarding, base: process.env.NEXT_PUBLIC_LOGIN_URL || undefined })
+  const loginUrl = new URL(linkLogin)
+  const linkVisivel = loginUrl.origin + loginUrl.pathname + loginUrl.search
+  const cta = brandOnboarding ? 'CONFIGURAR MINHA LOJA' : 'ACESSAR A PLATAFORMA'
+  const instructions = brandOnboarding ? ' Preencha o checklist Minha Marca para configurar a voz da sua loja.' : ''
+  const credentials = senha ? ' Use os dados abaixo para entrar:' : ' Entre com o e-mail da compra e sua senha atual.'
   const nomeSeguro = escaparHtml(nome || 'aluna')
   const emailSeguro = escaparHtml(emailNormalizado)
   const senhaSegura = escaparHtml(senha)
@@ -35,18 +38,18 @@ export function montarEmailBoasVindas({ nome, email, senha }) {
     '👑 ROTINA DA LOJA MILIONÁRIA</td></tr>',
     '<tr><td style="padding:18px 28px 10px;font-family:Arial,Helvetica,sans-serif;color:#ffffff;">',
     '<p style="margin:0 0 16px;font-size:20px;line-height:1.4;font-weight:700;color:#ffffff;">Bem-vinda, ' + nomeSeguro + '! 🎉</p>',
-    '<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#ffffff;">Seu acesso à <strong style="color:#F5D76E;">Rotina da Loja Milionária</strong> já está liberado. Use os dados abaixo para entrar:</p>',
-    '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="#262626" style="background-color:#262626;border:1px solid #D4AF37;border-radius:10px;">',
+    '<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#ffffff;">Seu acesso à <strong style="color:#F5D76E;">Rotina da Loja Milionária</strong> já está liberado.' + credentials + instructions + '</p>',
+    ...(senha ? ['<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="#262626" style="background-color:#262626;border:1px solid #D4AF37;border-radius:10px;">',
     '<tr><td style="padding:18px 20px;font-size:14px;line-height:1.8;color:#ffffff;">',
     '<span style="color:#F5D76E;font-weight:700;">SEUS DADOS DE ACESSO</span>',
     '<div style="color:#ffffff;">E-mail: <strong>' + emailSeguro + '</strong></div>',
     '<div style="color:#ffffff;">Senha: <strong>' + senhaSegura + '</strong></div>',
-    '</td></tr></table>',
+    '</td></tr></table>'] : []),
     '</td></tr>',
     '<tr><td align="center" style="padding:18px 28px 8px;">',
     '<table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr>',
     '<td align="center" bgcolor="#D4AF37" style="background-color:#D4AF37;border-radius:9px;">',
-    '<a href="' + linkSeguro + '" target="_blank" style="display:inline-block;padding:16px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;text-decoration:none;background-color:#D4AF37;color:#101010;border-radius:9px;">ACESSAR A PLATAFORMA</a>',
+    '<a href="' + linkSeguro + '" target="_blank" style="display:inline-block;padding:16px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;text-decoration:none;background-color:#D4AF37;color:#101010;border-radius:9px;">' + cta + '</a>',
     '</td></tr></table></td></tr>',
     '<tr><td align="center" style="padding:12px 28px 26px;font-family:Arial,Helvetica,sans-serif;">',
     '<p style="font-size:13px;line-height:1.6;color:#ffffff;margin:0 0 9px;">Se o botão não aparecer, acesse diretamente pelo link:</p>',
@@ -56,26 +59,25 @@ export function montarEmailBoasVindas({ nome, email, senha }) {
 
   const textContent = [
     'Bem-vinda, ' + String(nome || 'aluna') + '!',
-    'Seu acesso à Rotina da Loja Milionária já está liberado.',
+    'Seu acesso à Rotina da Loja Milionária já está liberado.' + instructions,
     '',
-    'SEUS DADOS DE ACESSO',
-    'E-mail: ' + emailNormalizado,
-    'Senha: ' + String(senha ?? ''),
+    ...(senha ? ['SEUS DADOS DE ACESSO', 'E-mail: ' + emailNormalizado, 'Senha: ' + senha] : [credentials.trim()]),
     '',
-    'ACESSAR A PLATAFORMA:',
+    cta + ':',
     linkLogin,
   ].join('\n')
 
   return { htmlContent, textContent, linkLogin }
 }
 
-export async function enviarEmailBoasVindas({ nome, email, senha }) {
+export async function enviarEmailBoasVindas({ nome, email, senha, brandOnboarding = false }) {
   const apiKey = process.env.BREVO_API_KEY
   if (!apiKey) throw new Error('BREVO_API_KEY não configurada')
 
-  const { htmlContent, textContent } = montarEmailBoasVindas({ nome, email, senha })
+  const { htmlContent, textContent } = montarEmailBoasVindas({ nome, email, senha, brandOnboarding })
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
+    signal: AbortSignal.timeout(15000),
     headers: {
       'Content-Type': 'application/json',
       'api-key': apiKey,
@@ -83,7 +85,7 @@ export async function enviarEmailBoasVindas({ nome, email, senha }) {
     body: JSON.stringify({
       sender: REMETENTE,
       to: [{ email, name: nome }],
-      subject: '👑 Bem-vinda à Rotina da Loja Milionária — seus dados de acesso',
+      subject: brandOnboarding ? 'Seu acesso ao Rotina está liberado 💛' : '👑 Bem-vinda à Rotina da Loja Milionária — seus dados de acesso',
       htmlContent,
       textContent,
     }),
