@@ -357,6 +357,16 @@ export default function Painel() {
         setTrafegoLiberado(dados.acessos?.traffic === true)
         setProtocolos(dados.acessos?.protocols || [])
         setConteudosLiberados(dados.acessos?.contents || [])
+        // Primeiro acesso: abre o diagnóstico da loja antes do painel (a aluna pode pular uma vez).
+        if (session.user.email !== ADMIN_EMAIL && hasBrandAccess(dados.acessos?.contents || [])) {
+          try {
+            const respostaDiagnostico = await fetch('/api/diagnostico', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' })
+            const diagnostico = await respostaDiagnostico.json()
+            if (respostaDiagnostico.ok && diagnostico.status === 'pendente') { router.replace('/diagnostico'); return }
+          } catch {
+            // Sem resposta do diagnóstico, o painel abre normalmente.
+          }
+        }
         setDadosConta(dados.conta || { planos: [], inicio_em: null, ultimo_acesso_em: null, expira_em: null })
 
         setCarregando(false)
