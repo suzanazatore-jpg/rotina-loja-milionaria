@@ -8,3 +8,14 @@
 .tr-creatives .td-table-heading{align-items:start;gap:20px}.tr-creatives label{display:grid;gap:6px;font-size:12px}.tr-creatives select{max-width:100%;padding:10px;border:1px solid #e4ddcd;border-radius:6px;background:white;color:#25221c}
 .tr-creative-group{padding:24px 0;border-top:1px solid #e8e2d7}.tr-creative-group h3{font-size:17px;margin:0 0 8px}.tr-creative-group>p{margin:8px 0 18px}.tr-creative-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.tr-creative-card{border:1px solid #e4ddcd;border-radius:10px;overflow:hidden;background:#fff;position:relative;display:grid;grid-template-columns:minmax(100px,40%) 1fr}.tr-creative-tag{grid-column:1/-1;padding:10px 16px;font-size:12px;font-weight:700;background:#f5f2eb;color:#756443}.tr-creative-card.best .tr-creative-tag{background:#edf4ee;color:#2c6540}.tr-creative-card.worst .tr-creative-tag{background:#faf0eb;color:#934b32}.tr-creative-picture{padding:0!important;border:0!important;border-radius:0!important;background:#f5f4ef!important;min-height:240px;overflow:hidden}.tr-creative-picture img{width:100%;height:100%;max-height:320px;object-fit:contain;display:block}.tr-creative-missing{padding:20px;color:#8a806e;font-size:12px}.tr-creative-body{padding:18px;min-width:0}.tr-creative-body>p{font-size:12px;color:#8a806e}.tr-creative-body dl{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}.tr-creative-body dt{font-size:11px;color:#817867}.tr-creative-body dd{margin:5px 0 0;font-weight:700;font-size:17px}.tr-creatives summary{cursor:pointer;color:#89703c;padding:12px 0}.tr-creative-group details .tr-creative-grid{margin-top:16px}.tr-creative-body .tr-entity-name{word-break:break-word}
 @media(max-width:1100px){.tr-creative-grid{grid-template-columns:1fr}}@media(max-width:560px){.tr-creative-card{grid-template-columns:1fr}.tr-creative-picture{height:260px}.tr-creatives .td-table-heading{display:block}.tr-creatives label{margin-top:16px}}
+
+/* Relatório da aluna: a tabela rola dentro do quadro, nunca a página inteira. */
+.traffic-dashboard,.traffic-dashboard .td-panel{max-width:100%;min-width:0}.td-scroll{width:100%;max-width:100%;-webkit-overflow-scrolling:touch}
+.td-agent-row{margin:0 0 16px}
+.td-filters-toggle{display:none!important}
+@media(max-width:650px){
+ .td-filters-toggle{display:block!important;width:100%;text-align:left;font-weight:700;margin-top:14px;min-height:44px}
+ .td-filters:not(.is-open){display:none}
+ .td-filters.is-open{margin-top:10px}
+}
+@media print{.td-agent-row,.td-filters-toggle{display:none!important}}

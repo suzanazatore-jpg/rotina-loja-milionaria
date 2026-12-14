@@ -270,3 +270,26 @@
   .rotina-panel-linked .pro-section-nav { top: 64px; }
   .rotina-panel-linked .pro-main { width: min(100%, 1150px); margin-inline: auto; }
 }
+
+/* Modo aula: menu vira uma faixa de ícones e o vídeo ganha a largura. */
+@media (min-width: 980px) {
+  .rotina-panel-lesson.rotina-mobile-visual { --desktop-rail: 68px; }
+  .rotina-panel-lesson .rotina-desktop-sidebar { padding-inline: 8px; }
+  .rotina-panel-lesson :is(.rotina-desktop-brand small, .rotina-desktop-brand strong, .rotina-desktop-nav-group p, .rotina-desktop-signout) { display: none; }
+  .rotina-panel-lesson .rotina-desktop-sidebar :is(button, summary) > span,
+  .rotina-panel-lesson .rotina-desktop-nav-group summary svg:last-child { display: none; }
+  .rotina-panel-lesson .rotina-desktop-sidebar :is(button, summary) { justify-content: center; padding: 6px 0; }
+  .rotina-panel-lesson .rotina-desktop-brand { padding-inline: 4px; }
+  .rotina-panel-lesson .rotina-desktop-nav-group details ul { margin: 2px 0 4px; padding: 0; border: 0; }
+  .rotina-panel-lesson .rotina-panel-section { padding-top: 14px; }
+  .rotina-panel-lesson .rotina-panel-section-header { margin-bottom: 14px; }
+  .rotina-panel-lesson .rotina-panel-section-title { padding-bottom: 10px; }
+  .rotina-panel-lesson .rotina-panel-section-title h1 { font-size: clamp(26px, 2.3vw, 36px); }
+  .rotina-panel-lesson .rotina-panel-section-title h1::before { display: none; }
+  .rotina-panel-lesson .curso-layout { grid-template-columns: minmax(0, 1fr) 320px !important; gap: 22px; }
+  .rotina-panel-lesson .curso-video { width: min(100%, calc((100dvh - 170px) * 16 / 9)) !important; margin-inline: auto; }
+}
+
+/* Nada passa da largura da tela no celular. */
+.rotina-panel-linked :is(main, .rotina-panel-section, .rotina-panel-linked-workspace) { min-width: 0; max-width: 100%; }
+.rotina-panel-linked .rotina-panel-section { overflow-x: clip; }

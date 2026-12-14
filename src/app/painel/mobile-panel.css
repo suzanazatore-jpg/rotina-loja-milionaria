@@ -380,6 +380,8 @@
 }
 
 .rotina-mobile-action-list > li { min-width: 0; scroll-snap-align: start; }
+.rotina-mobile-home .rotina-mobile-action-list { scrollbar-width: none; }
+.rotina-mobile-home .rotina-mobile-action-list::-webkit-scrollbar { display: none; }
 
 .rotina-mobile-action {
   display: grid;
@@ -860,4 +862,12 @@
 @media (prefers-reduced-motion: reduce) {
   .rotina-mobile-drawer[open] { animation: none; }
   .rotina-mobile-routine-arrow { transition: none; }
+}
+
+/* Agentes da loja: conversa de verdade dentro da gaveta. */
+.rotina-agent-chat .virtual-assistant { border-radius: 16px !important; }
+.rotina-agent-chat textarea { font-size: 16px; }
+.rotina-mobile-drawer:has(.rotina-agent-chat) { max-height: min(92dvh, 760px); }
+@media (min-width: 980px) {
+  .rotina-mobile-drawer:has(.rotina-agent-chat) { width: 480px; }
 }

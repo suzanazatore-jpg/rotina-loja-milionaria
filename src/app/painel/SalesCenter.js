@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import AppIcon from '@/app/components/AppIcon'
+import { AskAgentButton } from '@/app/components/AgentChat'
 import { planoDoDia } from '@/lib/dailyPlan'
 import { supabase } from '@/lib/supabase'
 import './team-goals.css'
@@ -167,6 +168,10 @@ export default function SalesCenter({ cores, ouro, ouroGrad, initialTab = 'paine
     </div>
     {message && <div className="tg-message" style={cardStyle}>{message}</div>}
     {tab === 'painel' && <>
+      {!target && <section className="tg-today" style={{ ...cardStyle, borderColor: ouro }}>
+        <header><div><small>PRIMEIRO PASSO</small><h3>Configure a meta do mês em 1 minuto</h3><p>Com a meta definida, o app calcula quanto vender por dia e acompanha o resultado da equipe.</p></div></header>
+        <footer><button className="tg-primary" type="button" onClick={() => setTab('meta')}>Configurar meta →</button></footer>
+      </section>}
       {selectedMonth === currentMonth && <section className="tg-today" style={cardStyle}>
         <header>
           <div><small>EXECUÇÃO DE HOJE</small><h3>Meta, rotina e resultado no mesmo lugar</h3><p>{todayStatus}</p></div>
@@ -175,7 +180,7 @@ export default function SalesCenter({ cores, ouro, ouroGrad, initialTab = 'paine
         <div className="tg-today-metrics">
           <article><span>Meta de hoje</span><strong>{brl(todayTarget)}</strong></article>
           <article><span>Vendido hoje</span><strong>{brl(todaySold)}</strong></article>
-          <article><span>{todayMissing > 0 ? 'Falta hoje' : 'Resultado do dia'}</span><strong>{todayMissing > 0 ? brl(todayMissing) : 'Meta alcançada'}</strong></article>
+          <article><span>{todayMissing > 0 ? 'Falta hoje' : 'Resultado do dia'}</span><strong>{todayMissing > 0 ? brl(todayMissing) : todayTarget > 0 ? 'Meta alcançada' : 'Sem meta para hoje'}</strong></article>
         </div>
         <div className="tg-today-mission">
           <i><AppIcon name="routine" size={22} /></i>
@@ -185,6 +190,7 @@ export default function SalesCenter({ cores, ouro, ouroGrad, initialTab = 'paine
           <button className="tg-secondary" type="button" onClick={() => { setSaleDate(todayIso); setTab('lancar') }}>＋ Lançar vendas</button>
           <button className="tg-primary" type="button" onClick={onOpenRoutine} disabled={!rotinaSemanal}>Ver rotina de hoje →</button>
         </footer>
+        {target > 0 && <div style={{ marginTop: 12 }}><AskAgentButton compact mode={todayMissing > 0 ? 'vendas' : 'analise'} label={todayMissing > 0 ? 'Estou abaixo da meta: me ajude a recuperar' : 'Analisar meu resultado'} prompt={todayMissing > 0 ? 'Estou abaixo da meta de hoje. Me dê um plano rápido para recuperar ainda hoje, com as mensagens prontas para mandar às clientes.' : 'Analise o resultado da minha loja neste mês e diga o que fazer a seguir.'} context={`Meta do mês: ${brl(target)}\nVendido no mês: ${brl(totalSold)} (${achievement.toFixed(0)}%)\nMeta de hoje: ${brl(todayTarget)}\nVendido hoje: ${brl(todaySold)}\nFalta hoje: ${brl(todayMissing)}\nNecessário por dia até o fim do mês: ${brl(requiredPerDay)}\nProjeção do mês: ${brl(projection)}`} /></div>}
       </section>}
       <section className="tg-hero" style={cardStyle}><div><small>META DE {monthLabel(selectedMonth).toUpperCase()}</small><strong>{brl(totalSold)}</strong><span>de {brl(target)}</span></div><div className={`tg-status ${pace}`}><b>{achievement.toFixed(0)}%</b><span>{pace === 'batida' ? 'Meta batida' : pace === 'no-ritmo' ? 'No ritmo' : pace === 'atrasada' ? 'Abaixo do ritmo' : 'Defina a meta'}</span></div><Progress value={achievement} gradient={ouroGrad} /><button className="tg-primary" onClick={() => setTab('meta')} style={{ position: 'static', gridColumn: '1 / -1', justifySelf: 'end', background: ouroGrad, color: '#211a0e', border: 0, borderRadius: 11, padding: '12px 18px', boxShadow: '0 8px 20px rgba(212,175,55,.18)' }}>⚙ Configurar meta do mês</button></section>
       <div className="tg-metrics">{[['Falta para a meta', brl(missing), 'Valor restante'], ['Necessário por dia', brl(requiredPerDay), `${remainingDates.length} dias restantes`], ['Projeção do mês', brl(projection), projection >= target && target ? 'Tendência de meta batida' : 'Ritmo atual'], ['Ticket médio', brl(avgTicket), totalTickets ? `${totalTickets} vendas registradas` : 'Informe o nº de vendas']].map(([label, value, detail]) => <article key={label} style={cardStyle}><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>)}</div>

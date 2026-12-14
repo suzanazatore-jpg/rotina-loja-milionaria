@@ -14,6 +14,7 @@ import { PROTOCOL_DAYS } from '@/lib/protocolContent'
 import { PROTOCOL_EDITING_OPEN } from '@/lib/protocolEditing'
 import NotificationPreference from '@/app/painel/NotificationPreference'
 import LinkedPanelFrame, { useLinkedPanelPreview } from '@/app/painel/LinkedPanelFrame'
+import { AskAgentButton } from '@/app/components/AgentChat'
 import './protocolo.css'
 
 const money = cents => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format((cents || 0) / 100)
@@ -147,7 +148,9 @@ export default function Protocolo({ params }) {
         const today = PROTOCOL_EDITING_OPEN ? 7 : state.run ? protocolDay(state.run.started_on, state.today) : 1
         const requested = new URLSearchParams(window.location.search).get('aula')
         const fromLink = (ls.data || []).findIndex(item => item.id === requested)
-        const initial = fromLink >= 0 && fromLink < today ? fromLink : (PROTOCOL_EDITING_OPEN ? 0 : Math.max(0, today - 1))
+        // Abre na primeira missão liberada que ainda não foi concluída (ou no dia atual, se todas foram).
+        const pendente = (ls.data || []).slice(0, Math.max(1, today)).findIndex(item => !(state.entries || []).some(row => row.lesson_id === item.id && row.completed_at))
+        const initial = fromLink >= 0 && fromLink < today ? fromLink : (PROTOCOL_EDITING_OPEN ? 0 : pendente >= 0 ? pendente : Math.max(0, today - 1))
         setSelected(initial);loadDraft((ls.data || [])[initial],state.entries)
       } catch (e) { if (active) setError(e.message) }
       finally { if (active) setLoading(false) }
@@ -244,8 +247,8 @@ export default function Protocolo({ params }) {
       {!preview && !editorial && <button className="pro-quiet" onClick={() => router.push('/painel?secao=conteudos')}>← Voltar ao painel</button>}
       {preview&&<div className="pro-preview" role="status"><strong>{demo?'Demonstração do aplicativo':'Prévia do ADM'}</strong> · dados fictícios. Você pode navegar e testar os registros; nada aqui é salvo na conta da aluna.</div>}
       {error && <div role="alert" className="pro-error">{error}</div>}
-      {lesson && <section id="pro-aula" className="pro-card pro-lesson-first"><div className="pro-video">{embed(lesson.video_url) ? <iframe key={lesson.id} src={embed(lesson.video_url)} title={lesson.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen /> : <p>Vídeo ainda não disponível.</p>}</div><div className="pro-continue"><a href="#pro-tarefa">Continue abaixo: PDF, tarefas e vendas ↓</a></div><span className="pro-overline">Dia {selected+1} de 7 · aula + missão</span><h2>{lesson.title}</h2><details className="pro-lesson-description"><summary>Ver orientação completa do dia</summary><p>{lesson.description}</p></details></section>}
-      <nav className="pro-days" aria-label="Dias do Protocolo">{lessons.map((item,index)=><button key={item.id} disabled={index>=day} aria-current={index===selected?'step':undefined} onClick={()=>selectDay(index)}><span>Dia {index+1}</span><strong>{data.entries.some(row=>row.lesson_id===item.id&&row.completed_at)?'✓':index>=day?'🔒':String(index+1)}</strong></button>)}</nav>
+      {lesson && <section id="pro-aula" className="pro-card pro-lesson-first"><div className="pro-video">{embed(lesson.video_url) ? <iframe key={lesson.id} src={embed(lesson.video_url)} title={lesson.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen /> : <p>Vídeo ainda não disponível.</p>}</div><div className="pro-continue"><a href="#pro-tarefa">Continue abaixo: PDF, tarefas e vendas ↓</a></div><span className="pro-overline">Dia {selected+1} de 7 · aula + missão</span><h2>{lesson.title}</h2><details className="pro-lesson-description"><summary>Ver orientação completa do dia</summary><p>{lesson.description}</p></details><div style={{marginTop:14}}><AskAgentButton mode="vendas" label="Escrever a mensagem de hoje para minhas clientes" prompt="Escreva as mensagens de WhatsApp que eu mando hoje para as minhas clientes, seguindo a missão deste dia do desafio. Faça uma versão para clientes antigas e outra para quem só perguntou." context={`Desafio: ${course.title}\nDia ${selected+1} de 7: ${lesson.title}\nOrientação do dia: ${lesson.description || ''}`} /></div></section>}
+      <nav className="pro-days" aria-label="Dias do Protocolo">{lessons.map((item,index)=><button key={item.id} disabled={index>=day} aria-current={index===selected?'step':undefined} onClick={()=>selectDay(index)}><span>Dia</span><strong>{data.entries.some(row=>row.lesson_id===item.id&&row.completed_at)?'✓':index>=day?'🔒':String(index+1)}</strong></button>)}</nav>
       {lesson && <section id="pro-tarefa" className="pro-card"><span className="pro-overline">Tarefa do dia</span>{materials.filter(item=>item.lesson_id===lesson.id).map(item=><button key={item.id} className="pro-material" onClick={()=>downloadMaterial(item)}>Ler PDF no app <span>{item.title}</span></button>)}{pdfLoading&&<p role="status">Abrindo a tarefa em PDF…</p>}{pdfError&&<p role="alert">{pdfError} Toque no arquivo acima para tentar novamente.</p>}{pdfUrl && <ProtocolPdf key={pdfUrl} url={pdfUrl} />}</section>}
       {!data.run ? <section id="pro-produtos" className="pro-card pro-start"><span className="pro-overline">Antes de começar</span><h2>Quais produtos você vai vender?</h2><p>Monte a lista de produtos da sua campanha de 7 dias. O total de peças será somado automaticamente.</p>
         <label>Nome da campanha (opcional)<input value={lot} maxLength={120} onChange={e=>setLot(e.target.value)} placeholder="Ex.: estoque da coleção anterior" /></label>

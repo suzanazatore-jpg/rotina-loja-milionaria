@@ -4,37 +4,29 @@ import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import AppIcon from '@/app/components/AppIcon'
+import { AgentChatPanel } from '@/app/components/AgentChat'
 
 const agents = [
   {
     id: 'agente-vendas',
+    mode: 'vendas',
     label: 'Agente de vendas',
     description: 'Atendimento, WhatsApp e fechamento',
     icon: 'comments',
-    examples: [
-      ['Como retomo uma conversa que esfriou?', 'Volte pelo que a cliente já mostrou interesse. Você pode dizer “Oi, Ana! Lembrei que você gostou daquele conjunto preto. Quer que eu te mande um vídeo dele no corpo?”'],
-      ['O que eu falo quando a cliente acha caro?', 'Pergunte o que pesou para ela. Se for orçamento, mostre uma opção na faixa de preço dela e explique a diferença entre as duas peças.'],
-    ],
   },
   {
     id: 'agente-conteudo',
+    mode: 'conteudo',
     label: 'Conteúdo personalizado',
     description: 'Posts, legendas e roteiros para sua loja',
     icon: 'quickAssistant',
-    examples: [
-      ['O que eu posso postar hoje?', 'Mostre uma peça da sua loja em dois jeitos de usar. No último Story, pergunte qual look a cliente escolheria e chame quem responder para conversar.'],
-      ['Me dá um roteiro curto para Stories', 'Mostre a peça de perto. Depois, mostre no corpo e fale do caimento. No último Story, diga quais tamanhos você tem e convide a chamar no WhatsApp.'],
-    ],
   },
   {
     id: 'agente-suporte',
+    mode: 'suporte',
     label: 'Suporte de conteúdo',
     description: 'Dúvidas sobre aulas, materiais e campanhas',
     icon: 'support',
-    examples: [
-      ['Onde vejo as aulas do meu plano?', 'Abra Meus conteúdos e toque em Meus cursos. Ali aparecem as aulas dos cursos liberados para você.'],
-      ['Como eu encontro o calendário?', 'Vá em Meus conteúdos e procure Calendário. Se ele estiver liberado no seu plano, você pode abrir o calendário do mês e conferir as ideias por data.'],
-    ],
   },
 ]
 
@@ -66,15 +58,15 @@ export function mobileAccessItems({
   protocolos,
 }) {
   return [
-    ...(trafegoLiberado ? [{ id: 'trafego', title: 'Tráfego pago', detail: 'Seu relatório de anúncios', icon: 'campaigns' }] : []),
     ...(metasLiberadas ? [{ id: 'vendas', title: 'Vendas e metas', detail: 'Números da sua loja', icon: 'goals' }] : []),
-    ...(cursosLiberados ? [{ id: 'cursos', title: 'Meus cursos', detail: 'Aulas do seu plano', icon: 'quickCourses' }] : []),
-    { id: 'conteudos', title: 'Meus conteúdos', detail: 'Materiais disponíveis', icon: 'content' },
-    ...(rotinaLiberada ? [{ id: 'rotina', title: 'Minha rotina', detail: 'Tarefas de hoje', icon: 'routine' }] : []),
-    ...(precificacaoLiberada ? [{ id: 'precificacao', title: 'Calculadora de lucro', detail: 'Preço, custo e margem', icon: 'lucro' }] : []),
     ...(campanhasLiberadas ? [{ id: 'campanhas', title: 'Campanhas', detail: 'Ações para sua loja', icon: 'quickCampaigns' }] : []),
     ...(calendarioLiberado ? [{ id: 'calendario', title: 'Calendário', detail: 'Conteúdo do mês', icon: 'calendar' }] : []),
+    ...(cursosLiberados ? [{ id: 'cursos', title: 'Meus cursos', detail: 'Aulas do seu plano', icon: 'quickCourses' }] : []),
     ...(mentoriaLiberada ? [{ id: 'mentoria', title: 'Mentorias', detail: 'Encontros e gravações', icon: 'users' }] : []),
+    ...(trafegoLiberado ? [{ id: 'trafego', title: 'Tráfego pago', detail: 'Seu relatório de anúncios', icon: 'campaigns' }] : []),
+    ...(rotinaLiberada ? [{ id: 'rotina', title: 'Minha rotina', detail: 'Tarefas de hoje', icon: 'routine' }] : []),
+    ...(precificacaoLiberada ? [{ id: 'precificacao', title: 'Calculadora de lucro', detail: 'Preço, custo e margem', icon: 'lucro' }] : []),
+    { id: 'conteudos', title: 'Meus conteúdos', detail: 'Materiais disponíveis', icon: 'content' },
     { id: 'bonus', title: 'Bônus', detail: 'Materiais extras', icon: 'content' },
     ...protocolos.map(({ id, slug, title }) => ({ id: `protocolo-${id}`, title, detail: 'Seu protocolo', icon: 'routine', href: `/protocolo/${encodeURIComponent(slug)}` })),
   ]
@@ -126,6 +118,8 @@ function AccessTiles({ items, onSelect, totalTarefas, tarefasFeitas }) {
 function Avisos({ banners, carregando }) {
   const [index, setIndex] = useState(0)
   const total = banners.length
+  // Sem aviso publicado, o bloco some em vez de ocupar espaço com "Sem avisos".
+  if (!total && !carregando) return null
   const atual = Math.min(index, total - 1)
   const banner = banners[atual]
   const link = banner?.link?.trim()
@@ -165,7 +159,7 @@ function RoutineShortcut({ totalTarefas, tarefasFeitas, proximaTarefa, onSelect 
       <span className="rotina-mobile-routine-icon"><AppIcon name="routine" size={22} /></span>
       <span className="rotina-mobile-routine-copy">
         <strong>Ver minha rotina</strong>
-        <small>{totalTarefas > 0 ? `${tarefasFeitas} de ${totalTarefas} tarefas feitas` : 'Confira as tarefas do dia'}</small>
+        <small>{totalTarefas > 0 ? `${tarefasFeitas} de ${totalTarefas} tarefas de hoje` : 'Confira as tarefas do dia'}</small>
         {totalTarefas > 0 && <progress aria-label="Progresso da rotina" value={tarefasFeitas} max={totalTarefas} />}
         {proximaTarefa && <span className="rotina-mobile-routine-next"><span>Próxima tarefa</span>{proximaTarefa}</span>}
       </span>
@@ -230,7 +224,7 @@ export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdm
     { titulo: 'Aulas e materiais', items: biblioteca, recolhivel: true },
     { titulo: 'Conta', items: isAdmin ? [...conta, escritorio] : conta },
   ]
-  const ativo = ['suporte', 'assistente'].includes(secao) ? 'ajuda' : secao === 'protocolo' ? 'cursos' : secao
+  const ativo = ['suporte', 'assistente'].includes(secao) ? 'ajuda' : secao === 'protocolo' ? 'conteudos' : secao
 
   return (
     <aside className="rotina-desktop-sidebar">
@@ -242,7 +236,7 @@ export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdm
         {grupos.map(({ titulo, items, recolhivel }) => {
           if (!items.length) return null
           const lista = <ul>{items.map(item => <li key={item.id}>
-            <button type="button" aria-current={item.id === ativo ? 'page' : undefined} onClick={() => onSelect(item.id)}>
+            <button type="button" title={item.title} aria-current={item.id === ativo ? 'page' : undefined} onClick={() => onSelect(item.id)}>
               <AccessIcon icon={item.icon} /><span>{item.title}</span>
             </button>
           </li>)}</ul>
@@ -281,11 +275,12 @@ export function MobilePanelHeader({ onSelect, tema, navegacao, children }) {
   )
 }
 
-export function MobilePanelNavigation({ secao, onSelect, rotinaLiberada, precificacaoLiberada }) {
+export function MobilePanelNavigation({ secao, onSelect, rotinaLiberada, precificacaoLiberada, metasLiberadas }) {
+  // Metas é usada todo dia (lançar vendas); a calculadora fica no Menu quando há metas.
   const items = [
     { id: 'inicio', label: 'Hoje', icon: 'home' },
-    ...(precificacaoLiberada ? [{ id: 'precificacao', label: 'Lucro', icon: 'lucro' }] : []),
     ...(rotinaLiberada ? [{ id: 'rotina', label: 'Rotina', icon: 'routine' }] : []),
+    ...(metasLiberadas ? [{ id: 'vendas', label: 'Metas', icon: 'goals' }] : precificacaoLiberada ? [{ id: 'precificacao', label: 'Lucro', icon: 'lucro' }] : []),
     { id: 'menu', label: 'Menu' },
   ]
   const ativo = items.some(item => item.id === secao) ? secao : 'menu'
@@ -297,32 +292,6 @@ export function MobilePanelNavigation({ secao, onSelect, rotinaLiberada, precifi
         </button>
       ))}
     </nav>
-  )
-}
-
-function AgentPreview({ agent, onSelect }) {
-  const [example, setExample] = useState(null)
-
-  return (
-    <div className="rotina-mobile-agent-detail">
-      <div className="rotina-mobile-agent-intro">
-        <span className="rotina-mobile-agent-icon"><AppIcon name={agent.icon} size={20} /></span>
-        <div><strong>Conversa de exemplo</strong><p>Toque em uma pergunta para experimentar.</p></div>
-      </div>
-      <ul className="rotina-mobile-agent-questions">
-        {agent.examples.map(([question, answer]) => (
-          <li key={question}>
-            <button type="button" aria-pressed={example?.question === question} onClick={() => setExample({ question, answer })}>
-              <span>{question}</span><Control name="arrow" size={16} />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="rotina-mobile-conversation" aria-live="polite">
-        {example && <><p className="rotina-mobile-user-message">{example.question}</p><p className="rotina-mobile-agent-message">{example.answer}</p></>}
-      </div>
-      {agent.id === 'agente-suporte' && <button type="button" className="rotina-mobile-content-link" onClick={() => onSelect('conteudos')}>Ver meus conteúdos <Control name="arrow" size={16} /></button>}
-    </div>
   )
 }
 
@@ -385,7 +354,7 @@ export function MobilePanelDrawer({ view, onClose, onSelect, onSignOut, menu, at
         </header>
         {view === 'aparencia' && <ThemeOptions tema={tema} onThemeChange={onThemeChange} />}
         {view === 'acessos' && <AllAccess items={atalhos} onSelect={onSelect} />}
-        {agent && <AgentPreview key={agent.id} agent={agent} onSelect={onSelect} />}
+        {agent && <div className="rotina-agent-chat"><AgentChatPanel key={agent.id} mode={agent.mode} onNavigate={onSelect} onOpenSupport={() => onSelect('suporte')} /></div>}
         {view === 'menu' && (
           <nav aria-label="Seções do Rotina">
             {menu.map(item => (

@@ -11,12 +11,13 @@ import './panel-sections.css'
 
 const menu = [
   { id: 'inicio', label: 'Hoje', icone: 'home' },
+  { id: 'rotina', label: 'Minha rotina', icone: 'routine' },
   { id: 'vendas', label: 'Vendas e metas', icone: 'goals' },
-  { id: 'rotina', label: 'Rotina', icone: 'routine' },
-  { id: 'conteudos', label: 'Conteúdos', icone: 'content' },
-  { id: 'trafego', label: 'Relatórios de tráfego', icone: 'campaigns' },
-  { id: 'dados', label: 'Meus dados', icone: 'profile' },
+  { id: 'precificacao', label: 'Calculadora de lucro', icone: 'content' },
+  { id: 'trafego', label: 'Tráfego pago', icone: 'campaigns' },
+  { id: 'conteudos', label: 'Aulas e materiais', icone: 'content' },
   { id: 'ajuda', label: 'Suporte', icone: 'support' },
+  { id: 'dados', label: 'Meus dados', icone: 'profile' },
   { id: 'escritorio', label: 'Meu escritório', icone: 'settings' },
 ]
 
@@ -62,7 +63,7 @@ export function useLinkedPanelPreview() {
   return preview
 }
 
-export default function LinkedPanelFrame({ preview, secao, titulo, descricao, onBack, textoVoltar, acao, children }) {
+export default function LinkedPanelFrame({ preview, secao, titulo, descricao, onBack, textoVoltar, acao, modoAula = false, children }) {
   const router = useRouter()
   const [drawer, setDrawer] = useState(null)
   const { tema, preferencia, alterarTema } = usePanelTheme()
@@ -88,11 +89,11 @@ export default function LinkedPanelFrame({ preview, secao, titulo, descricao, on
   if (!preview) return children
 
   return (
-    <div className={`premium-painel rotina-mobile-visual rotina-panel-linked tema-${tema}`}>
+    <div className={`premium-painel rotina-mobile-visual rotina-panel-linked tema-${tema}${modoAula ? ' rotina-panel-lesson' : ''}`}>
       <PanelDesktopSidebar atalhos={atalhosDesktop} secao={secao} onSelect={selecionar} onSignOut={sair} isAdmin />
       <div className="rotina-panel-linked-workspace">
         <MobilePanelHeader onSelect={selecionar} tema={tema}
-          navegacao={<MobilePanelNavigation secao={drawer === 'menu' ? 'menu' : secao} onSelect={selecionar} rotinaLiberada precificacaoLiberada />}
+          navegacao={<MobilePanelNavigation secao={drawer === 'menu' ? 'menu' : secao} onSelect={selecionar} rotinaLiberada precificacaoLiberada metasLiberadas />}
         />
         <div className="rotina-panel-section">
           <PanelSectionHeader titulo={titulo} descricao={descricao}

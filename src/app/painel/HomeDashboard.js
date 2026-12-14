@@ -5,7 +5,7 @@ import Image from 'next/image'
 import ProtocolAccess from './ProtocolAccess'
 import { MobilePanelHome } from './MobilePanel'
 import AppIcon from '@/app/components/AppIcon'
-import { planoDoDia } from '@/lib/dailyPlan'
+import { modeloDaRotina, normalizarPlanoDias, planoDoDia } from '@/lib/dailyPlan'
 import { supabase } from '@/lib/supabase'
 
 const DEFAULT_WEIGHTS = { 0: 0, 1: 10, 2: 10, 3: 12, 4: 15, 5: 23, 6: 30 }
@@ -121,7 +121,10 @@ export default function HomeDashboard({
   const ocorrenciasHoje = diasAbertos.filter(item => item.diaSemana === hoje.getDay()).length
   const metaHoje = ocorrenciasHoje ? resumo.meta * Number(resumo.pesos[hoje.getDay()] || 0) / pesoTotal / ocorrenciasHoje : 0
   const faltaHoje = Math.max(0, metaHoje - resumo.hoje)
-  const tarefasHoje = rotinaSemanal ? planoHoje.tarefas.filter(tarefa => tarefa.titulo) : []
+  // Em dia sem rotina (loja fechada), não mostra tarefas: a Rotina abre no próximo dia ativo.
+  const modeloRotina = rotinaSemanal ? modeloDaRotina(normalizarPlanoDias(rotinaSemanal.plano_dias)) : null
+  const hojeTemRotina = !modeloRotina || modeloRotina.dias_ativos?.includes(String(hoje.getDay()))
+  const tarefasHoje = rotinaSemanal && hojeTemRotina ? planoHoje.tarefas.filter(tarefa => tarefa.titulo) : []
   const proximaTarefa = tarefasHoje.find(tarefa => !concluidas.has(tarefa.id))
   const totalConcluidas = tarefasHoje.filter(tarefa => concluidas.has(tarefa.id)).length
   const acaoDestaque = acoesHoje[0]
@@ -193,7 +196,7 @@ export default function HomeDashboard({
           <i><AppIcon name="routine" size={24} /></i>
           <div>
             <small>PRÓXIMA AÇÃO DA ROTINA</small>
-            <strong>{proximaTarefa?.titulo || (tarefasHoje.length ? 'Plano de hoje concluído' : 'Rotina ainda não publicada')}</strong>
+            <strong>{proximaTarefa?.titulo || (tarefasHoje.length ? 'Plano de hoje concluído' : rotinaSemanal ? 'Hoje não há rotina: veja a do próximo dia' : 'Rotina ainda não publicada')}</strong>
             <span>{proximaTarefa?.descricao?.replace('{meta_diaria}', brl(metaHoje)) || planoHoje.orientacao}</span>
             {tarefasHoje.length > 0 && <em>{totalConcluidas} de {tarefasHoje.length} ações concluídas</em>}
           </div>

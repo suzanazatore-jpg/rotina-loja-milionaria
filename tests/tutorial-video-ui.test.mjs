@@ -352,10 +352,14 @@ test('admin preview keeps paused and empty-video fallbacks with the shared compo
   assert.match(textContent(empty.props.fallback), /Em breve/)
 })
 
-test('all five student modules pass their matching cover URL to the shared player wrapper', () => {
+test('all five student modules open their tutorial from the "como usar" button', () => {
   const source = readFileSync(new URL('src/app/painel/page.js', root), 'utf8')
+  const button = readFileSync(new URL('src/app/components/HowToVideoButton.js', root), 'utf8')
   for (const { key } of videosHelper.TUTORIAL_VIDEO_MODULES) {
+    assert.ok(source.includes(`: '${key}'`), `missing section for ${key}`)
     assert.ok(source.includes(`videoUrl={videosExplicativos.${key}?.video_url} coverUrl={videosExplicativos.${key}?.cover_image_url}`))
   }
-  assert.ok(source.includes('<TutorialVideoPlayer videoUrl={videoUrl} coverUrl={coverUrl}'))
+  assert.ok(source.includes('<HowToVideoButton inline videoUrl={videosExplicativos[VIDEO_DA_SECAO[secao]]?.video_url}'))
+  assert.ok(button.includes('<TutorialVideoPlayer videoUrl={videoUrl}'))
+  assert.ok(button.includes('if (!toEmbedUrl(videoUrl)) return null'))
 })
