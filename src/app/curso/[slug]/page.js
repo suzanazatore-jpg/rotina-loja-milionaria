@@ -7,6 +7,7 @@ import LinkedPanelFrame, { useLinkedPanelPreview } from '@/app/painel/LinkedPane
 import { painelCores, useLegacyPanelTheme } from '@/app/painel/panel-theme'
 import { canOpenCourse } from '@/lib/courseAccess'
 import { registerContentAccess } from '@/lib/contentAccess'
+import { AskAgentButton, agenteDaAula } from '@/app/components/AgentChat'
 
 const OURO = '#D4AF37'
 const GRADIENTE = 'linear-gradient(135deg, #D4AF37, #F5D76E)'
@@ -160,8 +161,9 @@ export default function Curso({ params }) {
   if (erro) return <Estado texto={erro} botao={() => router.push('/painel?secao=conteudos')} />
 
   return (
-    <LinkedPanelFrame preview={preview} secao="cursos" titulo={curso.title} textoVoltar="Voltar aos cursos"
-      onBack={() => router.push('/painel?secao=cursos')}
+    <LinkedPanelFrame preview={preview} modoAula secao={curso.is_mentorship ? 'mentoria' : 'cursos'} titulo={curso.title}
+      textoVoltar={curso.is_mentorship ? 'Voltar às mentorias' : 'Voltar aos cursos'}
+      onBack={() => router.push(curso.is_mentorship ? '/mentoria' : '/painel?secao=cursos')}
       acao={<span className="rotina-panel-progress-label">{percentual}% concluído</span>}>
     <div style={preview ? undefined : { minHeight: '100vh', background: cores.bg, color: cores.tx, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
       {!preview && <header style={{ minHeight: '64px', padding: '12px 20px', borderBottom: `1px solid ${cores.borda}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px', position: 'sticky', top: 0, zIndex: 20, background: cores.bg }}>
@@ -173,7 +175,7 @@ export default function Curso({ params }) {
       <div className="curso-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 350px', maxWidth: '1500px', margin: '0 auto' }}>
         <main style={{ padding: '26px', minWidth: 0 }}>
           {aulaAtual ? <>
-            <div style={{ width: '100%', aspectRatio: '16/9', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', overflow: 'hidden', display: 'grid', placeItems: 'center' }}>
+            <div className="curso-video" style={{ width: '100%', aspectRatio: '16/9', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', overflow: 'hidden', display: 'grid', placeItems: 'center' }}>
               {aulaAtual.video_url ? <iframe src={urlVideo(aulaAtual.video_url)} title={aulaAtual.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ width: '100%', height: '100%', border: 0 }} /> : <span style={{ color: cores.tx3 }}>{preview ? 'Vídeo ainda não disponível.' : '🎬 Vídeo em breve'}</span>}
             </div>
             <div style={{ display: 'flex', gap: 22, borderBottom: `1px solid ${cores.borda}`, marginTop: 20 }}>
@@ -184,6 +186,11 @@ export default function Curso({ params }) {
               <p style={{ color: ouroTema, fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', margin: '0 0 7px' }}>{aulaAtual.duration_label || 'Aula do curso'}</p>
               <h2 style={{ margin: '0 0 8px', fontSize: '24px' }}>{aulaAtual.title}</h2>
               {aulaAtual.description && <p style={{ color: cores.tx2, fontSize: '14px', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>{aulaAtual.description}</p>}
+              {(() => {
+                const agente = agenteDaAula(`${aulaAtual.title} ${aulaAtual.description || ''}`)
+                return <div style={{ margin: '4px 0 14px' }}><AskAgentButton mode={agente.mode} label={agente.label} prompt={agente.prompt}
+                  context={`Curso: ${curso.title}\nAula: ${aulaAtual.title}\nResumo da aula: ${aulaAtual.description || 'sem resumo cadastrado'}`} /></div>
+              })()}
               <button onClick={alternarConclusao} style={{ ...botaoPrincipalTema, background: concluidas.has(aulaAtual.id) ? '#17351F' : fundoAcao, color: concluidas.has(aulaAtual.id) ? '#4ADE80' : '#0A0A0A' }}>{concluidas.has(aulaAtual.id) ? '✓ Aula concluída' : 'Marcar como concluída'}</button>
             </div> : <section style={{ padding: '22px 2px' }}>
               <h3 style={{ margin: '0 0 5px', fontSize: 18 }}>Comentários e dúvidas</h3>

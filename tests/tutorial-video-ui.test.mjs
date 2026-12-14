@@ -352,10 +352,13 @@ test('admin preview keeps paused and empty-video fallbacks with the shared compo
   assert.match(textContent(empty.props.fallback), /Em breve/)
 })
 
-test('all five student modules pass their matching cover URL to the shared player wrapper', () => {
+test('all five student modules show their tutorial on screen, with a floating mini player', () => {
   const source = readFileSync(new URL('src/app/painel/page.js', root), 'utf8')
+  const dock = readFileSync(new URL('src/app/components/DockableTutorialVideo.js', root), 'utf8')
   for (const { key } of videosHelper.TUTORIAL_VIDEO_MODULES) {
     assert.ok(source.includes(`videoUrl={videosExplicativos.${key}?.video_url} coverUrl={videosExplicativos.${key}?.cover_image_url}`))
   }
-  assert.ok(source.includes('<TutorialVideoPlayer videoUrl={videoUrl} coverUrl={coverUrl}'))
+  assert.ok(source.includes('<DockableTutorialVideo'))
+  assert.ok(dock.includes('<TutorialVideoPlayer key={versao} videoUrl={videoUrl} coverUrl={coverUrl}'))
+  assert.ok(dock.includes("position: 'fixed'"))
 })

@@ -6,6 +6,7 @@ import AppIcon from '@/app/components/AppIcon'
 import MonthlyPdfButton from '@/app/components/MonthlyPdfButton'
 import CalendarScript from './CalendarScript'
 import { calendarPdfFormats } from '@/lib/calendarPdfFormats'
+import { AskAgentButton } from '@/app/components/AgentChat'
 
 const DIAS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
@@ -86,7 +87,9 @@ export default function InteractiveCalendar({ mesAno, actions = [], pdfItem, pdf
   const dias = [...Array(primeiroDia).fill(null), ...Array.from({ length: totalDias }, (_, indice) => indice + 1)]
   const datasComAcoes = Object.keys(porData).sort()
   const datasExtras = datasComAcoes.filter(data => !data.startsWith(`${mesAno}-`))
-  const dataAtiva = porData[dataSelecionada] ? dataSelecionada : (porData[hoje] ? hoje : datasComAcoes[0] || `${mesAno}-01`)
+  // Abre em hoje; sem ação hoje, no próximo dia com ação (e só depois no início do mês).
+  const proximaData = datasComAcoes.find(data => data >= hoje)
+  const dataAtiva = porData[dataSelecionada] ? dataSelecionada : (porData[hoje] ? hoje : proximaData || datasComAcoes[datasComAcoes.length - 1] || `${mesAno}-01`)
   const selecionadas = porData[dataAtiva] || []
   const concluidas = actions.filter(acao => progresso[acao.id] === 'concluido').length
   const percentual = actions.length ? Math.round(concluidas / actions.length * 100) : 0
@@ -149,6 +152,7 @@ export default function InteractiveCalendar({ mesAno, actions = [], pdfItem, pdf
             {acao.description && <p style={{ color: cores.tx2 }}>{acao.description}</p>}
             {acao.product_cta && <div className="interactive-calendar-detail"><small style={{ color: cores.tx3 }}>PRODUTO E CHAMADA</small><strong style={{ color: cores.tx }}>{acao.product_cta}</strong></div>}
             {acao.content_text && <CalendarScript text={acao.content_text} cores={cores} ouro={ouro} />}
+            <div style={{ margin: '10px 0 4px' }}><AskAgentButton compact mode="conteudo" label="Adaptar para a minha loja" prompt="Adapte este conteúdo do calendário para a minha loja: escreva o texto pronto para postar e diga o que mostrar em cada parte." context={[`Post do calendário em ${dataBr(acao.action_date)}`, `Canal e formato: ${[acao.channel, acao.content_format].filter(Boolean).join(' • ')}`, `Título: ${acao.title}`, acao.description && `Orientação: ${acao.description}`, acao.product_cta && `Produto e chamada: ${acao.product_cta}`, acao.content_text && `Roteiro base: ${acao.content_text}`].filter(Boolean).join('\n')} /></div>
             <footer>
               {acao.material_url && <a href={acao.material_url} target="_blank" rel="noopener noreferrer">Abrir material ↗</a>}
               <div>{status !== 'pendente' && <button type="button" onClick={() => alterarStatus(acao, 'pendente')} disabled={salvando.has(acao.id)}>Reabrir</button>}{status === 'pendente' && <button type="button" onClick={() => alterarStatus(acao, 'iniciado')} disabled={salvando.has(acao.id)}>Começar</button>}{status !== 'concluido' && <button type="button" className="primary" onClick={() => alterarStatus(acao, 'concluido')} disabled={salvando.has(acao.id)}>✓ Marcar como concluída</button>}</div>

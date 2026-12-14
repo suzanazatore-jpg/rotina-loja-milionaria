@@ -654,7 +654,7 @@
 .routine-task-section-title small { margin-top: 3px; color: var(--routine-muted); font-size: 10px; }
 .routine-special-mission { margin: 4px 14px 14px; padding: 14px 0 0; border: 1px solid color-mix(in srgb, var(--routine-gold) 55%, var(--routine-border)); border-radius: 15px; background: color-mix(in srgb, var(--routine-gold) 9%, var(--routine-card)); overflow: hidden; }
 .routine-special-mission > div:first-child { padding: 0 14px 8px; }
-.routine-special-mission small { color: var(--routine-gold); font-size: 9px; font-weight: 900; letter-spacing: .08em; }
+.routine-special-mission > div:first-child small { color: var(--routine-gold); font-size: 9px; font-weight: 900; letter-spacing: .08em; }
 .routine-special-mission h4 { margin: 5px 0; color: var(--routine-text); font-size: 16px; }
 .routine-special-mission p { margin: 0; color: var(--routine-muted); font-size: 11px; line-height: 1.45; }
 .routine-special-mission .routine-week-tasks { padding-bottom: 12px; }

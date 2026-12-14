@@ -136,7 +136,7 @@ export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad,
     </header>
 
     <section className="routine-week-progress" aria-label={`${totalConcluidas} de ${todasTarefas.length} ações concluídas`}>
-      <div><strong>{percentual}% concluída</strong><span>{totalConcluidas} de {todasTarefas.length} ações</span></div>
+      <div><strong>Semana {percentual}% concluída</strong><span>{totalConcluidas} de {todasTarefas.length} ações da semana</span></div>
       <div className="routine-progress-track"><i style={{ width: `${percentual}%`, background: ouroGrad }} /></div>
     </section>
 
@@ -154,7 +154,7 @@ export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad,
       <p>{planoAtivo?.foco_descricao}</p>
     </section>
 
-    {destaque && <section className="routine-special-mission"><div><small>MISSÃO ESPECIAL DA SUZANA</small><h4>{destaque.titulo}</h4><p>{destaque.descricao}</p></div>{renderListaTarefas([destaque])}</section>}
+    {destaque && <section className="routine-special-mission"><div><small>MISSÃO ESPECIAL DA SUZANA</small></div>{renderListaTarefas([destaque])}</section>}
 
     {modelo && tarefasDiarias.length > 0 && <section className="routine-task-section"><div className="routine-task-section-title"><strong>Todos os dias</strong><small>Ações essenciais para manter a loja em movimento.</small></div>{renderListaTarefas(tarefasDiarias)}</section>}
     {modelo && tarefasSemanais.length > 0 && <section className="routine-task-section"><div className="routine-task-section-title"><strong>Ação da semana</strong><small>Faça uma vez no dia indicado.</small></div>{renderListaTarefas(tarefasSemanais)}</section>}
