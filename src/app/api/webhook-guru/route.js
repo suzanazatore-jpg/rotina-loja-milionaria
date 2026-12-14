@@ -1,4 +1,5 @@
 import { notifyGuruCommerce, processCommercePush } from '@/lib/commerceNotificationsServer'
+import { diagnosticLink } from '@/lib/diagnosticLink'
 import { after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
@@ -237,6 +238,7 @@ async function dispararWhatsappAcesso({ nome, email, senha, whatsapp, tipo_acess
         email, senha, telefone, tipo_acesso,
         nome_produto: nome_produto || '',
         link_app: 'https://rotina.suzanazatorre.com.br/login',
+        link_diagnostico: diagnosticLink(email),
       }),
     })
     console.log('WhatsApp Pabbly disparado:', email, 'status', resp.status)

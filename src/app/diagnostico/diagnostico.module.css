@@ -38,3 +38,4 @@
 .resultado strong { font-size: 17px; }
 .resultado ol { display: grid; gap: 6px; margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: #e7dcc4; }
 @media (max-width: 560px) { .campos { grid-template-columns: 1fr; } }
+a.primario { display: flex; align-items: center; justify-content: center; text-decoration: none; }

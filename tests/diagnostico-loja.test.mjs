@@ -24,3 +24,18 @@ test('panel opens the diagnosis on first access unless skipped or done', () => {
   const painel = readFileSync(new URL('src/app/painel/page.js', root), 'utf8')
   assert.match(painel, /diagnostico\.status === 'pendente'\) \{ router\.replace\('\/diagnostico'\)/)
 })
+
+test('public diagnosis never overwrites a filled profile and limits AI reads', () => {
+  const route = readFileSync(new URL('src/app/api/diagnostico/publico/route.js', root), 'utf8')
+  const server = readFileSync(new URL('src/lib/storeOnboardingServer.js', root), 'utf8')
+  assert.match(route, /if \(situacao\.done\) return json\(/)
+  assert.match(route, /reservarLeitura/)
+  assert.match(server, /PUBLIC_AI_READS_LIMIT = 4/)
+  assert.match(server, /if \(!\(await hasBrandProfile\(db, ownerId\)\)\)/)
+})
+
+test('purchase WhatsApp payloads carry the diagnosis link', () => {
+  for (const file of ['src/lib/checkoutAccessPabblyServer.js', 'src/app/api/webhook-guru/route.js']) {
+    assert.match(readFileSync(new URL(file, root), 'utf8'), /link_diagnostico:/)
+  }
+})
