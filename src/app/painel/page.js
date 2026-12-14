@@ -16,7 +16,7 @@ import RoutinePdfButton from '@/app/components/RoutinePdfButton'
 import AppIcon from '@/app/components/AppIcon'
 import NotificationCenter from '@/app/components/NotificationCenter'
 import NotificationPreference from './NotificationPreference'
-import HowToVideoButton from '@/app/components/HowToVideoButton'
+import DockableTutorialVideo from '@/app/components/DockableTutorialVideo'
 import './premium.css'
 import './mobile-panel.css'
 import './panel-sections.css'
@@ -73,8 +73,6 @@ const SECOES_POR_URL = ['inicio', 'rotina', 'vendas', 'conteudos', 'calendario',
 // Rotina e Calculadora estão no menu principal: não precisam de "voltar".
 const SECOES_COM_VOLTA = new Set(['campanhas', 'calendario', 'cursos', 'bonus', 'suporte', 'assistente'])
 
-// Vídeo "como usar" de cada ferramenta, aberto por um botão no cabeçalho.
-const VIDEO_DA_SECAO = { rotina: 'routine', precificacao: 'pricing', vendas: 'team_goals', campanhas: 'campaigns', calendario: 'calendar' }
 
 function SectionLoading({ label = 'Carregando...' }) {
   return (
@@ -723,9 +721,7 @@ export default function Painel() {
               {secaoEditorial && <PanelSectionHeader {...secaoEditorial}
                 onBack={SECOES_COM_VOLTA.has(secao) ? voltarSecao : undefined}
                 textoVoltar={secao === 'cursos' && origemCursos === 'inicio' ? 'Voltar para Hoje' : secao === 'suporte' || secao === 'assistente' ? 'Voltar à ajuda' : undefined}
-              >
-                {VIDEO_DA_SECAO[secao] && <HowToVideoButton inline videoUrl={videosExplicativos[VIDEO_DA_SECAO[secao]]?.video_url} title={videosExplicativos[VIDEO_DA_SECAO[secao]]?.title || 'Como usar'} cores={cores} ouro={ouro} />}
-              </PanelSectionHeader>}
+              />}
 
               {/* TODOS OS ACESSOS — conteúdo completo em cascata no desktop */}
               {secao === 'acessos' && (
@@ -872,7 +868,7 @@ export default function Painel() {
 
               {secao === 'precificacao' && (
                 precificacaoLiberada ? <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
-                  {!mobilePreview && <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.pricing?.title || 'Como usar a calculadora de precificação'} videoUrl={videosExplicativos.pricing?.video_url} coverUrl={videosExplicativos.pricing?.cover_image_url} />}
+                  <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.pricing?.title || 'Como usar a calculadora de precificação'} videoUrl={videosExplicativos.pricing?.video_url} coverUrl={videosExplicativos.pricing?.cover_image_url} />
                   <PricingCenter userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} />
                 </div> : <AcessoBloqueado titulo="Precificação e Lucro" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />
               )}
@@ -895,7 +891,7 @@ export default function Painel() {
 
               {/* VENDAS E METAS */}
               {secao === 'vendas' && (
-                metasLiberadas ? <div style={{ maxWidth: '980px', margin: '0 auto' }}>{!mobilePreview && <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.team_goals?.title || 'Como usar a calculadora de metas'} videoUrl={videosExplicativos.team_goals?.video_url} coverUrl={videosExplicativos.team_goals?.cover_image_url} />}<SalesCenter cores={cores} ouro={ouro} ouroGrad={ouroGrad} initialTab={vendasAbaInicial} rotinaSemanal={rotinaSemanal} onOpenRoutine={() => irPara('rotina')} /></div> : <AcessoBloqueado titulo="Calculadora de Metas" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />
+                metasLiberadas ? <div style={{ maxWidth: '980px', margin: '0 auto' }}><VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.team_goals?.title || 'Como usar a calculadora de metas'} videoUrl={videosExplicativos.team_goals?.video_url} coverUrl={videosExplicativos.team_goals?.cover_image_url} /><SalesCenter cores={cores} ouro={ouro} ouroGrad={ouroGrad} initialTab={vendasAbaInicial} rotinaSemanal={rotinaSemanal} onOpenRoutine={() => irPara('rotina')} /></div> : <AcessoBloqueado titulo="Calculadora de Metas" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />
               )}
 
               {secao === 'metas-bloqueadas' && <AcessoBloqueado titulo="Calculadora de Metas" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />}
@@ -906,7 +902,7 @@ export default function Painel() {
               {secao === 'campanhas' && campanhasLiberadas && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
                   {!mobilePreview && <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />}
-                  {!mobilePreview && <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.campaigns?.title || 'Como usar a campanha do mês'} videoUrl={videosExplicativos.campaigns?.video_url} coverUrl={videosExplicativos.campaigns?.cover_image_url} />}
+                  <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.campaigns?.title || 'Como usar a campanha do mês'} videoUrl={videosExplicativos.campaigns?.video_url} coverUrl={videosExplicativos.campaigns?.cover_image_url} />
                   {!mobilePreview && <div style={{ position: 'relative', overflow: 'hidden', background: tema === 'escuro' ? 'linear-gradient(135deg,#1b1608,#111 65%)' : 'linear-gradient(135deg,#fff4c7,#fff 70%)', border: `1px solid ${tema === 'escuro' ? '#554717' : '#ddc779'}`, borderRadius: '18px', padding: '23px', marginBottom: '18px' }}>
                     <div style={{ position: 'absolute', right: '-18px', top: '-22px', fontSize: '100px', opacity: .055 }}>🎯</div>
                     <p style={{ color: ouro, fontSize: '10px', fontWeight: 900, letterSpacing: '.13em', margin: '0 0 7px' }}>AÇÃO DO MÊS</p>
@@ -929,7 +925,7 @@ export default function Painel() {
               {secao === 'calendario' && calendarioLiberado && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
                   {!mobilePreview && <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />}
-                  {!mobilePreview && <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.calendar?.title || 'Como usar o calendário de postagens'} videoUrl={videosExplicativos.calendar?.video_url} coverUrl={videosExplicativos.calendar?.cover_image_url} />}
+                  <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.calendar?.title || 'Como usar o calendário de postagens'} videoUrl={videosExplicativos.calendar?.video_url} coverUrl={videosExplicativos.calendar?.cover_image_url} />
                   {!mobilePreview && <div style={{ background: tema === 'escuro' ? 'linear-gradient(145deg,#17150f,#111)' : 'linear-gradient(145deg,#fffaf0,#fff)', border: `1px solid ${tema === 'escuro' ? '#4a4020' : '#ddc779'}`, borderRadius: '18px', padding: '22px', marginBottom: '18px' }}>
                     <p style={{ color: ouro, fontSize: '10px', fontWeight: 900, letterSpacing: '.13em', margin: '0 0 7px' }}>PLANEJAMENTO MENSAL</p>
                     <h2 style={{ fontSize: '22px', fontWeight: 900, margin: '0 0 6px', color: cores.tx }}>Calendário de Conteúdo</h2>
@@ -957,7 +953,7 @@ export default function Painel() {
               {/* ROTINA SEMANAL INTERATIVA */}
               {secao === 'rotina' && rotinaLiberada && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-                  {!mobilePreview && <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.routine?.title || 'Como executar a rotina da loja'} videoUrl={videosExplicativos.routine?.video_url} coverUrl={videosExplicativos.routine?.cover_image_url} />}
+                  <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.routine?.title || 'Como executar a rotina da loja'} videoUrl={videosExplicativos.routine?.video_url} coverUrl={videosExplicativos.routine?.cover_image_url} />
 
                   {conteudosCarregando ? <SectionLoading label="Carregando rotina..." /> : !rotinaSemanal ? (
                     mobilePreview ? <PanelEmpty icon="routine" title="A rotina da semana ainda não foi publicada" /> :
@@ -1052,8 +1048,9 @@ function VoltarConteudos({ onClick, cores }) {
   return <button onClick={onClick} style={{ background: 'transparent', border: `1px solid ${cores.borda}`, borderRadius: '9px', color: cores.tx, padding: '9px 12px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', marginBottom: '14px' }}>← Voltar aos conteúdos</button>
 }
 
-function VideoExplicativo({ cores, ouro, titulo, videoUrl }) {
-  return <HowToVideoButton videoUrl={videoUrl} title={titulo} cores={cores} ouro={ouro} />
+// Vídeo explicativo na tela; ao rolar com o vídeo tocando, ele vira um mini player no canto.
+function VideoExplicativo({ editorial, cores, ouro, titulo, videoUrl, coverUrl }) {
+  return <DockableTutorialVideo className={editorial ? 'rotina-panel-tutorial' : undefined} videoUrl={videoUrl} coverUrl={coverUrl} title={titulo} cores={cores} ouro={ouro} />
 }
 
 function bniStyle(cores, ouro, ativo) {

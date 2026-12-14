@@ -871,3 +871,8 @@
 @media (min-width: 980px) {
   .rotina-mobile-drawer:has(.rotina-agent-chat) { width: 480px; }
 }
+
+/* Mini player do vídeo explicativo fica acima do menu de baixo no celular. */
+@media (max-width: 979px) {
+  .rotina-mobile-visual { --tutorial-dock-bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
