@@ -78,6 +78,7 @@ export default function LinkedPanelFrame({ preview, secao, titulo, descricao, on
     if (id === 'trafego') router.push('/trafego')
     else if (id === 'mentoria') router.push('/mentoria')
     else if (id === 'escritorio') router.push('/admin')
+    else if (id === 'minha-marca') router.push('/minha-marca')
     else router.push(id === 'inicio' ? '/painel' : `/painel?secao=${id}`)
   }
 
