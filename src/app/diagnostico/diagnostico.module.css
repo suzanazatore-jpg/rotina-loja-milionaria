@@ -1,0 +1,40 @@
+.page { min-height: 100vh; padding: clamp(22px, 6vw, 56px) 16px 48px; background: #f7f3ec; color: #231d15; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.shell { width: min(100%, 640px); margin: 0 auto; }
+.marca { margin: 0 0 18px; color: #9a7431; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-align: center; }
+.passos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; list-style: none; margin: 0 0 16px; padding: 0; counter-reset: passo; }
+.passos li { counter-increment: passo; padding-top: 8px; border-top: 3px solid #e3d8c4; color: #8a7f70; font-size: 12px; font-weight: 700; }
+.passos li::before { content: counter(passo) ". "; }
+.passos li[aria-current] { border-color: #9a7431; color: #231d15; }
+.passos li.feito { border-color: #c9a65e; color: #6d5b3c; }
+.card { display: grid; gap: 14px; padding: clamp(20px, 5vw, 32px); border: 1px solid #e3d8c4; border-radius: 20px; background: #fffdf8; box-shadow: 0 10px 30px rgba(60, 45, 20, .06); }
+.card h1 { margin: 0; font-size: clamp(24px, 5.5vw, 32px); line-height: 1.15; letter-spacing: -.01em; }
+.card p { margin: 0; color: #5f564a; font-size: 15px; line-height: 1.55; }
+.card label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: #3a3226; }
+.card :is(input, textarea, select) { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #d6cab4; border-radius: 10px; background: #fff; color: #231d15; font: inherit; font-size: 16px; font-weight: 400; }
+.card textarea { resize: vertical; }
+.lista { display: grid; gap: 10px; margin: 0; padding-left: 20px; color: #3a3226; font-size: 15px; line-height: 1.45; }
+.primario, .secundario, .link { min-height: 48px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.primario { border: 0; background: #9a7431; color: #fff; }
+.secundario { border: 1px solid #c9b28a; background: transparent; color: #6d5326; }
+.link { min-height: 36px; border: 0; background: transparent; color: #8a6a2e; text-decoration: underline; }
+:is(.primario, .secundario, .link):disabled { opacity: .55; cursor: wait; }
+.card :is(input, textarea, select, button):focus-visible { outline: 3px solid #c9a65e; outline-offset: 2px; }
+.erro { margin: 0 0 12px; padding: 12px 14px; border-radius: 10px; background: #fdecec; color: #8f2b2b; font-size: 14px; }
+.aviso { padding: 12px 14px; border-radius: 10px; background: #f6edd9; color: #6d5326 !important; }
+.upload { position: relative; display: grid; place-items: center; min-height: 96px; border: 2px dashed #c9b28a; border-radius: 14px; background: #fbf6ec; color: #6d5326; cursor: pointer; }
+.upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.miniaturas { display: flex; gap: 10px; overflow-x: auto; }
+.miniaturas img { width: 96px; height: 170px; object-fit: cover; border-radius: 10px; border: 1px solid #e3d8c4; }
+.contador { color: #9a7431 !important; font-size: 12px !important; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.opcoes { display: grid; gap: 10px; }
+.opcoes button { min-height: 52px; padding: 12px 16px; border: 1px solid #d6cab4; border-radius: 12px; background: #fff; color: #231d15; font: inherit; font-size: 15px; font-weight: 650; text-align: left; cursor: pointer; }
+.opcoes button[aria-pressed="true"] { border-color: #9a7431; background: #f6edd9; }
+.campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.largo { grid-column: 1 / -1; }
+.exemplo { margin: 0; padding: 14px 16px; border-left: 3px solid #c9a65e; border-radius: 0 12px 12px 0; background: #fbf6ec; color: #3a3226; font-size: 15px; line-height: 1.5; }
+.exemplo small { display: block; margin-bottom: 6px; color: #9a7431; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.resultado { display: grid; gap: 8px; padding: 16px; border-radius: 14px; background: #231d15; color: #f5e9cf; }
+.resultado small { color: #d9b46a; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.resultado strong { font-size: 17px; }
+.resultado ol { display: grid; gap: 6px; margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: #e7dcc4; }
+@media (max-width: 560px) { .campos { grid-template-columns: 1fr; } }
