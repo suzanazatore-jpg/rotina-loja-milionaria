@@ -30,7 +30,8 @@ export default function DockableTutorialVideo({ videoUrl, coverUrl, title = 'Ví
     const observer = new IntersectionObserver(([entrada]) => setForaDaTela(!entrada.isIntersecting), { threshold: 0.25 })
     observer.observe(lugar)
     return () => observer.disconnect()
-  }, [])
+    // O vídeo chega depois do primeiro carregamento: observa de novo quando o endereço muda.
+  }, [videoUrl])
 
   if (!toEmbedUrl(videoUrl)) return null
 
