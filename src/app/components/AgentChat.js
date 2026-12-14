@@ -9,21 +9,21 @@ import VirtualAssistant from '@/app/painel/VirtualAssistant'
 export const AGENTES = {
   vendas: {
     label: 'Agente de vendas',
-    welcome: 'Oi! Sou o Agente de vendas. Me conte a situação da cliente ou peça uma mensagem pronta para o WhatsApp.',
+    welcome: 'Oi! Sou o Agente de vendas, com o método da Suzana das mentorias e do Mapa da Loja de Sucesso. Me conte a situação da cliente ou peça uma mensagem pronta para o WhatsApp.',
     placeholder: 'Ex.: a cliente sumiu depois de perguntar o preço, o que eu mando?',
     suggestions: ['Como retomo uma conversa que esfriou?', 'O que eu falo quando a cliente acha caro?', 'Escreva uma mensagem de pós-venda'],
   },
   conteudo: {
     label: 'Conteúdo personalizado',
-    welcome: 'Oi! Sou o Agente de conteúdo. Peça posts, legendas e roteiros de Stories para a sua loja.',
-    placeholder: 'Ex.: me dá um roteiro de Stories para mostrar a coleção nova',
-    suggestions: ['O que eu posso postar hoje?', 'Me dá um roteiro curto para Stories', 'Escreva uma legenda para um look novo'],
+    welcome: 'Oi! Eu transformo o conteúdo do mês da Suzana em posts, legendas e Stories com a voz da sua loja.',
+    placeholder: 'Ex.: adapta o post de hoje para a minha loja',
+    suggestions: ['Adapta o post de hoje para a minha loja', 'Me dá um roteiro de Stories para esta semana', 'Escreve a legenda da campanha do mês'],
   },
   suporte: {
-    label: 'Suporte de conteúdo',
-    welcome: 'Oi! Posso te mostrar onde fica cada aula, material e ferramenta do app.',
-    placeholder: 'Ex.: onde eu encontro o calendário do mês?',
-    suggestions: ['Onde vejo as aulas do meu plano?', 'Como eu encontro o calendário?', 'Como lanço as vendas do dia?'],
+    label: 'Suporte da plataforma',
+    welcome: 'Oi! Tem alguma dúvida sobre como usar o app? Me conta o que você quer fazer e eu te mostro o caminho.',
+    placeholder: 'Ex.: como eu lanço as vendas do dia?',
+    suggestions: ['Como lanço as vendas do dia?', 'Onde vejo as aulas ao vivo?', 'Como instalo o app no celular?'],
   },
   geral: {
     label: 'Assistente da Rotina',

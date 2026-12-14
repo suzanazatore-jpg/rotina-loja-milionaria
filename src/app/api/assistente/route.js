@@ -32,26 +32,70 @@ const INTERNAL_TERM_REPLACEMENTS = [
 // Cada agente da loja usa a mesma Assistente, com um foco diferente.
 const AGENT_MODES = {
   geral: { words: 220, tokens: 500, text: '' },
+  // Agente de vendas: responde só com o método da Suzana (mentorias + Mapa da Loja de Sucesso).
   vendas: {
     words: 320,
     tokens: 800,
-    text: 'Agora você atua como AGENTE DE VENDAS: atendimento no WhatsApp e na loja, follow-up, objeções, recuperação de clientes e fechamento. Quando a aluna pedir mensagens ou roteiros, entregue o texto pronto para copiar, curto e natural, no tom de uma vendedora de loja de moda. Use [nome da cliente] e [peça] quando não souber esses dados.',
+    text: 'Agora você atua como AGENTE DE VENDAS da Suzana: atendimento no WhatsApp e na loja, follow-up, objeções, recuperação de clientes, equipe de vendas e fechamento. Baseie TODAS as orientações no método da Suzana que está na BASE DA SUZANA e nas aulas das mentorias e do Mapa da Loja de Sucesso; quando usar uma aula, diga o nome dela para a aluna rever. Quando a aluna pedir mensagens ou roteiros, entregue o texto pronto para copiar, curto e natural, no tom de uma vendedora de loja de moda. Use [nome da cliente] e [peça] quando não souber esses dados.',
   },
+  // Conteúdo personalizado: usa a voz da loja da aluna e o conteúdo mensal da Suzana (calendário e campanha).
   conteudo: {
-    words: 320,
-    tokens: 800,
-    text: 'Agora você atua como AGENTE DE CONTEÚDO: posts, legendas, roteiros de Stories e Reels para a loja da aluna. Entregue textos prontos para copiar, com gancho forte na primeira linha e uma chamada clara para o WhatsApp ou a loja. Quando ajudar, sugira o que mostrar em cada Story.',
+    words: 340,
+    tokens: 850,
+    text: 'Agora você atua como AGENTE DE CONTEÚDO PERSONALIZADO: posts, legendas, roteiros de Stories e Reels para a loja da aluna. Parta SEMPRE do CONTEÚDO DO MÊS DA SUZANA (calendário de postagens e campanha do mês) e reescreva na VOZ DA LOJA da aluna: o nome da loja, o público, o tom, as palavras que ela usa e as que evita. Entregue textos prontos para copiar, com gancho forte na primeira linha e uma chamada clara para o WhatsApp ou a loja; quando ajudar, diga o que mostrar em cada Story. Se a VOZ DA LOJA estiver vazia, faça primeiro 3 perguntas curtas (nome da loja, para quem ela vende e como costuma falar com as clientes) e só depois escreva.',
   },
+  // Suporte da plataforma: dúvidas sobre como usar o app, não sobre o conteúdo.
   suporte: {
     words: 180,
     tokens: 450,
-    text: 'Agora você atua como SUPORTE DE CONTEÚDO: diga onde fica cada aula, material, campanha ou ferramenta no app e como usar, em passos curtos.',
+    text: 'Agora você atua como SUPORTE DA PLATAFORMA: responda só dúvidas sobre como usar o app Rotina (onde fica cada tela, como marcar tarefas, configurar a meta, lançar vendas, baixar PDFs, assistir às aulas, instalar o app, mudar o tema, notificações e dados da conta), em passos curtos e numerados, usando o GUIA DO APP. Se a dúvida for de estratégia de vendas ou de conteúdo, diga em uma frase que o Agente de vendas ou o de Conteúdo personalizado ajudam melhor. Pagamento, acesso bloqueado ou erro técnico: oriente abrir um chamado no Suporte.',
   },
   analise: {
     words: 260,
     tokens: 650,
     text: 'Agora você atua como ANALISTA DA LOJA: explique números (metas, vendas, preço, margem e anúncios) em português simples, como se falasse com uma dona de loja sem conhecimento técnico. Traduza qualquer sigla (CTR, CPC, CPM, ROAS) e diga se o resultado está bom ou ruim e o que fazer a seguir.',
   },
+}
+
+// Guia fixo das telas do app, usado pelo Suporte da plataforma.
+const APP_GUIDE = `Menu do computador (lateral) e do celular (menu de baixo + Menu):
+- Hoje: resumo do dia, atalho para a rotina, conteúdos do plano, agentes da loja e avisos.
+- Minha rotina: tarefas de cada dia da semana; toque em MARCAR para concluir; botão Baixar rotina em PDF.
+- Vendas e metas: abas Visão geral, Configurar meta (meta do mês e peso de cada dia), Lançar vendas (valor e número de vendas de cada vendedora, depois Salvar lançamento), Ranking, Histórico e Equipe (cadastrar vendedoras).
+- Calculadora de lucro: primeiro preencha as despesas fixas e salve; depois a aba Precificação e Lucro calcula o preço da peça.
+- Tráfego pago: relatório dos anúncios para quem é cliente da agência; escolha o período em Período.
+- Aulas e materiais: Meus cursos, Mentorias (encontros e gravações), Campanhas (ações do mês e PDF), Calendário (posts de cada dia, Copiar e marcar como concluída), Bônus e Todos os materiais.
+- Nas aulas: o vídeo fica no topo; Marcar como concluída; Próxima aula; materiais da aula abaixo do vídeo.
+- Vídeos explicativos: ficam no topo de cada ferramenta; ao rolar com o vídeo tocando, ele continua num mini player no canto.
+- Suporte: abrir e acompanhar chamados. Meus dados: nome, e-mail e senha. O botão de sol/lua no topo muda o tema claro/escuro.`
+
+const MAPA_SLUG = 'mapa-da-loja-de-sucesso'
+
+// Cursos que formam a base do Agente de vendas: mentorias e o Mapa da Loja de Sucesso, dentro do que a aluna já acessa.
+async function salesCourseIds(supabase, courseIds) {
+  if (!courseIds.length) return []
+  const { data } = await supabase.from('courses').select('id,slug,is_mentorship').in('id', courseIds)
+  return (data || []).filter(item => item.is_mentorship || item.slug === MAPA_SLUG).map(item => item.id)
+}
+
+// Voz da loja (cadastro Minha marca) e conteúdo mensal da Suzana para o Agente de conteúdo.
+async function loadContentAgentContext(supabase, user) {
+  const dates = brazilDateParts()
+  const [brandResult, calendarResult, campaignResult] = await Promise.all([
+    supabase.from('store_brand_profiles').select('brand,voice').eq('owner_id', user.id).maybeSingle(),
+    supabase.from('calendar_actions').select('action_date,title,description,channel,content_format,product_cta,content_text').eq('is_published', true).gte('action_date', dates.today).lte('action_date', dates.monthEnd).order('action_date').limit(20),
+    supabase.from('campanhas').select('titulo,descricao,plano_interativo').eq('mes_ano', dates.month).limit(1).maybeSingle(),
+  ])
+  const brand = brandResult.data?.brand || null
+  const voice = brandResult.data?.voice || null
+  return {
+    voice: brand ? compact({ loja: brand, voz: voice }, 3500) : 'VAZIA: a aluna ainda não cadastrou a voz da loja.',
+    monthly: compact({
+      hoje: dates.today,
+      proximos_posts_do_calendario: calendarResult.data || [],
+      campanha_do_mes: campaignResult.data ? { titulo: campaignResult.data.titulo, descricao: campaignResult.data.descricao, plano: campaignResult.data.plano_interativo } : null,
+    }, 7000),
+  }
 }
 
 function agentMode(value) {
@@ -308,6 +352,11 @@ export async function POST(request) {
 
     const categories = allowedKnowledgeCategories(access.contents)
     const courseKnowledge = await loadAccessibleCourseKnowledge(supabase, user, access)
+    // Cada agente consulta a sua própria base.
+    const agentCourseIds = mode === 'vendas'
+      ? await salesCourseIds(supabase, courseKnowledge.courseIds)
+      : mode === 'suporte' ? [] : courseKnowledge.courseIds
+    const contentAgent = mode === 'conteudo' ? await loadContentAgentContext(supabase, user) : null
     const [embedding] = await createEmbeddings([latestQuestion])
     const [matchesResult, courseMatchesResult, liveContext] = await Promise.all([
       supabase.rpc('match_assistant_knowledge', {
@@ -316,9 +365,9 @@ export async function POST(request) {
         match_count: 6,
         match_threshold: 0.28,
       }),
-      courseKnowledge.courseIds.length ? supabase.rpc('match_assistant_course_knowledge', {
+      agentCourseIds.length ? supabase.rpc('match_assistant_course_knowledge', {
         query_embedding: embedding,
-        allowed_course_ids: courseKnowledge.courseIds,
+        allowed_course_ids: agentCourseIds,
         match_count: 6,
         match_threshold: 0.24,
       }) : Promise.resolve({ data: [], error: null }),
@@ -354,7 +403,7 @@ ${modeConfig.text ? `\n${modeConfig.text}\n` : ''}${context ? `\nO QUE A ALUNA E
 DADOS ATUAIS DA LOJA:
 ${liveContext.text}
 
-BASE DA SUZANA:
+${contentAgent ? `VOZ DA LOJA (cadastro da aluna):\n${contentAgent.voice}\n\nCONTEÚDO DO MÊS DA SUZANA:\n${contentAgent.monthly}\n\n` : ''}${mode === 'suporte' ? `GUIA DO APP:\n${APP_GUIDE}\n\n` : ''}BASE DA SUZANA:
 ${knowledge}
 
 AULAS E RESUMOS LIBERADOS NESTE PLANO:

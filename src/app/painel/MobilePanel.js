@@ -24,8 +24,8 @@ const agents = [
   {
     id: 'agente-suporte',
     mode: 'suporte',
-    label: 'Suporte de conteúdo',
-    description: 'Dúvidas sobre aulas, materiais e campanhas',
+    label: 'Suporte da plataforma',
+    description: 'Dúvidas sobre como usar o app',
     icon: 'support',
   },
 ]
@@ -118,8 +118,6 @@ function AccessTiles({ items, onSelect, totalTarefas, tarefasFeitas }) {
 function Avisos({ banners, carregando }) {
   const [index, setIndex] = useState(0)
   const total = banners.length
-  // Sem aviso publicado, o bloco some em vez de ocupar espaço com "Sem avisos".
-  if (!total && !carregando) return null
   const atual = Math.min(index, total - 1)
   const banner = banners[atual]
   const link = banner?.link?.trim()
@@ -143,7 +141,7 @@ function Avisos({ banners, carregando }) {
               <button type="button" aria-label="Próximo aviso" onClick={() => setIndex((atual + 1) % total)}><Control name="chevron" size={16} /></button>
             </div>}
           </div>
-          {!banner && <p>{carregando ? 'Buscando avisos…' : 'Sem avisos no momento.'}</p>}
+          {!banner && <p>{carregando ? 'Buscando avisos…' : 'Por enquanto, nenhum aviso novo. Datas de aulas e liberações de materiais aparecem aqui.'}</p>}
           {banner?.titulo && <h3>{banner.titulo}</h3>}
           {banner?.texto && <p>{banner.texto}</p>}
         </div>
