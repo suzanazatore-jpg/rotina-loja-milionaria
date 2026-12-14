@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
+import { BRAND_PATH, hasBrandAccess } from '@/lib/brandOnboarding'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import HomeDashboard from './HomeDashboard'
@@ -492,6 +493,8 @@ export default function Painel() {
   const rotinaLiberada = conteudosLiberados.includes('routine')
   const campanhasLiberadas = conteudosLiberados.includes('campaigns')
   const calendarioLiberado = conteudosLiberados.includes('calendar')
+  // Minha marca: cadastro da voz da loja, usada pelo agente de Conteúdo personalizado.
+  const minhaMarcaLiberada = hasBrandAccess(conteudosLiberados)
 
   const atalhosMobile = mobilePreview ? mobileAccessItems({
     trafegoLiberado,
@@ -513,6 +516,7 @@ export default function Painel() {
     ...(precificacaoLiberada ? [{ id: 'precificacao', icone: 'content', label: 'Calculadora de lucro' }] : []),
     ...(trafegoLiberado ? [{ id: 'trafego', icone: 'campaigns', label: 'Tráfego pago' }] : []),
     { id: 'conteudos', icone: 'content', label: 'Aulas e materiais' },
+    ...(minhaMarcaLiberada ? [{ id: 'minha-marca', icone: 'content', label: 'Minha marca' }] : []),
     { id: 'ajuda', icone: 'support', label: 'Suporte' },
     { id: 'dados', icone: 'profile', label: 'Meus dados' },
   ]
@@ -587,6 +591,7 @@ export default function Painel() {
     if (mobilePreview) setMobileDrawer(null)
     if (id === 'trafego') { if (trafegoLiberado) router.push('/trafego'); setMenuMobile(false); return }
     if ((id === 'rotina' && !rotinaLiberada) || (id === 'campanhas' && !campanhasLiberadas) || (id === 'calendario' && !calendarioLiberado)) { setSecao('conteudos'); setMenuMobile(false); return }
+    if (id === 'minha-marca') { router.push(BRAND_PATH); return }
     if (id === 'calculadora') { router.push('/calculadora'); return }
     if (id === 'markup') { router.push('/markup'); return }
     if (id === 'mentoria') { router.push('/mentoria'); return }
@@ -622,7 +627,7 @@ export default function Painel() {
   return (
     <div className={`premium-painel tema-${temaPainel}${mobilePreview ? ' rotina-mobile-visual' : ''}`} style={{ display: 'flex', minHeight: '100vh', background: cores.bg, color: cores.tx, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', transition: 'background .2s, color .2s' }}>
 
-      {mobilePreview ? <PanelDesktopSidebar atalhos={atalhosMobile} secao={secao} onSelect={abrirNoMobile} onSignOut={sair} isAdmin={isAdmin} />
+      {mobilePreview ? <PanelDesktopSidebar atalhos={atalhosMobile} secao={secao} onSelect={abrirNoMobile} onSignOut={sair} isAdmin={isAdmin} minhaMarca={minhaMarcaLiberada} />
         : <NotificationCenter cores={cores} ouro={ouro} onNavigate={irPara} />}
 
       {/* ═══════ SIDEBAR (desktop) ═══════ */}

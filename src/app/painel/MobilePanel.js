@@ -211,7 +211,9 @@ const conta = [
 ]
 const escritorio = { id: 'escritorio', title: 'Meu escritório', icon: 'settings' }
 
-export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdmin }) {
+const minhaMarcaItem = { id: 'minha-marca', title: 'Minha marca', icon: 'content' }
+
+export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdmin, minhaMarca = false }) {
   const porId = new Map(atalhos.map(item => [item.id, item]))
   const biblioteca = ['cursos', 'mentoria', 'campanhas', 'calendario', 'bonus'].map(id => porId.get(id)).filter(Boolean)
   const todosMateriais = porId.get('conteudos')
@@ -220,7 +222,7 @@ export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdm
   const grupos = [
     { titulo: 'Gestão da loja', items: [primeiroAcesso, ...atalhosGestao.map(id => porId.get(id)).filter(Boolean)] },
     { titulo: 'Aulas e materiais', items: biblioteca, recolhivel: true },
-    { titulo: 'Conta', items: isAdmin ? [...conta, escritorio] : conta },
+    { titulo: 'Conta', items: [...(minhaMarca ? [minhaMarcaItem] : []), ...conta, ...(isAdmin ? [escritorio] : [])] },
   ]
   const ativo = ['suporte', 'assistente'].includes(secao) ? 'ajuda' : secao === 'protocolo' ? 'conteudos' : secao
 
