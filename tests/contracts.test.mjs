@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 
-const stub = { contractPdf: `export async function buildContractPdf(){return Buffer.from('%PDF-stub')}` }
+const stub = { contractPdf: `export async function buildContractPdf({ body }) { return Buffer.from('%PDF-stub\\n' + body) }` }
 const url = name => {
   if (stub[name]) return `data:text/javascript;base64,${Buffer.from(stub[name]).toString('base64')}`
   let source = readFileSync(new URL(`../src/lib/${name}.js`, import.meta.url), 'utf8')
@@ -125,23 +126,30 @@ test('Autentique recebe um único teste com um signatário por WhatsApp', async 
   assert.equal(calls.length, 1)
 })
 
-test('aprovação da Autentique envia uma vez e permanece fora do assinador nativo', async () => {
+test('aprovação da Autentique carimba o rodapé no horário de Brasília e envia uma vez', async () => {
   const db = fixture()
   const calls = []
   const offer = db.tables.offers[0]
   offer.checkout_config.contract = { required: true, template: 'cvm', term_months: 3, signature_provider: 'autentique', gate_access: false }
   db.tables.customers[0].billing_address = { line_1: 'Rua Exemplo, 10', city: 'São Paulo', state: 'SP', zip_code: '01001000' }
-  const paid = { ...order, status: 'paid' }
+  db.tables.contract_templates[0].body += '\nPagamento em {data_pagamento}.\n\nCurrais Novos/RN, {cidade_data}.\n\nASSINATURAS'
+  const paid = { ...order, status: 'paid', paid_at: '2026-12-15T01:30:00Z' }
   db.tables.orders = [paid]
   const deps = {
     env: { AUTENTIQUE_API_TOKEN: 'token-de-teste' },
+    now: '2026-12-22T01:30:00.000Z',
     fetcher: async (_endpoint, request) => {
-      calls.push(JSON.parse(request.body.get('operations')).variables)
+      calls.push({
+        variables: JSON.parse(request.body.get('operations')).variables,
+        document: await request.body.get('pdf').text(),
+      })
       return { ok: true, json: async () => ({ data: { createDocument: { id: 'autentique-real-1' } } }) }
     },
   }
   const { contract } = await S.createContractForOrder(db, paid, offer, T.contractConfig(offer), deps)
   assert.equal(calls.length, 0)
+  assert.match(contract.body, /Currais Novos\/RN, 14 de dezembro de 2026\./)
+  const approvedBody = contract.body.replace('Currais Novos/RN, 14 de dezembro de 2026.', 'Currais Novos/RN, 21 de dezembro de 2026.')
   const [first, second] = await Promise.allSettled([
     S.approveContractDraft(db, { ...contract }, contract.original_sha256, deps),
     S.approveContractDraft(db, { ...contract }, contract.original_sha256, deps),
@@ -151,7 +159,13 @@ test('aprovação da Autentique envia uma vez e permanece fora do assinador nati
   assert.equal(contract.fields._autentique_delivery.document_id, 'autentique-real-1')
   assert.equal(contract.next_reminder_at, null)
   assert.equal(calls.length, 1)
-  assert.equal(calls[0].sandbox, false)
+  assert.equal(calls[0].variables.sandbox, false)
+  assert.equal(calls[0].document, '%PDF-stub\n' + approvedBody)
+  assert.equal(contract.body, approvedBody)
+  assert.equal(contract.original_sha256, createHash('sha256').update(approvedBody).digest('hex'))
+  assert.equal(contract.fields.cidade_data, '21 de dezembro de 2026')
+  assert.equal(contract.fields.data_pagamento, '14 de dezembro de 2026')
+  assert.equal(contract.fields._approved_at, deps.now)
   await assert.rejects(S.viewContract(db, S.contractToken(contract.id, env)), /Contrato não encontrado/)
 })
 
@@ -215,6 +229,7 @@ test('oferta vinculada à Autentique gera rascunho sem enviar pelos canais inter
 test('oferta com revisão gera um rascunho privado e só envia após aprovação de compra paga', async () => {
   const db = fixture(), calls = []
   db.tables.offers[0].checkout_config.contract.approval_required = true
+  db.tables.contract_templates[0].body += '\nPagamento, {data_pagamento}.'
   db.tables.customers[0].billing_address = { line_1: 'Rua A, 1', city: 'São Paulo', state: 'SP' }
   db.tables.orders = [{ ...order, status: 'paid' }]
   const deps = { env: { ...env, BREVO_API_KEY: 'fake' }, fetcher: okFetch(calls), now: '2026-12-07T15:00:00Z' }
@@ -242,6 +257,9 @@ test('oferta com revisão gera um rascunho privado e só envia após aprovação
   ])
   assert.equal(approvals.filter(result => result.status === 'fulfilled').length, 1)
   assert.equal(contract.status, 'pending')
+  assert.match(contract.body, /Pagamento, 27 de outubro de 2026\.\n\nCurrais Novos\/RN, 07 de dezembro de 2026\.$/)
+  assert.equal(contract.fields.data_pagamento, '27 de outubro de 2026')
+  assert.equal(contract.fields.cidade_data, '07 de dezembro de 2026')
   assert.equal(contract.next_reminder_at, '2026-12-08T15:00:00.000Z')
   assert.equal(calls.length, 1)
   assert.match(calls[0].body.textContent, /\/assinar\//)

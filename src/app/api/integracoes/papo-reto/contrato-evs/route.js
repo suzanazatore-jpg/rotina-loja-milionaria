@@ -96,7 +96,12 @@ async function review(request) {
       const result = await approveContractDraft(db, contract, reviewed_hash, {
         approvalDetail: { origin: 'papo_reto_kanban', actor_id: user.id, card_id },
       })
-      return json({ status: 'pending', delivery: result.delivery_needs_review ? 'unconfirmed' : 'accepted' })
+      return json({
+        status: 'pending',
+        delivery: result.delivery_needs_review ? 'unconfirmed' : 'accepted',
+        body: result.body,
+        reviewed_hash: result.reviewed_hash,
+      })
     }
 
     const delivery = contract.fields?._autentique_delivery?.state || null
