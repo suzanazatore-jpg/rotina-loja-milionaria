@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
-import { contractConfig, buildContractFields, renderContract, sameDocument, maskDocument, maskEmail, maskPhone, formatDocument, REMINDER_HOURS } from './contractTemplates.js'
+import { contractConfig, buildContractFields, renderContract, dataExtensa, sameDocument, maskDocument, maskEmail, maskPhone, formatDocument, REMINDER_HOURS } from './contractTemplates.js'
 import { buildContractPdf } from './contractPdf.js'
 import { contractPhone, contractWhatsappReady, sendContractWhatsapp } from './contractWhatsapp.js'
 import { contractQueueEnabled, enqueueContractTask, runContractTask } from './contractTaskQueue.js'
@@ -183,7 +183,16 @@ export async function createContractForOrder(db, order, offer, config, deps = {}
   return { contract: inserted.data, created: true, sent }
 }
 
+function applyContractFooterDate(body, date) {
+  const cityAndDate = /^([ \t]*[\p{L}\p{M}.'’ -]+\/[a-z]{2},[ \t]+)(\d{1,2}(?: de [\p{L}]+ de |\/\d{1,2}\/)\d{4})(?=\.?[ \t]*\r?$)/gimu
+  const footer = Array.from(body.matchAll(cityAndDate)).at(-1)
+  if (!footer) return `${body.trimEnd()}\n\nCurrais Novos/RN, ${date}.`
+  const start = footer.index + footer[1].length
+  return body.slice(0, start) + date + body.slice(start + footer[2].length)
+}
+
 export async function approveContractDraft(db, contract, reviewedHash, deps = {}) {
+  const now = new Date(deps.now ?? Date.now())
   const env = deps.env || process.env
   const external = isAutentiqueContract(contract)
   if (!external && !contractsEnabled(env)) throw new ContractError('O módulo de contratos está pausado.', 409)
@@ -197,34 +206,40 @@ export async function approveContractDraft(db, contract, reviewedHash, deps = {}
   if (!sameDocument(contract.fields?.documento, customer.document) || contract.fields?.endereco === 'não informado') {
     throw new ContractError('Confira o documento e o endereço no cadastro antes de aprovar.', 409)
   }
-  if (external) return approveAutentiqueContract(db, contract, customer, reviewedHash, deps)
+  const date = dataExtensa(now)
+  const body = applyContractFooterDate(contract.body, date)
+  const approval = {
+    status: 'pending',
+    body,
+    original_sha256: sha256(body),
+    fields: { ...contract.fields, cidade_data: date, _approved_at: now.toISOString() },
+    updated_at: now.toISOString(),
+  }
+  if (external) return approveAutentiqueContract(db, contract, customer, reviewedHash, approval, deps)
   if (!(env.BREVO_API_KEY && customer.email) && !(contractWhatsappReady(env) && contractPhone(customer.phone))) {
     throw new ContractError('Configure um canal de envio e confira o contato antes de aprovar.', 409)
   }
-  const now = new Date(deps.now || Date.now())
-  const fields = { ...contract.fields, _approved_at: now.toISOString() }
   const nextReminder = new Date(now.getTime() + REMINDER_HOURS[0] * 3600e3).toISOString()
-  const changed = await must(db.from('contracts').update({ status: 'pending', token_hash: sha256(contractToken(contract.id, env)), fields, next_reminder_at: nextReminder, updated_at: now.toISOString() })
+  const changed = await must(db.from('contracts').update({ ...approval, token_hash: sha256(contractToken(contract.id, env)), next_reminder_at: nextReminder })
     .eq('id', contract.id).eq('status', 'draft').eq('original_sha256', reviewedHash).select('id'))
   if (!changed?.length) throw new ContractError('Este rascunho já foi alterado. Atualize a lista.', 409)
   await logContractEvent(db, contract.id, 'approved')
   try {
-    return { approved: true, sent: await sendContractInvite(db, { ...contract, status: 'pending', fields }, customer, 'invite', deps) }
+    return { approved: true, sent: await sendContractInvite(db, { ...contract, ...approval }, customer, 'invite', deps) }
   } catch {
     return { approved: true, delivery_needs_review: true }
   }
 }
 
-async function approveAutentiqueContract(db, contract, customer, reviewedHash, deps) {
+async function approveAutentiqueContract(db, contract, customer, reviewedHash, approval, deps) {
   const phone = contractPhone(customer.phone)
   if (!phone || phone !== contractPhone(contract.fields?.telefone)) {
     throw new ContractError('Confira o WhatsApp do cadastro e do rascunho antes de aprovar.', 409)
   }
   const title = `Contrato ${contract.fields.programa || 'de prestação de serviços'} — ${contract.fields.pedido || contract.id.slice(0, 8)}`.slice(0, 175)
-  const form = await prepareAutentiqueDocument({ title, body: contract.body, phone }, deps.env)
-  const now = new Date(deps.now || Date.now()).toISOString()
-  const fields = { ...contract.fields, _approved_at: now, _autentique_delivery: { state: 'sending' } }
-  const changed = await must(db.from('contracts').update({ status: 'pending', fields, updated_at: now, next_reminder_at: null })
+  const form = await prepareAutentiqueDocument({ title, body: approval.body, phone }, deps.env)
+  const fields = { ...approval.fields, _autentique_delivery: { state: 'sending' } }
+  const changed = await must(db.from('contracts').update({ ...approval, fields, next_reminder_at: null })
     .eq('id', contract.id).eq('status', 'draft').eq('original_sha256', reviewedHash).select('id'))
   if (!changed?.length) throw new ContractError('Este rascunho já foi alterado. Atualize a lista.', 409)
   await logContractEvent(db, contract.id, 'approved', { detail: deps.approvalDetail })
@@ -236,10 +251,15 @@ async function approveAutentiqueContract(db, contract, customer, reviewedHash, d
     await logContractEvent(db, contract.id, 'sent', { channel: 'whatsapp', detail: { provider: 'autentique', document_id: receipt.document_id } })
     try {
       const { advanceEvsContractCard } = await import('./evsContractKanban.js')
-      await advanceEvsContractCard(db, { ...contract, status: 'pending', fields: sentFields }, deps)
+      await advanceEvsContractCard(db, { ...contract, ...approval, fields: sentFields }, deps)
     } catch { /* A conciliação atualiza a coluna sem reenviar o contrato. */ }
   }
-  return { approved: true, delivery_needs_review: receipt.state !== 'accepted' }
+  return {
+    approved: true,
+    delivery_needs_review: receipt.state !== 'accepted',
+    body: approval.body,
+    reviewed_hash: approval.original_sha256,
+  }
 }
 
 /**
