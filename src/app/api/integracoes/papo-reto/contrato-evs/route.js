@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { checkoutAdminClient } from '@/lib/checkoutAdminServer'
-import { approveContractDraft, ContractError } from '@/lib/contractsServer'
+import { approveContractDraft, ContractError, logContractEvent } from '@/lib/contractsServer'
 import { autentiqueReady, isAutentiqueContract } from '@/lib/contractAutentique'
 
 export const runtime = 'nodejs'
@@ -17,11 +18,19 @@ async function review(request) {
   const token = /^Bearer ([\w.-]+)$/i.exec(authorization || '')?.[1]
   if (!token) return json({ error: 'Entre no Papo Reto para continuar.' }, 401)
 
-  const approving = request.method === 'POST'
-  const input = approving ? await request.json().catch(() => null) : Object.fromEntries(new URL(request.url).searchParams)
+  const writing = request.method === 'POST'
+  let input
+  if (writing) {
+    const raw = await request.text()
+    if (Buffer.byteLength(raw) > 256_000) return json({ error: 'O contrato está muito longo.' }, 413)
+    try { input = JSON.parse(raw) } catch { return json({ error: 'Solicitação inválida.' }, 400) }
+  } else {
+    input = Object.fromEntries(new URL(request.url).searchParams)
+  }
   const { card_id, contract_id, reviewed_hash } = input || {}
+  const action = writing ? input?.action || 'approve' : 'read'
   if (typeof card_id !== 'string' || !uuid.test(card_id) || typeof contract_id !== 'string' || !uuid.test(contract_id) ||
-      (approving && (typeof reviewed_hash !== 'string' || !digest.test(reviewed_hash)))) {
+      (writing && (!['save_draft', 'approve'].includes(action) || typeof reviewed_hash !== 'string' || !digest.test(reviewed_hash)))) {
     return json({ error: 'Abra o contrato no card para revisar.' }, 400)
   }
 
@@ -43,7 +52,7 @@ async function review(request) {
       p_card_id: card_id, p_contract_id: contract_id,
     })
     if (receiptError) throw receiptError
-    if (!orderId) return json({ error: 'A revisão deste contrato está disponível na conta da Suzana.' }, 403)
+    if (!orderId) return json({ error: 'Entre no Papo Reto com a conta da Suzana para abrir este contrato.' }, 403)
 
     const db = checkoutAdminClient()
     const { data: contract, error: contractError } = await db.from('contracts')
@@ -58,7 +67,31 @@ async function review(request) {
     if (orderError) throw orderError
     const paid = order?.status === 'paid' && Boolean(order.paid_at)
 
-    if (approving) {
+    const canEdit = paid && contract.status === 'draft'
+    if (action === 'save_draft') {
+      if (!canEdit || contract.original_sha256 !== reviewed_hash) {
+        return json({ error: 'O rascunho mudou. Abra a revisão atual antes de salvar.' }, 409)
+      }
+      const body = typeof input.body === 'string' ? input.body.trim() : ''
+      if (body.length < 200 || body.length > 200_000) {
+        return json({ error: 'Confira o texto do contrato antes de salvar.' }, 400)
+      }
+      const hash = createHash('sha256').update(body).digest('hex')
+      if (hash !== reviewed_hash) {
+        const { data: changed, error: saveError } = await db.from('contracts')
+          .update({ body, original_sha256: hash, updated_at: new Date().toISOString() })
+          .eq('id', contract.id).eq('status', 'draft').eq('original_sha256', reviewed_hash).select('id')
+        if (saveError) throw saveError
+        if (!changed?.length) return json({ error: 'O rascunho mudou. Abra a revisão atual antes de salvar.' }, 409)
+        await logContractEvent(db, contract.id, 'draft_edited', {
+          detail: { origin: 'papo_reto_kanban', actor_id: user.id, card_id },
+        })
+      }
+      return json({ body, reviewed_hash: hash, status: 'draft', delivery: null, can_edit: true,
+        can_approve: autentiqueReady(), blocker: autentiqueReady() ? null : 'A Autentique está indisponível para envio.' })
+    }
+
+    if (action === 'approve') {
       if (!paid) return json({ error: 'A compra precisa estar aprovada para enviar o contrato.' }, 409)
       const result = await approveContractDraft(db, contract, reviewed_hash, {
         approvalDetail: { origin: 'papo_reto_kanban', actor_id: user.id, card_id },
@@ -74,6 +107,7 @@ async function review(request) {
       reviewed_hash: contract.original_sha256,
       status: contract.status,
       delivery,
+      can_edit: canEdit,
       can_approve: contract.status === 'draft' && !blocker,
       blocker: contract.status === 'draft' ? blocker : null,
     })
