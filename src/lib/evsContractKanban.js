@@ -37,7 +37,7 @@ function isoContractDate(value) {
 export async function syncEvsContractCard(db, orderId, { env = process.env, fetcher = fetch, now = Date.now() } = {}) {
   const config = getConfig(env)
   if (!config) return 'disabled'
-  const order = checked(await db.from('orders').select('*').eq('id', orderId).eq('offer_id', evsContractOfferId).eq('status', 'paid').is('parent_order_id', null).maybeSingle())
+  const order = checked(await db.from('orders').select('*').eq('id', orderId).eq('status', 'paid').is('parent_order_id', null).maybeSingle())
   if (!order?.paid_at || order.event_id?.startsWith('cycle:')) return 'skipped'
 
   const key = `evs-contract-card:${order.id}`
@@ -57,14 +57,15 @@ export async function syncEvsContractCard(db, orderId, { env = process.env, fetc
     contract = draft?.contract
     const phone = contractPhone(contract?.fields?.telefone)
     const alreadySent = ['pending', 'signed'].includes(contract?.status) && contract.fields?._autentique_delivery?.state === 'accepted'
-    if (!phone || (contract.status !== 'draft' && !alreadySent)) throw new Error('draft_not_ready')
+    if (!phone || (order.offer_id !== evsContractOfferId && !isAutentiqueContract(contract)) || (contract.status !== 'draft' && !alreadySent)) throw new Error('draft_not_ready')
     const startsOn = isoContractDate(contract.fields.data_inicio)
     const endsOn = isoContractDate(contract.fields.data_fim)
-    const period = startsOn && endsOn && startsOn <= endsOn ? {
-      p_plan_name: String(contract.fields.programa || '').trim().slice(0, 160) || 'EVS — Equipe Vende Sozinha [3M]',
-      p_starts_on: startsOn,
-      p_ends_on: endsOn,
-    } : {}
+    const useEvsPeriod = order.offer_id === evsContractOfferId && startsOn && endsOn && startsOn <= endsOn
+    const period = {
+      p_plan_name: String(contract.fields.programa || '').trim().slice(0, 160) || 'Contrato da Central de Vendas',
+      p_starts_on: useEvsPeriod ? startsOn : null,
+      p_ends_on: useEvsPeriod ? endsOn : null,
+    }
     const response = await fetcher(RPC_URL + 'receive_evs_contract_draft', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
       headers: { 'Content-Type': 'application/json', apikey: config.apiKey, 'x-evs-contract-key': config.token },
@@ -94,7 +95,7 @@ export async function syncEvsContractCard(db, orderId, { env = process.env, fetc
 
 export async function reconcileEvsContractCards(db, deps = {}) {
   if (!getConfig(deps.env || process.env)) return { synced: 0, retry: 0 }
-  const due = checked(await db.rpc('checkout_evs_orders_for_contract_card', { p_offer_id: evsContractOfferId, p_limit: 5 }))
+  const due = checked(await db.rpc('checkout_orders_for_contract_card', { p_limit: 5 }))
   const results = await Promise.allSettled((due || []).map(({ order_id }) => syncEvsContractCard(db, order_id, deps)))
   return {
     synced: results.filter(r => r.status === 'fulfilled' && r.value === 'synced').length,
@@ -106,7 +107,7 @@ export async function advanceEvsContractCard(db, contract, deps = {}) {
   const { env = process.env, fetcher = fetch } = deps
   const config = getConfig(env)
   const receipt = contract.fields?._autentique_delivery
-  if (!config || contract.offer_id !== evsContractOfferId || !isAutentiqueContract(contract) ||
+  if (!config || !isAutentiqueContract(contract) ||
       receipt?.state !== 'accepted' || !receipt.document_id || !['pending', 'signed'].includes(contract.status)) return false
   const stage = contract.status === 'signed' ? SIGNED : AWAITING_SIGNATURE
   if (contract.autentique_kanban_stage >= stage) return true
@@ -131,7 +132,7 @@ export async function reconcileEvsAutentique(db, deps = {}) {
   const nextCheck = new Date(now + CHECK_INTERVAL_MS).toISOString()
   const dueFilter = 'autentique_check_after.is.null,autentique_check_after.lte.' + checkedAt
   const contracts = checked(await db.from('contracts').select('id,offer_id,status,fields,autentique_kanban_stage')
-    .eq('offer_id', evsContractOfferId).in('status', ['pending', 'signed'])
+    .eq('fields->>_signature_provider', 'autentique').in('status', ['pending', 'signed'])
     .eq('fields->_autentique_delivery->>state', 'accepted')
     .lt('autentique_kanban_stage', SIGNED).or(dueFilter)
     .order('autentique_check_after', { ascending: true, nullsFirst: true }).order('id').limit(40)) || []

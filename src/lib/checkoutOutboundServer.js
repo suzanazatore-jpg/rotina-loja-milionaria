@@ -35,20 +35,26 @@ export async function sendWebhook(urlValue, payload, secret, deliveryId, resolve
   })
 }
 
-export async function processOutboundWebhooks(db, { sender = sendWebhook, env = process.env, now = Date.now(), deliveryIds = null } = {}) {
+const financeDestination = 'https://swrxcjgowjakfsypolfv.supabase.co/functions/v1/finance-checkout-paid'
+
+export async function processOutboundWebhooks(db, { sender = sendWebhook, env = process.env, now = Date.now(), deliveryIds = null, financeOrderId = null } = {}) {
   if (env.CHECKOUT_OUTBOUND_WEBHOOKS_ENABLED !== 'true') return { disabled: true, sent: 0 }
   const mode = env.VERCEL_ENV === 'production' ? 'live' : 'test'
-  let query = db.from('webhook_deliveries').select('id,webhook_id,status,attempts,payload,outbound_webhooks!inner(active)').eq('outbound_webhooks.active', true).eq('payload->>environment', mode).in('status', ['pending', 'retry']).lte('next_attempt_at', new Date(now).toISOString())
+  let query = db.from('webhook_deliveries').select('id,webhook_id,status,attempts,payload,outbound_webhooks!inner(active,url)').eq('outbound_webhooks.active', true).eq('payload->>environment', mode).in('status', ['pending', 'retry']).lte('next_attempt_at', new Date(now).toISOString())
   if (deliveryIds !== null) {
     if (!Array.isArray(deliveryIds) || !deliveryIds.length || deliveryIds.length > 15 || deliveryIds.some(id => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error('invalid_delivery_selection')
     query = query.in('id', deliveryIds)
+  }
+  if (financeOrderId !== null) {
+    if (!/^[0-9a-f-]{36}$/i.test(financeOrderId)) throw new Error('invalid_finance_order')
+    query = query.eq('order_id', financeOrderId).eq('event_type', 'order.paid').eq('outbound_webhooks.url', financeDestination)
   }
   const result = await query.order('next_attempt_at').limit(deliveryIds ? 15 : 3)
   if (result.error) throw new Error('outbound_queue_unavailable')
   let sent = 0
   for (const row of result.data || []) {
     const hook = await db.from('outbound_webhooks').select('url,secret,active,payload_format,product_ids').eq('id', row.webhook_id).maybeSingle()
-    if (hook.error || !hook.data?.active) continue
+    if (hook.error || !hook.data?.active || (financeOrderId && hook.data.url !== financeDestination)) continue
     if (isInternalAccessWebhook(hook.data.url)) continue
     // Nunca entrega um evento de teste a um destino real, nem um evento antigo de origem desconhecida.
     const mode = row.payload?.environment
@@ -59,7 +65,13 @@ export async function processOutboundWebhooks(db, { sender = sendWebhook, env = 
     if (claimed.error || !claimed.data?.length) continue
     let code = null, responseBody = null
     try {
-      const response = await sender(hook.data.url, webhookBody(row.payload, hook.data.payload_format || 'native', env.GURU_ACCOUNT_TOKEN, hook.data.product_ids), hook.data.secret, row.id)
+      const payload = hook.data.url === financeDestination
+        ? { id: row.payload.id, event: row.payload.event, environment: row.payload.environment, order: {
+            id: row.payload.order?.id, total_cents: row.payload.order?.total_cents, paid_at: row.payload.order?.paid_at,
+            status: row.payload.order?.status, payment_method: row.payload.order?.payment_method,
+          } }
+        : webhookBody(row.payload, hook.data.payload_format || 'native', env.GURU_ACCOUNT_TOKEN, hook.data.product_ids)
+      const response = await sender(hook.data.url, payload, hook.data.secret, row.id)
       code = typeof response === 'number' ? response : response?.status ?? null
       responseBody = typeof response === 'object' && response?.body ? String(response.body).slice(0,2048) : null
     } catch { /* Não salva URLs, segredos ou payloads em logs. */ }

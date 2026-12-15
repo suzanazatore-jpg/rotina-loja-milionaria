@@ -3,7 +3,7 @@ import { contractConfig, buildContractFields, renderContract, sameDocument, mask
 import { buildContractPdf } from './contractPdf.js'
 import { contractPhone, contractWhatsappReady, sendContractWhatsapp } from './contractWhatsapp.js'
 import { contractQueueEnabled, enqueueContractTask, runContractTask } from './contractTaskQueue.js'
-import { canPreparePlanDraft, contractPlanForOffer, evsContractOfferId } from './contractPlanLinks.js'
+import { canPreparePlanDraft, contractPlanForOffer } from './contractPlanLinks.js'
 import { autentiqueReady, dispatchAutentiqueDocument, isAutentiqueContract, prepareAutentiqueDocument } from './contractAutentique.js'
 
 export { contractPhone } from './contractWhatsapp.js'
@@ -119,14 +119,38 @@ async function deliverContractInvite(db, contract, customer, kind, deps = {}) {
 
 // ---------------------------------------------------------------- criação / trava de acesso
 
+async function purchaseOffer(db, order) {
+  if (order.event_id?.startsWith('checkout:')) {
+    const snapshot = await must(db.from('webhook_events').select('payload').eq('pagarme_event_id', `request:${order.event_id.slice(9)}`).maybeSingle())
+    const policy = snapshot?.payload?.contract_policy
+    if (policy) {
+      if (policy.version !== 1 || policy.offer_id !== order.offer_id || !policy.contract || typeof policy.contract.required !== 'boolean') {
+        throw new ContractError('Regra de contrato da compra inválida.', 409)
+      }
+      return { id: order.offer_id, name: policy.name, billing_interval: policy.billing_interval, checkout_config: { contract: policy.contract } }
+    }
+  }
+  return must(db.from('offers').select('id,name,billing_interval,checkout_config,payment_path').eq('id', order.offer_id).maybeSingle())
+}
+
 export async function preparePaidPlanDraft(db, order, deps = {}) {
-  if (order.status !== 'paid' || !order.paid_at || order.parent_order_id || order.event_id?.startsWith('cycle:') || !canPreparePlanDraft(order.offer_id)) return null
-  const offer = await must(db.from('offers').select('id,name,billing_interval,checkout_config,payment_path').eq('id', order.offer_id).maybeSingle())
-  const plan = contractPlanForOffer(offer)
+  if (order.status !== 'paid' || !order.paid_at || order.parent_order_id || order.event_id?.startsWith('cycle:')) return null
+  const knownEvsOffer = canPreparePlanDraft(order.offer_id)
+  if (!knownEvsOffer && !order.event_id?.startsWith('checkout:')) return null
+  const offer = knownEvsOffer
+    ? await must(db.from('offers').select('id,name,billing_interval,checkout_config,payment_path').eq('id', order.offer_id).maybeSingle())
+    : await purchaseOffer(db, order)
   const config = contractConfig(offer)
-  if (!plan?.defaults || !config?.approval_required || config.gate_access || config.signature_provider !== 'autentique') return null
-  if (config.template !== plan.defaults.template || config.term_months !== plan.defaults.term_months || config.recurring) {
-    throw new ContractError('O modelo e o prazo do contrato precisam corresponder ao link do plano.', 409)
+  if (!knownEvsOffer) {
+    const existing = await must(db.from('contracts').select('*').eq('order_id', order.id).maybeSingle())
+    if (existing) return { contract: existing, created: false }
+    if (!config?.approval_required || config.signature_provider !== 'autentique') return null
+  } else {
+    const plan = contractPlanForOffer(offer)
+    if (!plan?.defaults || !config?.approval_required || config.gate_access || config.signature_provider !== 'autentique') return null
+    if (config.template !== plan.defaults.template || config.term_months !== plan.defaults.term_months || config.recurring) {
+      throw new ContractError('O modelo e o prazo do contrato precisam corresponder ao link do plano.', 409)
+    }
   }
   return createContractForOrder(db, order, offer, config, deps)
 }
@@ -210,12 +234,10 @@ async function approveAutentiqueContract(db, contract, customer, reviewedHash, d
     .eq('id', contract.id).eq('status', 'pending'))
   if (receipt.state === 'accepted') {
     await logContractEvent(db, contract.id, 'sent', { channel: 'whatsapp', detail: { provider: 'autentique', document_id: receipt.document_id } })
-    if (contract.offer_id === evsContractOfferId) {
-      try {
-        const { advanceEvsContractCard } = await import('./evsContractKanban.js')
-        await advanceEvsContractCard(db, { ...contract, status: 'pending', fields: sentFields }, deps)
-      } catch { /* A conciliação atualiza a coluna sem reenviar o contrato. */ }
-    }
+    try {
+      const { advanceEvsContractCard } = await import('./evsContractKanban.js')
+      await advanceEvsContractCard(db, { ...contract, status: 'pending', fields: sentFields }, deps)
+    } catch { /* A conciliação atualiza a coluna sem reenviar o contrato. */ }
   }
   return { approved: true, delivery_needs_review: receipt.state !== 'accepted' }
 }
@@ -241,17 +263,8 @@ export async function contractGate(db, order, deps = {}) {
     }
     return contractDecision(contract)
   }
-  let offer
-  if (purchase.event_id?.startsWith('checkout:')) {
-    const snapshot = await must(db.from('webhook_events').select('payload').eq('pagarme_event_id', `request:${purchase.event_id.slice(9)}`).maybeSingle())
-    const policy = snapshot?.payload?.contract_policy
-    if (policy) {
-      if (policy.version !== 1 || policy.offer_id !== purchase.offer_id || !policy.contract || typeof policy.contract.required !== 'boolean') throw new ContractError('Regra de contrato da compra inválida.', 409)
-      offer = { id: purchase.offer_id, name: policy.name, billing_interval: policy.billing_interval, checkout_config: { contract: policy.contract } }
-    }
-  }
-  // Pedidos anteriores ao snapshot mantêm compatibilidade pela configuração atual da oferta.
-  offer ||= await must(db.from('offers').select('*').eq('id', purchase.offer_id).single())
+  const offer = await purchaseOffer(db, purchase)
+  if (!offer) throw new ContractError('Oferta da compra não encontrada.', 409)
   const config = contractConfig(offer)
   if (offer.checkout_config?.contract?.required === true && !config) throw new ContractError('Oferta com contrato obrigatório sem configuração válida.', 409)
   if (!config) return { required: false }

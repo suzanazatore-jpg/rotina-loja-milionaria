@@ -2,7 +2,6 @@ import { createClient } from '@supabase/supabase-js'
 import { checkoutAdminClient } from '@/lib/checkoutAdminServer'
 import { approveContractDraft, ContractError } from '@/lib/contractsServer'
 import { autentiqueReady, isAutentiqueContract } from '@/lib/contractAutentique'
-import { evsContractOfferId } from '@/lib/contractPlanLinks'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -49,12 +48,13 @@ async function review(request) {
     const db = checkoutAdminClient()
     const { data: contract, error: contractError } = await db.from('contracts')
       .select('id,order_id,offer_id,customer_id,status,body,original_sha256,fields')
-      .eq('id', contract_id).eq('order_id', orderId).eq('offer_id', evsContractOfferId).maybeSingle()
+      .eq('id', contract_id).eq('order_id', orderId).maybeSingle()
     if (contractError) throw contractError
     if (!contract || !isAutentiqueContract(contract)) return json({ error: 'Contrato indisponível para revisão.' }, 404)
 
     const { data: order, error: orderError } = await db.from('orders')
-      .select('status,paid_at').eq('id', orderId).eq('offer_id', evsContractOfferId).maybeSingle()
+      .select('status,paid_at').eq('id', orderId).eq('offer_id', contract.offer_id)
+      .eq('customer_id', contract.customer_id).maybeSingle()
     if (orderError) throw orderError
     const paid = order?.status === 'paid' && Boolean(order.paid_at)
 

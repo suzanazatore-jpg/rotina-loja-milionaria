@@ -167,3 +167,23 @@ test('um erro ao mover o contrato assinado é recuperado sem outro envio ou cons
   assert.equal(contract.autentique_kanban_stage, 2)
   assert.equal(data.contract_events.filter(event => event.type === 'signed').length, 1)
 })
+
+test('contrato de tráfego aprovado no checkout entra na revisão sem usar o período do EVS', async () => {
+  const { db, data } = fixtures()
+  const offerId = 'e1e1e1e1-e1e1-41e1-81e1-e1e1e1e1e1e1'
+  data.orders[0].offer_id = offerId
+  data.orders[0].event_id = 'checkout:servico-de-trafego'
+  data.contracts[0].offer_id = offerId
+  data.contracts[0].fields.programa = 'Gestão de Tráfego Pago (3M)'
+  data.contracts[0].fields._signature_provider = 'autentique'
+  const calls = []
+  const fetcher = async (url, init) => {
+    calls.push(JSON.parse(init.body))
+    return { ok: true, json: async () => ({ card_id: cardId }) }
+  }
+  assert.equal(await syncEvsContractCard(db, id, { env, fetcher }), 'synced')
+  assert.equal(data.contracts[0].status, 'draft')
+  assert.equal(calls[0].p_plan_name, 'Gestão de Tráfego Pago (3M)')
+  assert.equal(calls[0].p_starts_on, null)
+  assert.equal(calls[0].p_ends_on, null)
+})
