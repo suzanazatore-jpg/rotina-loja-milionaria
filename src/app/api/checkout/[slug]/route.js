@@ -1,5 +1,6 @@
 import { notifyPaidOrder, processCommercePush } from '@/lib/commerceNotificationsServer'
 import { after } from 'next/server'
+import { processOutboundWebhooks } from '@/lib/checkoutOutboundServer'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { autorizarAdmin, checkoutAdminClient } from '@/lib/checkoutAdminServer'
@@ -113,7 +114,11 @@ export async function POST(request, context) {
       tracking,
       { requireAddress: loaded.config.layout !== 'guru' && loaded.config.form_profile !== 'compact' },
     )
-    if (payment.status === 'paid') {
+    if (payment?.status === 'paid') {
+      after(async () => {
+        try { await processOutboundWebhooks(db, { financeOrderId: payment.order_id }) }
+        catch { console.error('checkout_finance_delivery_pending') }
+      })
       after(async () => { try { await processCommercePush(db) } catch { console.error('commerce_push_pending') } })
       // Approval reports independently of access, contracts and communications.
       // An access failure must never turn an approved charge into a payment error.

@@ -1,5 +1,6 @@
 import { notifyPaidOrder, processCommercePush } from '@/lib/commerceNotificationsServer'
 import { after } from 'next/server'
+import { processOutboundWebhooks } from '@/lib/checkoutOutboundServer'
 import { reverseOrderAccess } from '@/lib/checkoutAccessServer'
 import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
@@ -36,6 +37,10 @@ export async function POST(request) {
     const order = await reconcileWebhookResource(db, event, { reconcileSubscriptionCharge })
     after(async () => { try { await processCommercePush(db) } catch { console.error('commerce_push_pending') } })
     if (order?.status === 'paid') {
+      after(async () => {
+        try { await processOutboundWebhooks(db, { financeOrderId: order.order_id }) }
+        catch { console.error('checkout_finance_delivery_pending') }
+      })
       const [access] = await Promise.allSettled([
         Promise.resolve().then(() => fulfillPaidOrder(db, order.order_id)),
         Promise.resolve().then(() => deliverPaidConversion(db, order.order_id)),
