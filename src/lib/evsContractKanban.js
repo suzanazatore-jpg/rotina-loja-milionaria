@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { contractPhone } from './contractWhatsapp.js'
-import { logContractEvent, preparePaidPlanDraft } from './contractsServer.js'
+import { ContractError, logContractEvent, preparePaidPlanDraft } from './contractsServer.js'
 import { evsContractOfferId } from './contractPlanLinks.js'
-import { autentiqueReady, isAutentiqueContract, readAutentiqueSignatures } from './contractAutentique.js'
+import { autentiqueReady, isAutentiqueContract, readAutentiqueSignatures, stopAutentiqueSigning } from './contractAutentique.js'
 
 const EVENT = 'checkout.evs.contract_card'
 const RPC_URL = 'https://swrxcjgowjakfsypolfv.supabase.co/rest/v1/rpc/'
@@ -128,6 +129,77 @@ export async function advanceEvsContractCard(db, contract, deps = {}) {
   return true
 }
 
+export function canReopenEvsContract(contract) {
+  const receipt = contract.fields?._autentique_delivery
+  return isAutentiqueContract(contract) && contract.status === 'pending' && !contract.signed_at &&
+    contract.autentique_kanban_stage === AWAITING_SIGNATURE && Boolean(receipt?.document_id) &&
+    ['accepted', 'canceling'].includes(receipt?.state)
+}
+
+export async function reopenEvsContract(db, contract, reviewedHash, deps = {}) {
+  const { env = process.env, fetcher = fetch, now = Date.now(), approvalDetail } = deps
+  const config = getPapoBridgeConfig(env)
+  if (!config || !autentiqueReady(env)) throw new ContractError('A conexão com a Autentique ou com o Papo Reto está indisponível.', 503)
+  if (!canReopenEvsContract(contract) || reviewedHash !== contract.original_sha256) {
+    throw new ContractError('Atualize a revisão. Só é possível cancelar um envio que aguarda assinatura.', 409)
+  }
+
+  const receipt = contract.fields._autentique_delivery
+  const contractUpdate = (update, expectedState) => db.from('contracts').update(update)
+    .eq('id', contract.id).eq('status', 'pending').is('signed_at', null)
+    .eq('original_sha256', reviewedHash).eq('autentique_kanban_stage', AWAITING_SIGNATURE)
+    .eq('fields->_autentique_delivery->>document_id', receipt.document_id)
+    .eq('fields->_autentique_delivery->>state', expectedState)
+  const updatedAt = new Date(now).toISOString()
+  const cancellation = receipt.state === 'canceling' ? receipt : {
+    ...receipt, state: 'canceling', reopen_id: randomUUID(), deadline_at: new Date(now - 1000).toISOString(),
+  }
+  if (receipt.state === 'accepted') {
+    const changed = checked(await contractUpdate({
+      fields: { ...contract.fields, _autentique_delivery: cancellation }, updated_at: updatedAt,
+    }, 'accepted').select('id'))
+    if (!changed?.length) throw new ContractError('O contrato mudou. Atualize a revisão antes de continuar.', 409)
+  }
+
+  let cancellationResult
+  try {
+    cancellationResult = await stopAutentiqueSigning(receipt.document_id, cancellation.deadline_at, { env, fetcher })
+  } catch {
+    throw new ContractError('A Autentique ainda não confirmou o encerramento do link. Tente cancelar de novo.', 503)
+  }
+  if (cancellationResult === 'signed') {
+    checked(await contractUpdate({
+      fields: { ...contract.fields, _autentique_delivery: { state: 'accepted', document_id: receipt.document_id } },
+      autentique_check_after: null, updated_at: updatedAt,
+    }, 'canceling'))
+    throw new ContractError('A Autentique registrou uma assinatura neste documento. Confira o histórico antes de emitir outra via.', 409)
+  }
+
+  const response = await fetcher(RPC_URL + 'reopen_evs_contract_card', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+    headers: { 'Content-Type': 'application/json', apikey: config.apiKey, 'x-evs-contract-key': config.token },
+    body: JSON.stringify({ p_contract_id: contract.id, p_reopen_id: cancellation.reopen_id }),
+  })
+  const move = await response.json()
+  if (!response.ok || !['reopened', 'already_applied'].includes(move?.state)) {
+    throw new ContractError('O link antigo foi encerrado. Atualize a revisão e tente concluir o retorno do cartão.', 503)
+  }
+
+  const fields = { ...contract.fields }
+  delete fields._autentique_delivery
+  delete fields._approved_at
+  const changed = checked(await contractUpdate({
+    fields, status: 'draft', autentique_kanban_stage: 0, autentique_check_after: null,
+    next_reminder_at: null, updated_at: updatedAt,
+  }, 'canceling').select('id'))
+  if (!changed?.length) throw new ContractError('O contrato mudou. Atualize a revisão para ver o estado atual.', 409)
+  await logContractEvent(db, contract.id, 'send_canceled', {
+    channel: 'whatsapp',
+    detail: { ...approvalDetail, provider: 'autentique', document_id: receipt.document_id, reason: cancellationResult },
+  })
+  return { inReview: move.in_review === true }
+}
+
 export async function reconcileEvsAutentique(db, deps = {}) {
   const { env = process.env, now = Date.now() } = deps
   if (!getConfig(env) || !autentiqueReady(env)) return { checked: 0, signed: 0, retry: 0 }
@@ -160,7 +232,8 @@ export async function reconcileEvsAutentique(db, deps = {}) {
     if (contract.status === 'pending' && signedAt) {
       const changed = checked(await db.from('contracts').update({
         status: 'signed', signed_at: signedAt, updated_at: checkedAt, next_reminder_at: null,
-      }).eq('id', contract.id).eq('status', 'pending').eq('fields->_autentique_delivery->>document_id', documentId).select('id'))
+      }).eq('id', contract.id).eq('status', 'pending').eq('fields->_autentique_delivery->>state', 'accepted')
+        .eq('fields->_autentique_delivery->>document_id', documentId).select('id'))
       if (!changed?.length) return 'retry'
       await logContractEvent(db, contract.id, 'signed', { detail: { provider: 'autentique', document_id: documentId } })
       contract = { ...contract, status: 'signed' }

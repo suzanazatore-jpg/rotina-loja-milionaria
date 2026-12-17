@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { checkoutAdminClient } from '@/lib/checkoutAdminServer'
 import { approveContractDraft, ContractError, logContractEvent } from '@/lib/contractsServer'
 import { autentiqueApprovalBlocker, isAutentiqueContract } from '@/lib/contractAutentique'
+import { canReopenEvsContract, reopenEvsContract } from '@/lib/evsContractKanban'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,7 +31,7 @@ async function review(request) {
   const { card_id, contract_id, reviewed_hash } = input || {}
   const action = writing ? input?.action || 'approve' : 'read'
   if (typeof card_id !== 'string' || !uuid.test(card_id) || typeof contract_id !== 'string' || !uuid.test(contract_id) ||
-      (writing && (!['save_draft', 'approve'].includes(action) || typeof reviewed_hash !== 'string' || !digest.test(reviewed_hash)))) {
+      (writing && (!['save_draft', 'approve', 'cancel_send'].includes(action) || typeof reviewed_hash !== 'string' || !digest.test(reviewed_hash)))) {
     return json({ error: 'Abra o contrato no card para revisar.' }, 400)
   }
 
@@ -56,7 +57,7 @@ async function review(request) {
 
     const db = checkoutAdminClient()
     const { data: contract, error: contractError } = await db.from('contracts')
-      .select('id,order_id,offer_id,customer_id,status,body,original_sha256,fields')
+      .select('id,order_id,offer_id,customer_id,status,body,original_sha256,fields,signed_at,autentique_kanban_stage')
       .eq('id', contract_id).eq('order_id', orderId).maybeSingle()
     if (contractError) throw contractError
     if (!contract || !isAutentiqueContract(contract)) return json({ error: 'Contrato indisponível para revisão.' }, 404)
@@ -69,6 +70,15 @@ async function review(request) {
 
     const canEdit = paid && contract.status === 'draft'
     const blocker = !paid ? 'A compra precisa estar aprovada.' : autentiqueApprovalBlocker()
+    if (action === 'cancel_send') {
+      const result = await reopenEvsContract(db, contract, reviewed_hash, {
+        approvalDetail: { origin: 'papo_reto_kanban', actor_id: user.id, card_id },
+      })
+      return json({
+        body: contract.body, reviewed_hash: reviewed_hash, status: 'draft', delivery: null,
+        can_cancel: false, can_edit: paid, can_approve: paid && !blocker, blocker, in_review: result.inReview,
+      })
+    }
     if (action === 'save_draft') {
       if (!canEdit || contract.original_sha256 !== reviewed_hash) {
         return json({ error: 'O rascunho mudou. Abra a revisão atual antes de salvar.' }, 409)
@@ -111,6 +121,7 @@ async function review(request) {
       reviewed_hash: contract.original_sha256,
       status: contract.status,
       delivery,
+      can_cancel: canReopenEvsContract(contract),
       can_edit: canEdit,
       can_approve: contract.status === 'draft' && !blocker,
       blocker: contract.status === 'draft' ? blocker : null,
