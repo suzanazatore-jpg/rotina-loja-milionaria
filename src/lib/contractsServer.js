@@ -4,7 +4,7 @@ import { buildContractPdf } from './contractPdf.js'
 import { contractPhone, contractWhatsappReady, sendContractWhatsapp } from './contractWhatsapp.js'
 import { contractQueueEnabled, enqueueContractTask, runContractTask } from './contractTaskQueue.js'
 import { canPreparePlanDraft, contractPlanForOffer } from './contractPlanLinks.js'
-import { autentiqueReady, dispatchAutentiqueDocument, isAutentiqueContract, prepareAutentiqueDocument } from './contractAutentique.js'
+import { autentiqueApprovalBlocker, autentiqueSellerPhone, dispatchAutentiqueDocument, isAutentiqueContract, prepareAutentiqueDocument } from './contractAutentique.js'
 
 export { contractPhone } from './contractWhatsapp.js'
 
@@ -199,7 +199,8 @@ export async function approveContractDraft(db, contract, reviewedHash, deps = {}
   if (contract.status !== 'draft' || !reviewedHash || reviewedHash !== contract.original_sha256) {
     throw new ContractError('Abra a revisão do rascunho atual antes de aprovar.', 409)
   }
-  if (external && !autentiqueReady(env)) throw new ContractError('Conecte a Autentique para aprovar e enviar este contrato.', 503)
+  const blocker = external ? autentiqueApprovalBlocker(env) : null
+  if (blocker) throw new ContractError(blocker, 503)
   const order = await must(db.from('orders').select('status').eq('id', contract.order_id).maybeSingle())
   if (order?.status !== 'paid') throw new ContractError('O pedido precisa estar aprovado para liberar o contrato.', 409)
   const customer = await must(db.from('customers').select('name,email,phone,document').eq('id', contract.customer_id).single())
@@ -236,8 +237,18 @@ async function approveAutentiqueContract(db, contract, customer, reviewedHash, a
   if (!phone || phone !== contractPhone(contract.fields?.telefone)) {
     throw new ContractError('Confira o WhatsApp do cadastro e do rascunho antes de aprovar.', 409)
   }
+  const buyerName = contract.fields?.nome?.trim() || customer.name?.trim()
+  if (!buyerName) throw new ContractError('Confira o nome completo da pessoa compradora antes de aprovar.', 409)
+  const sellerPhone = autentiqueSellerPhone(deps.env)
+  if (sellerPhone === phone) {
+    throw new ContractError('Os WhatsApps da representante e da pessoa compradora precisam ser diferentes.', 409)
+  }
   const title = `Contrato ${contract.fields.programa || 'de prestação de serviços'} — ${contract.fields.pedido || contract.id.slice(0, 8)}`.slice(0, 175)
-  const form = await prepareAutentiqueDocument({ title, body: approval.body, phone }, deps.env)
+  const signers = [
+    { name: buyerName, phone },
+    { name: 'Suzana Andrade de Oliveira', phone: sellerPhone },
+  ]
+  const form = await prepareAutentiqueDocument({ title, body: approval.body, signers }, deps.env)
   const fields = { ...approval.fields, _autentique_delivery: { state: 'sending' } }
   const changed = await must(db.from('contracts').update({ ...approval, fields, next_reminder_at: null })
     .eq('id', contract.id).eq('status', 'draft').eq('original_sha256', reviewedHash).select('id'))

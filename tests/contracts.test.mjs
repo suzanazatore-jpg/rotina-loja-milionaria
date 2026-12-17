@@ -136,7 +136,7 @@ test('aprovação da Autentique carimba o rodapé no horário de Brasília e env
   const paid = { ...order, status: 'paid', paid_at: '2026-12-15T01:30:00Z' }
   db.tables.orders = [paid]
   const deps = {
-    env: { AUTENTIQUE_API_TOKEN: 'token-de-teste' },
+    env: { AUTENTIQUE_API_TOKEN: 'token-de-teste', AUTENTIQUE_SELLER_PHONE: '(84) 99000-0001' },
     now: '2026-12-22T01:30:00.000Z',
     fetcher: async (_endpoint, request) => {
       calls.push({
@@ -150,6 +150,14 @@ test('aprovação da Autentique carimba o rodapé no horário de Brasília e env
   assert.equal(calls.length, 0)
   assert.match(contract.body, /Currais Novos\/RN, 14 de dezembro de 2026\./)
   const approvedBody = contract.body.replace('Currais Novos/RN, 14 de dezembro de 2026.', 'Currais Novos/RN, 21 de dezembro de 2026.')
+  await assert.rejects(S.approveContractDraft(db, contract, contract.original_sha256, {
+    ...deps, env: { ...deps.env, AUTENTIQUE_SELLER_PHONE: '' },
+  }), /Configure o WhatsApp da representante/)
+  await assert.rejects(S.approveContractDraft(db, contract, contract.original_sha256, {
+    ...deps, env: { ...deps.env, AUTENTIQUE_SELLER_PHONE: '(11) 98888-7777' },
+  }), /precisam ser diferentes/)
+  assert.equal(contract.status, 'draft')
+  assert.equal(calls.length, 0)
   const [first, second] = await Promise.allSettled([
     S.approveContractDraft(db, { ...contract }, contract.original_sha256, deps),
     S.approveContractDraft(db, { ...contract }, contract.original_sha256, deps),
@@ -160,6 +168,10 @@ test('aprovação da Autentique carimba o rodapé no horário de Brasília e env
   assert.equal(contract.next_reminder_at, null)
   assert.equal(calls.length, 1)
   assert.equal(calls[0].variables.sandbox, false)
+  assert.deepEqual(calls[0].variables.signers, [
+    { name: 'Ana Souza', phone: '+5511988887777', action: 'SIGN', delivery_method: 'DELIVERY_METHOD_WHATSAPP' },
+    { name: 'Suzana Andrade de Oliveira', phone: '+5584990000001', action: 'SIGN', delivery_method: 'DELIVERY_METHOD_WHATSAPP' },
+  ])
   assert.equal(calls[0].document, '%PDF-stub\n' + approvedBody)
   assert.equal(contract.body, approvedBody)
   assert.equal(contract.original_sha256, createHash('sha256').update(approvedBody).digest('hex'))
