@@ -187,3 +187,24 @@ test('contrato de tráfego aprovado no checkout entra na revisão sem usar o per
   assert.equal(calls[0].p_starts_on, null)
   assert.equal(calls[0].p_ends_on, null)
 })
+
+for (const [offerId, program] of [
+  ['d8c1c4f7-9ecd-416a-a4ca-87beb3750fda','EVS - Implementação 3 Meses'],
+  ['be882b83-7991-45e4-bca2-bf5955b59016','Mentoria CVM – Implementação (3M)'],
+]) {
+  test('compra '+program+' registra vigência no Papo Reto sem envio automático de contrato', async () => {
+    const { db, data } = fixtures()
+    Object.assign(data.orders[0], {offer_id: offerId, event_id: 'checkout:mentoria-teste'})
+    Object.assign(data.contracts[0], {offer_id: offerId})
+    Object.assign(data.contracts[0].fields, {programa: program, _signature_provider: 'autentique'})
+    const calls = []
+    const fetcher = async (url,init) => { calls.push(JSON.parse(init.body)); return {ok:true,json:async()=>({card_id:cardId})} }
+    assert.equal(await syncEvsContractCard(db,id,{env,fetcher}),'synced')
+    assert.equal(calls[0].p_plan_name,program)
+    assert.equal(calls[0].p_starts_on,'2026-12-08')
+    assert.equal(calls[0].p_ends_on,'2027-03-08')
+    assert.equal(data.contracts[0].status,'draft')
+    assert.equal(await syncEvsContractCard(db,id,{env,fetcher}),'already_synced')
+    assert.equal(calls.length,1)
+  })
+}
