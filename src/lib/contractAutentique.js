@@ -29,12 +29,12 @@ export function isAutentiqueContract(contract) {
   return contract.fields?._signature_provider === 'autentique'
 }
 
-export function autentiqueDocumentTitle(contract, buyerName) {
+export function autentiqueDocumentTitle(contract, buyerName, { includeReference = false } = {}) {
   const program = contract.fields.programa || 'de prestação de serviços'
   const reference = contract.fields.pedido || contract.id.slice(0, 8)
   if (!buyerName) return `Contrato ${program} — ${reference}`.slice(0, 175)
   const buyer = buyerName.replace(/\s+/g, ' ').trim()
-  const suffix = ` — ${String(reference).slice(0, 40)}`
+  const suffix = includeReference ? ` — ${String(reference).slice(0, 40)}` : ''
   const title = Array.from(`Contrato ${buyer} — ${program}`).slice(0, 175 - suffix.length).join('').trimEnd()
   return title + suffix
 }

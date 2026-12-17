@@ -242,7 +242,10 @@ export async function reconcileEvsAutentique(db, deps = {}) {
     const synced = await advanceEvsContractCard(db, contract, deps)
     if (!synced || (signatureCheckFailed && contract.status === 'pending')) return 'retry'
     const buyerName = contract.fields?.nome?.trim()
-    if (contract.status === 'pending' && buyerName && document?.name === autentiqueDocumentTitle(contract)) {
+    if (contract.status === 'pending' && buyerName && document && [
+      autentiqueDocumentTitle(contract),
+      autentiqueDocumentTitle(contract, buyerName, { includeReference: true }),
+    ].includes(document.name)) {
       const title = autentiqueDocumentTitle(contract, buyerName)
       if (!await renameAutentiqueDocument(documentId, title, deps)) return 'retry'
       await logContractEvent(db, contract.id, 'title_updated', { detail: { provider: 'autentique', document_id: documentId } })
