@@ -8,6 +8,9 @@ const RPC_URL = 'https://swrxcjgowjakfsypolfv.supabase.co/rest/v1/rpc/'
 const AWAITING_SIGNATURE = 1
 const SIGNED = 2
 const CHECK_INTERVAL_MS = 25 * 60_000
+// Ofertas de três meses verificadas na Central de Vendas. Os códigos de produto
+// são EVS 1708106221 e CVM 1800000011; só estas ofertas têm esta vigência.
+const mentorshipPeriodOffers = new Set([evsContractOfferId, 'd8c1c4f7-9ecd-416a-a4ca-87beb3750fda', 'be882b83-7991-45e4-bca2-bf5955b59016'])
 
 export function getPapoBridgeConfig(env) {
   if (env.VERCEL_ENV !== 'production') return null
@@ -60,11 +63,11 @@ export async function syncEvsContractCard(db, orderId, { env = process.env, fetc
     if (!phone || (order.offer_id !== evsContractOfferId && !isAutentiqueContract(contract)) || (contract.status !== 'draft' && !alreadySent)) throw new Error('draft_not_ready')
     const startsOn = isoContractDate(contract.fields.data_inicio)
     const endsOn = isoContractDate(contract.fields.data_fim)
-    const useEvsPeriod = order.offer_id === evsContractOfferId && startsOn && endsOn && startsOn <= endsOn
+    const useMentorshipPeriod = mentorshipPeriodOffers.has(order.offer_id) && startsOn && endsOn && startsOn <= endsOn
     const period = {
       p_plan_name: String(contract.fields.programa || '').trim().slice(0, 160) || 'Contrato da Central de Vendas',
-      p_starts_on: useEvsPeriod ? startsOn : null,
-      p_ends_on: useEvsPeriod ? endsOn : null,
+      p_starts_on: useMentorshipPeriod ? startsOn : null,
+      p_ends_on: useMentorshipPeriod ? endsOn : null,
     }
     const response = await fetcher(RPC_URL + 'receive_evs_contract_draft', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
