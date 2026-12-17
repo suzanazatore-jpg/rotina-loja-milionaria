@@ -4,6 +4,7 @@ import { hasBrandAccess } from '@/lib/brandOnboarding'
 import { analyzeBrandVoice, hasBrandBasics, normalizeBrand } from '@/lib/storeBrandVoice'
 import { calcularRaioX, respostasValidas } from '@/lib/raioX'
 import { buildBrandFromProfile, normalizeInstagram, readInstagramProfile, validImages } from '@/lib/storeProfileReaderServer'
+import { applyPendingOnboarding } from '@/lib/storeOnboardingServer'
 
 export const maxDuration = 90
 
@@ -20,7 +21,7 @@ async function withAccess(request, handle) {
     if (error || !data?.user) return json({ error: 'Entre no Rotina para continuar.' }, 401)
     const keys = await appContentKeys(db, data.user)
     if (!hasBrandAccess(keys)) return json({ status: 'sem-acesso' })
-    return await handle(db, data.user.id)
+    return await handle(db, data.user.id, data.user.email)
   } catch (error) {
     console.error('diagnostico_erro', error?.message)
     return json({ error: 'Não foi possível continuar agora. Tente novamente.' }, 503)
@@ -41,7 +42,11 @@ async function onboardingStatus(db, ownerId) {
 }
 
 export function GET(request) {
-  return withAccess(request, async (db, ownerId) => json(await onboardingStatus(db, ownerId)))
+  return withAccess(request, async (db, ownerId, email) => {
+    // Quem já preencheu pelo link da página de obrigado ou do WhatsApp não vê o diagnóstico de novo.
+    await applyPendingOnboarding(db, ownerId, email).catch(error => console.error('diagnostico_pendente_erro', error?.message))
+    return json(await onboardingStatus(db, ownerId))
+  })
 }
 
 export function POST(request) {

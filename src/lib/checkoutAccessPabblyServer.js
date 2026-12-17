@@ -7,6 +7,9 @@ import {ensureProductIdentification} from './checkoutTagFirstServer.js'
 const INTEGRATION_ID = 'principal'
 const LOGIN_URL = 'https://rotina.suzanazatorre.com.br/login'
 const RECOVERY_URL = 'https://rotina.suzanazatorre.com.br/esqueci-senha'
+// Link do diagnóstico da loja (mesmo de src/lib/diagnosticLink.js), mantido aqui sem import relativo.
+const DIAGNOSTICO_URL = 'https://rotina.suzanazatorre.com.br/diagnostico/loja'
+const diagnosticLink = email => `${DIAGNOSTICO_URL}?${new URLSearchParams({ email: String(email || '').trim().toLowerCase() })}`
 
 export async function notifyAccessPabbly(db, {order, customer, password, productName, sender = sendWebhook, productTagGate = ensureProductIdentification}) {
   const marker = `access-pabbly:${order.id}`
@@ -47,6 +50,7 @@ export async function notifyAccessPabbly(db, {order, customer, password, product
       telefone: phone,
       senha: password || 'Use a sua senha atual; para criar outra, utilize o link de recuperação.',
       link_app: password ? LOGIN_URL : RECOVERY_URL,
+      link_diagnostico: diagnosticLink(customer.email),
       nome_produto: productName || 'Curso adquirido',
       evento: 'acesso_liberado',
       tipo_acesso: 'curso',
