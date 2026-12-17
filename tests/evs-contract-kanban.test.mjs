@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { advanceEvsContractCard, reconcileEvsAutentique, syncEvsContractCard } from '../src/lib/evsContractKanban.js'
+import { advanceEvsContractCard, reconcileEvsAutentique, reopenEvsContract, syncEvsContractCard } from '../src/lib/evsContractKanban.js'
 import { evsContractOfferId } from '../src/lib/contractPlanLinks.js'
 
 const id = 'c1c1c1c1-c1c1-41c1-81c1-c1c1c1c1c1c1'
@@ -102,6 +102,89 @@ function acceptedContract(data) {
   contract.fields._autentique_delivery = { state: 'accepted', document_id: 'evs-document-1' }
   return contract
 }
+
+test('documento removido na Autentique volta ao mesmo rascunho, sem disparar novo envio', async () => {
+  const { db, data } = fixtures()
+  const contract = acceptedContract(data)
+  Object.assign(contract, { autentique_kanban_stage: 1, original_sha256: 'hash' })
+  contract.fields._approved_at = '2026-12-17T17:00:00Z'
+  const calls = []
+  const fetcher = async (url, init) => {
+    const request = JSON.parse(init.body)
+    calls.push([url, request])
+    if (request.query) {
+      assert.match(request.query, /^query ConferirContrato/)
+      return { ok: true, json: async () => ({
+        data: { document: null }, errors: [{ message: 'document_not_found' }],
+      }) }
+    }
+    return { ok: true, json: async () => ({ state: 'reopened', in_review: true }) }
+  }
+  assert.deepEqual(await reopenEvsContract(db, contract, 'hash', {
+    env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, fetcher,
+  }), { inReview: true })
+  assert.equal(calls.length, 2)
+  assert.match(calls[1][0], /\/reopen_evs_contract_card$/)
+  assert.equal(calls[1][1].p_contract_id, contractId)
+  assert.match(calls[1][1].p_reopen_id, /^[a-f0-9-]{36}$/)
+  assert.equal(contract.status, 'draft')
+  assert.equal(contract.body, 'Conteúdo privado do contrato')
+  assert.equal(contract.original_sha256, 'hash')
+  assert.equal(contract.autentique_kanban_stage, 0)
+  assert.equal(contract.fields._autentique_delivery, undefined)
+  assert.equal(data.contract_events[0].type, 'send_canceled')
+  assert.equal(data.contract_events[0].detail.document_id, 'evs-document-1')
+})
+
+test('cancelamento invalida link ativo e retoma a mesma operação após erro no Kanban', async () => {
+  const { db, data } = fixtures()
+  const contract = acceptedContract(data)
+  Object.assign(contract, { autentique_kanban_stage: 1, original_sha256: 'hash' })
+  const ids = []
+  let deadline = null
+  let updates = 0
+  const fetcher = async (_url, init) => {
+    const request = JSON.parse(init.body)
+    const id = 'evs-document-1'
+    if (request.query?.startsWith('query')) return { ok: true, json: async () => ({
+      data: { document: { id, deadline_at: deadline, signatures: [{ signed: null }] } },
+    }) }
+    if (request.query?.startsWith('mutation')) {
+      updates++
+      deadline = request.variables.document.deadline_at
+      return { ok: true, json: async () => ({
+        data: { updateDocument: { id, deadline_at: deadline, signatures: [{ signed: null }] } },
+      }) }
+    }
+    ids.push(request.p_reopen_id)
+    if (ids.length === 1) return { ok: false, json: async () => ({}) }
+    return { ok: true, json: async () => ({ state: 'reopened', in_review: true }) }
+  }
+  const deps = { env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, fetcher }
+  await assert.rejects(reopenEvsContract(db, contract, 'hash', deps), /retorno do cartão/)
+  assert.equal(contract.fields._autentique_delivery.state, 'canceling')
+  assert.deepEqual(await reopenEvsContract(db, contract, 'hash', deps), { inReview: true })
+  assert.equal(updates, 1)
+  assert.equal(ids[0], ids[1])
+})
+
+test('documento com alguma assinatura continua aguardando e o Kanban não reabre o cartão', async () => {
+  const { db, data } = fixtures()
+  const contract = acceptedContract(data)
+  Object.assign(contract, { autentique_kanban_stage: 1, original_sha256: 'hash' })
+  const fetcher = async (_url, init) => {
+    assert.match(JSON.parse(init.body).query, /^query ConferirContrato/)
+    return { ok: true, json: async () => ({
+      data: { document: { id: 'evs-document-1', signatures: [{ signed: { created_at: '2026-12-17T17:00:00Z' } }, { signed: null }] } },
+    }) }
+  }
+  await assert.rejects(reopenEvsContract(db, contract, 'hash', {
+    env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, fetcher,
+  }), /registrou uma assinatura/)
+  assert.equal(contract.status, 'pending')
+  assert.equal(contract.fields._autentique_delivery.state, 'accepted')
+  assert.equal(contract.autentique_kanban_stage, 1)
+})
 
 test('a confirmação do envio move o card e só a assinatura da Autentique conclui o fluxo', async () => {
   const { db, data } = fixtures()

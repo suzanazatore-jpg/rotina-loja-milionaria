@@ -53,6 +53,41 @@ export async function readAutentiqueSignatures(documentIds, { env = process.env,
   return signed
 }
 
+export async function stopAutentiqueSigning(id, deadline, { env = process.env, fetcher = fetch } = {}) {
+  if (!autentiqueReady(env) || !/^[a-zA-Z0-9_-]{6,120}$/.test(id)) {
+    throw new Error('autentique_unavailable')
+  }
+  const fields = '{ id deadline_at signatures { signed { created_at } } }'
+  const deadlineTime = Date.parse(deadline)
+  const operations = [
+    ['document', 'query ConferirContrato($id: UUID!) { document(id: $id) ' + fields + ' }', { id }],
+    ['updateDocument', 'mutation EncerrarAssinatura($id: UUID!, $document: UpdateDocumentInput!) { updateDocument(id: $id, document: $document) ' + fields + ' }', { id, document: { deadline_at: deadline } }],
+  ]
+  for (const [operation, query, variables] of operations) {
+    const response = await fetcher(AUTENTIQUE_ENDPOINT, {
+      method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12_000),
+      headers: { Authorization: 'Bearer ' + env.AUTENTIQUE_API_TOKEN.trim(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, variables }),
+    })
+    const payload = await response.json()
+    const doc = payload.data?.[operation]
+    const errors = payload.errors
+    if ((response.ok || response.status === 404) && !doc && Array.isArray(errors) && errors.length === 1) {
+      const error = errors[0]
+      const message = String(error?.message || '').toLowerCase()
+      const code = String(error?.extensions?.code || '').toLowerCase()
+      if (code === 'document_not_found' || ['document_not_found', 'document not found'].includes(message)) return 'missing'
+      if (code === 'document_signed' || ['document_signed', 'the document was already signed'].includes(message)) return 'signed'
+    }
+    if (!response.ok || errors?.length || doc?.id !== id || !Array.isArray(doc.signatures)) {
+      throw new Error('autentique_cancellation_unconfirmed')
+    }
+    if (doc.signatures.some(signature => signature?.signed)) return 'signed'
+    if (doc.deadline_at && Date.parse(doc.deadline_at) <= deadlineTime) return 'expired'
+  }
+  throw new Error('autentique_cancellation_unconfirmed')
+}
+
 export async function prepareAutentiqueDocument({ body, title, signers, sandbox = false }, env = process.env) {
   if (!autentiqueReady(env) || !signers.length) throw new Error('autentique_unavailable')
   const recipients = signers.map(({ name, phone }) => {
