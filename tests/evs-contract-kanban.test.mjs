@@ -124,12 +124,16 @@ test('inclui a compradora no título antigo da Autentique sem recriar o document
   }
   const deps = { env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, fetcher, now: Date.parse('2026-12-17T18:00:00Z') }
   assert.deepEqual(await reconcileEvsAutentique(db, deps), { checked: 1, signed: 0, retry: 0 })
-  assert.deepEqual(updates, [{ id: documentId, document: { name: 'Contrato Cliente fictício — EVS [3M] — c2c2c2c2' } }])
+  const expected = { id: documentId, document: { name: 'Contrato Cliente fictício — EVS [3M]' } }
+  assert.deepEqual(updates, [expected])
   assert.equal(contract.status, 'pending')
   assert.equal(data.contract_events[0].type, 'title_updated')
-  name = 'Título que a equipe alterou manualmente'
+  name = 'Contrato Cliente fictício — EVS [3M] — c2c2c2c2'
   await reconcileEvsAutentique(db, { ...deps, now: deps.now + 30 * 60_000 })
-  assert.equal(updates.length, 1)
+  assert.deepEqual(updates, [expected, expected])
+  name = 'Título que a equipe alterou manualmente'
+  await reconcileEvsAutentique(db, { ...deps, now: deps.now + 60 * 60_000 })
+  assert.equal(updates.length, 2)
 })
 
 test('documento removido na Autentique volta ao mesmo rascunho, sem disparar novo envio', async () => {
