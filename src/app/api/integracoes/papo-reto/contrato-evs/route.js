@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { checkoutAdminClient } from '@/lib/checkoutAdminServer'
 import { approveContractDraft, ContractError, logContractEvent } from '@/lib/contractsServer'
-import { autentiqueReady, isAutentiqueContract } from '@/lib/contractAutentique'
+import { autentiqueApprovalBlocker, isAutentiqueContract } from '@/lib/contractAutentique'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -68,6 +68,7 @@ async function review(request) {
     const paid = order?.status === 'paid' && Boolean(order.paid_at)
 
     const canEdit = paid && contract.status === 'draft'
+    const blocker = !paid ? 'A compra precisa estar aprovada.' : autentiqueApprovalBlocker()
     if (action === 'save_draft') {
       if (!canEdit || contract.original_sha256 !== reviewed_hash) {
         return json({ error: 'O rascunho mudou. Abra a revisão atual antes de salvar.' }, 409)
@@ -88,7 +89,7 @@ async function review(request) {
         })
       }
       return json({ body, reviewed_hash: hash, status: 'draft', delivery: null, can_edit: true,
-        can_approve: autentiqueReady(), blocker: autentiqueReady() ? null : 'A Autentique está indisponível para envio.' })
+        can_approve: !blocker, blocker })
     }
 
     if (action === 'approve') {
@@ -105,8 +106,6 @@ async function review(request) {
     }
 
     const delivery = contract.fields?._autentique_delivery?.state || null
-    const blocker = !paid ? 'A compra precisa estar aprovada.' :
-      !autentiqueReady() ? 'A Autentique está indisponível para envio.' : null
     return json({
       body: contract.body,
       reviewed_hash: contract.original_sha256,

@@ -7,7 +7,7 @@ import { fulfillPaidOrder } from '@/lib/checkoutFulfillmentServer'
 import { contractWhatsappConfiguration } from '@/lib/contractWhatsapp'
 import { contractQueueEnabled } from '@/lib/contractTaskQueue'
 import { scheduleContractCompletion } from '@/lib/contractCompletionServer'
-import { AUTENTIQUE_SIMULATION_BODY, autentiqueReady, isAutentiqueContract, sendAutentiqueSimulation } from '@/lib/contractAutentique'
+import { AUTENTIQUE_SIMULATION_BODY, autentiqueApprovalBlocker, autentiqueReady, isAutentiqueContract, sendAutentiqueSimulation } from '@/lib/contractAutentique'
 import { contractPhone } from '@/lib/contractWhatsapp'
 
 export const runtime = 'nodejs'
@@ -46,7 +46,7 @@ export async function GET(request) {
       if (error) throw error
       if (!data) return json({ error: 'Rascunho indisponível para revisão.' }, 404)
       const deliveryBlocker = isAutentiqueContract(data)
-        ? autentiqueReady() ? null : 'Conecte a Autentique para liberar o envio por WhatsApp.'
+        ? autentiqueApprovalBlocker()
         : !contractsEnabled() ? 'O envio de contratos está desativado.' : null
       return json({ id: data.id, body: data.body, original_sha256: data.original_sha256, delivery_blocker: deliveryBlocker })
     }

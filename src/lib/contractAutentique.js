@@ -14,6 +14,17 @@ export function autentiqueReady(env = process.env) {
   return Boolean(env.AUTENTIQUE_API_TOKEN?.trim())
 }
 
+export function autentiqueSellerPhone(env = process.env) {
+  const phone = contractPhone(env.AUTENTIQUE_SELLER_PHONE)
+  return /^55[1-9]\d9\d{8}$/.test(phone || '') ? phone : null
+}
+
+export function autentiqueApprovalBlocker(env = process.env) {
+  if (!autentiqueReady(env)) return 'Conecte a Autentique para aprovar e enviar este contrato.'
+  if (!autentiqueSellerPhone(env)) return 'Configure o WhatsApp da representante da empresa para receber o link de assinatura.'
+  return null
+}
+
 export function isAutentiqueContract(contract) {
   return contract.fields?._signature_provider === 'autentique'
 }
@@ -42,16 +53,20 @@ export async function readAutentiqueSignatures(documentIds, { env = process.env,
   return signed
 }
 
-export async function prepareAutentiqueDocument({ body, title, phone, sandbox = false }, env = process.env) {
-  const target = contractPhone(phone)
-  if (!target || !autentiqueReady(env)) throw new Error('autentique_unavailable')
+export async function prepareAutentiqueDocument({ body, title, signers, sandbox = false }, env = process.env) {
+  if (!autentiqueReady(env) || !signers.length) throw new Error('autentique_unavailable')
+  const recipients = signers.map(({ name, phone }) => {
+    const target = contractPhone(phone)
+    if (!target) throw new Error('autentique_invalid_signer')
+    return { ...(name ? { name } : {}), phone: `+${target}`, action: 'SIGN', delivery_method: 'DELIVERY_METHOD_WHATSAPP' }
+  })
   const pdf = await buildContractPdf({ body, title, unsigned: true })
   const form = new FormData()
   form.set('operations', JSON.stringify({
     query: CREATE_DOCUMENT,
     variables: {
       document: { name: title },
-      signers: [{ phone: `+${target}`, action: 'SIGN', delivery_method: 'DELIVERY_METHOD_WHATSAPP' }],
+      signers: recipients,
       file: null,
       sandbox,
     },
@@ -86,7 +101,7 @@ export async function sendAutentiqueSimulation(db, phone, deps = {}) {
   const form = await prepareAutentiqueDocument({
     title: 'TESTE — Contrato fictício EVS',
     body: AUTENTIQUE_SIMULATION_BODY,
-    phone: target,
+    signers: [{ phone: target }],
     sandbox: true,
   }, deps.env)
   const key = `autentique-test:${createHash('sha256').update(target).digest('hex')}`
