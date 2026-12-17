@@ -168,6 +168,7 @@ test('aprovação da Autentique carimba o rodapé no horário de Brasília e env
   assert.equal(contract.next_reminder_at, null)
   assert.equal(calls.length, 1)
   assert.equal(calls[0].variables.sandbox, false)
+  assert.match(calls[0].variables.document.name, /^Contrato Ana Souza — /)
   assert.deepEqual(calls[0].variables.signers, [
     { name: 'Ana Souza', phone: '+5511988887777', action: 'SIGN', delivery_method: 'DELIVERY_METHOD_WHATSAPP' },
     { name: 'Suzana Andrade de Oliveira', phone: '+5584990000001', action: 'SIGN', delivery_method: 'DELIVERY_METHOD_WHATSAPP' },

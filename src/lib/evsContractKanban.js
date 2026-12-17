@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { contractPhone } from './contractWhatsapp.js'
 import { ContractError, logContractEvent, preparePaidPlanDraft } from './contractsServer.js'
 import { evsContractOfferId } from './contractPlanLinks.js'
-import { autentiqueReady, isAutentiqueContract, readAutentiqueSignatures, stopAutentiqueSigning } from './contractAutentique.js'
+import { autentiqueDocumentTitle, autentiqueReady, isAutentiqueContract, readAutentiqueDocuments, renameAutentiqueDocument, stopAutentiqueSigning } from './contractAutentique.js'
 
 const EVENT = 'checkout.evs.contract_card'
 const RPC_URL = 'https://swrxcjgowjakfsypolfv.supabase.co/rest/v1/rpc/'
@@ -217,18 +217,19 @@ export async function reconcileEvsAutentique(db, deps = {}) {
     return rows?.length ? contract : null
   }))
   const due = claimed.filter(Boolean)
-  let signed = new Map()
+  let documents = new Map()
   let signatureCheckFailed = false
   const pendingIds = due.filter(contract => contract.status === 'pending').map(contract => contract.fields._autentique_delivery.document_id)
   try {
-    signed = await readAutentiqueSignatures(pendingIds, deps)
+    documents = await readAutentiqueDocuments(pendingIds, deps)
   } catch {
     signatureCheckFailed = true
   }
 
   const results = await Promise.allSettled(due.map(async contract => {
     const documentId = contract.fields._autentique_delivery.document_id
-    const signedAt = signed.get(documentId)
+    const document = documents.get(documentId)
+    const signedAt = document?.signedAt
     if (contract.status === 'pending' && signedAt) {
       const changed = checked(await db.from('contracts').update({
         status: 'signed', signed_at: signedAt, updated_at: checkedAt, next_reminder_at: null,
@@ -240,6 +241,12 @@ export async function reconcileEvsAutentique(db, deps = {}) {
     }
     const synced = await advanceEvsContractCard(db, contract, deps)
     if (!synced || (signatureCheckFailed && contract.status === 'pending')) return 'retry'
+    const buyerName = contract.fields?.nome?.trim()
+    if (contract.status === 'pending' && buyerName && document?.name === autentiqueDocumentTitle(contract)) {
+      const title = autentiqueDocumentTitle(contract, buyerName)
+      if (!await renameAutentiqueDocument(documentId, title, deps)) return 'retry'
+      await logContractEvent(db, contract.id, 'title_updated', { detail: { provider: 'autentique', document_id: documentId } })
+    }
     return contract.status === 'signed' ? 'signed' : 'pending'
   }))
   return {
