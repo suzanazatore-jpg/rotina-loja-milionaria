@@ -4,7 +4,7 @@ import { buildContractPdf } from './contractPdf.js'
 import { contractPhone, contractWhatsappReady, sendContractWhatsapp } from './contractWhatsapp.js'
 import { contractQueueEnabled, enqueueContractTask, runContractTask } from './contractTaskQueue.js'
 import { canPreparePlanDraft, contractPlanForOffer } from './contractPlanLinks.js'
-import { autentiqueApprovalBlocker, autentiqueSellerPhone, dispatchAutentiqueDocument, isAutentiqueContract, prepareAutentiqueDocument } from './contractAutentique.js'
+import { autentiqueApprovalBlocker, autentiqueDocumentTitle, autentiqueSellerPhone, dispatchAutentiqueDocument, isAutentiqueContract, prepareAutentiqueDocument } from './contractAutentique.js'
 
 export { contractPhone } from './contractWhatsapp.js'
 
@@ -243,7 +243,7 @@ async function approveAutentiqueContract(db, contract, customer, reviewedHash, a
   if (sellerPhone === phone) {
     throw new ContractError('Os WhatsApps da representante e da pessoa compradora precisam ser diferentes.', 409)
   }
-  const title = `Contrato ${contract.fields.programa || 'de prestação de serviços'} — ${contract.fields.pedido || contract.id.slice(0, 8)}`.slice(0, 175)
+  const title = autentiqueDocumentTitle(contract, buyerName)
   const signers = [
     { name: buyerName, phone },
     { name: 'Suzana Andrade de Oliveira', phone: sellerPhone },

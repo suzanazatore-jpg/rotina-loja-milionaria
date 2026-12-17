@@ -103,6 +103,35 @@ function acceptedContract(data) {
   return contract
 }
 
+test('inclui a compradora no título antigo da Autentique sem recriar o documento nem sobrescrever título manual', async () => {
+  const { db, data } = fixtures()
+  const contract = acceptedContract(data)
+  contract.autentique_kanban_stage = 1
+  const updates = []
+  let name = 'Contrato EVS [3M] — c2c2c2c2'
+  const documentId = 'evs-document-1'
+  const fetcher = async (_url, init) => {
+    const request = JSON.parse(init.body)
+    if (request.query.startsWith('query')) {
+      return { ok: true, json: async () => ({ data: { doc0: {
+        id: documentId, name, sandbox: false, signatures: [{ signed: null }, { signed: { created_at: '2026-12-17T17:00:00Z' } }],
+      } } }) }
+    }
+    assert.match(request.query, /updateDocument/)
+    updates.push(request.variables)
+    name = request.variables.document.name
+    return { ok: true, json: async () => ({ data: { updateDocument: { id: documentId, name } } }) }
+  }
+  const deps = { env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, fetcher, now: Date.parse('2026-12-17T18:00:00Z') }
+  assert.deepEqual(await reconcileEvsAutentique(db, deps), { checked: 1, signed: 0, retry: 0 })
+  assert.deepEqual(updates, [{ id: documentId, document: { name: 'Contrato Cliente fictício — EVS [3M] — c2c2c2c2' } }])
+  assert.equal(contract.status, 'pending')
+  assert.equal(data.contract_events[0].type, 'title_updated')
+  name = 'Título que a equipe alterou manualmente'
+  await reconcileEvsAutentique(db, { ...deps, now: deps.now + 30 * 60_000 })
+  assert.equal(updates.length, 1)
+})
+
 test('documento removido na Autentique volta ao mesmo rascunho, sem disparar novo envio', async () => {
   const { db, data } = fixtures()
   const contract = acceptedContract(data)

@@ -29,11 +29,21 @@ export function isAutentiqueContract(contract) {
   return contract.fields?._signature_provider === 'autentique'
 }
 
-export async function readAutentiqueSignatures(documentIds, { env = process.env, fetcher = fetch } = {}) {
+export function autentiqueDocumentTitle(contract, buyerName) {
+  const program = contract.fields.programa || 'de prestação de serviços'
+  const reference = contract.fields.pedido || contract.id.slice(0, 8)
+  if (!buyerName) return `Contrato ${program} — ${reference}`.slice(0, 175)
+  const buyer = buyerName.replace(/\s+/g, ' ').trim()
+  const suffix = ` — ${String(reference).slice(0, 40)}`
+  const title = Array.from(`Contrato ${buyer} — ${program}`).slice(0, 175 - suffix.length).join('').trimEnd()
+  return title + suffix
+}
+
+export async function readAutentiqueDocuments(documentIds, { env = process.env, fetcher = fetch } = {}) {
   const ids = Array.from(new Set(documentIds.filter(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{6,120}$/.test(id))))
   if (!ids.length || !autentiqueReady(env)) return new Map()
   const query = 'query ConferirAssinaturas { ' + ids.map((id, i) =>
-    'doc' + i + ': document(id: ' + JSON.stringify(id) + ') { id sandbox signatures { signed { created_at } rejected { created_at } } }',
+    'doc' + i + ': document(id: ' + JSON.stringify(id) + ') { id name sandbox signatures { signed { created_at } rejected { created_at } } }',
   ).join(' ') + ' }'
   const response = await fetcher(AUTENTIQUE_ENDPOINT, {
     method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12_000),
@@ -43,14 +53,26 @@ export async function readAutentiqueSignatures(documentIds, { env = process.env,
   if (!response.ok) throw new Error('autentique_status_unavailable')
   const payload = await response.json()
   if (!payload.data) throw new Error('autentique_status_unavailable')
-  const signed = new Map()
+  const documents = new Map()
   ids.forEach((id, i) => {
     const doc = payload.data['doc' + i]
     if (doc?.id !== id || doc.sandbox !== false || !Array.isArray(doc.signatures) || !doc.signatures.length) return
     const dates = doc.signatures.map(s => s?.rejected ? NaN : Date.parse(s?.signed?.created_at))
-    if (dates.every(Number.isFinite)) signed.set(id, new Date(Math.max(...dates)).toISOString())
+    documents.set(id, { name: doc.name, signedAt: dates.every(Number.isFinite) ? new Date(Math.max(...dates)).toISOString() : null })
   })
-  return signed
+  return documents
+}
+
+export async function renameAutentiqueDocument(id, name, { env = process.env, fetcher = fetch } = {}) {
+  const query = 'mutation IdentificarContrato($id: UUID!, $document: UpdateDocumentInput!) { updateDocument(id: $id, document: $document) { id name } }'
+  const response = await fetcher(AUTENTIQUE_ENDPOINT, {
+    method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000),
+    headers: { Authorization: 'Bearer ' + env.AUTENTIQUE_API_TOKEN.trim(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables: { id, document: { name } } }),
+  })
+  const payload = await response.json()
+  return response.ok && !payload.errors?.length && payload.data?.updateDocument?.id === id &&
+    payload.data.updateDocument.name === name
 }
 
 export async function stopAutentiqueSigning(id, deadline, { env = process.env, fetcher = fetch } = {}) {
