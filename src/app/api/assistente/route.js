@@ -1,4 +1,5 @@
 import { appHelp, helpTopic } from '@/lib/rotinaAppHelp'
+import { activeAppAccess } from '@/lib/appContentAccessServer'
 import { STORE_AGENT_WORK } from '@/lib/storeAgentWork'
 import { activeCourseEnrollments, loadPlanMentorshipPrograms, mentorshipPrograms } from '@/lib/courseAccess'
 import { hasBrandAccess } from '@/lib/brandOnboarding'
@@ -121,22 +122,27 @@ async function authenticatedUser(request, supabase) {
 }
 
 async function assistantAccess(supabase, user) {
-  if (user.email === ADMIN_EMAIL) return { allowed: true, contents: ALL_CONTENTS, planIds: [], isAdmin: true }
-  const [profileResult, plansResult] = await Promise.all([
+  if (user.email === ADMIN_EMAIL) return { allowed: true, eligible: true, contents: ALL_CONTENTS, planIds: [], isAdmin: true }
+  const [profileResult, plansResult, legacyResult] = await Promise.all([
     supabase.from('profiles').select('status,assistant_enabled,mentoria_aplicada').eq('id', user.id).maybeSingle(),
     supabase.from('profile_plans').select('plan_id').eq('profile_id', user.id),
+    supabase.from('perfis').select('tipo_acesso,status_assinatura,acesso_expira_em').eq('id', user.id).maybeSingle(),
   ])
+  if (profileResult.error || plansResult.error || legacyResult.error) throw new Error('Não foi possível conferir o acesso.')
   const planIds = (plansResult.data || []).map(item => item.plan_id)
-  const contentResult = planIds.length
+  const eligible = activeAppAccess(profileResult.data, legacyResult.data)
+  const contentResult = eligible && planIds.length
     ? await supabase.from('plan_app_contents').select('content_key').in('plan_id', planIds)
     : { data: [] }
   const contents = [...new Set((contentResult.data || []).map(item => item.content_key))]
-  const active = profileResult.data?.status === 'active'
+  if (contentResult.error) throw new Error('Não foi possível conferir o plano.')
   return {
-    allowed: active && (profileResult.data?.assistant_enabled === true || contents.includes('assistant')),
+    eligible,
+    allowed: eligible && (profileResult.data?.assistant_enabled === true || contents.includes('assistant')),
     contents,
     planIds,
     profile: profileResult.data,
+    legacyProfile: legacyResult.data,
     isAdmin: false,
   }
 }
@@ -144,15 +150,12 @@ async function assistantAccess(supabase, user) {
 async function helpAccess(supabase, userId, access, question) {
   const contents = new Set(access.contents)
   const topic = helpTopic(question)
-  if (topic === 'traffic' && (access.isAdmin || await loadTrafficAccess(supabase, userId))) contents.add(topic)
-  if (topic === 'mentorship' && !contents.has(topic)) {
-    const [{ data: legacyProfile }, { data: enrollments }] = await Promise.all([
-      supabase.from('perfis').select('tipo_acesso,acesso_expira_em').eq('id', userId).maybeSingle(),
-      access.profile?.status === 'active'
-        ? activeCourseEnrollments(supabase, userId, 'courses(is_published,is_mentorship,mentorship_type)')
-        : { data: [] },
+  if (topic === 'traffic' && access.eligible && (access.isAdmin || await loadTrafficAccess(supabase, userId))) contents.add(topic)
+  if (topic === 'mentorship' && access.eligible && !contents.has(topic)) {
+    const [{ data: enrollments }, planPrograms] = await Promise.all([
+      activeCourseEnrollments(supabase, userId, 'courses(is_published,is_mentorship,mentorship_type)'),
+      loadPlanMentorshipPrograms(supabase, access),
     ])
-    const planPrograms = await loadPlanMentorshipPrograms(supabase, { ...access, legacyProfile })
     if (mentorshipPrograms(planPrograms, (enrollments || []).map(item => item.courses).filter(Boolean)).length) contents.add(topic)
   }
   return { contents: [...contents], agents: access.allowed }
@@ -321,7 +324,8 @@ export async function GET(request) {
   const supabase = serverClient()
   const user = await authenticatedUser(request, supabase)
   if (!user) return privateJson({ error: 'Sessão não encontrada.' }, 401)
-  const access = await assistantAccess(supabase, user)
+  const access = await assistantAccess(supabase, user).catch(() => null)
+  if (!access) return privateJson({ error: 'Não foi possível conferir o acesso.' }, 503)
   if (!access.allowed) return privateJson({ error: 'A Assistente não está incluída no seu acesso.' }, 403)
 
   const { data, error } = await supabase
