@@ -1,0 +1,24 @@
+.back { text-decoration: none; display: inline-block }
+.main { max-width: 1220px; margin: 0 auto; padding: 25px clamp(14px, 4vw, 38px) 64px }
+.description { color: var(--office-muted); line-height: 1.5; margin: 0 0 16px }
+.filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 20px 0 }
+.filters label { display: grid; gap: 5px; font-size: 14px; font-weight: 650 }
+.filters input { width: 100%; min-height: 44px; border: 1px solid var(--office-border); border-radius: 7px; background: var(--office-panel); color: var(--office-text); font: inherit; font-size: 16px; padding: 8px 11px }
+.filters input:focus-visible, .tableWrap:focus-visible { outline: 2px solid var(--office-gold); outline-offset: 2px }
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0 }
+.summary div { display: grid; gap: 5px; padding: 15px; background: var(--office-panel); border: 1px solid var(--office-border); border-radius: 9px }
+.summary span, .tableWrap small { color: var(--office-muted); font-size: 13px }
+.summary strong { color: var(--office-gold); font-size: clamp(16px, 3vw, 25px); overflow-wrap: anywhere }
+.notice, .empty { border: 1px solid var(--office-border); border-radius: 8px; padding: 12px 14px }
+.notice { background: var(--office-tint); color: var(--office-gold) }
+.tableWrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--office-border); border-radius: 10px; margin: 15px 0 }
+.tableWrap table { width: 100%; min-width: 620px; border-collapse: collapse; font-variant-numeric: tabular-nums }
+.tableWrap th, .tableWrap td { padding: 12px; border-bottom: 1px solid var(--office-border); text-align: right }
+.tableWrap thead th { color: var(--office-muted); font-size: 13px; background: var(--office-panel) }
+.tableWrap th:first-child { text-align: left; min-width: 175px }
+.tableWrap tr:last-child td, .tableWrap tbody tr:last-child th { border-bottom: none }
+.tableWrap small { display: block; margin-top: 3px; font-weight: 400; overflow-wrap: anywhere }
+.tableWrap .badge { color: var(--office-gold); font-weight: 750 }
+.paging { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: end; margin: 16px 0 }
+.paging button:disabled { opacity: .55; cursor: default }
+@media (max-width: 650px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)) } }

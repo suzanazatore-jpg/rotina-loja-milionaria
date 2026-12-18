@@ -1,4 +1,6 @@
 import { appHelp, helpTopic } from '@/lib/rotinaAppHelp'
+import { ASSISTANT_MODEL } from '@/lib/assistantUsage'
+import { trackAssistantUsage } from '@/lib/assistantUsageServer'
 import { activeAppAccess } from '@/lib/appContentAccessServer'
 import { STORE_AGENT_WORK } from '@/lib/storeAgentWork'
 import { activeCourseEnrollments, loadPlanMentorshipPrograms, mentorshipPrograms } from '@/lib/courseAccess'
@@ -369,7 +371,7 @@ export async function POST(request) {
     const [brandVoice, monthlyContent, [embedding]] = await Promise.all([
       ['vendas', 'conteudo'].includes(mode) ? loadBrandVoice(supabase, user.id) : '',
       mode === 'conteudo' ? loadMonthlyContent(supabase, access.contents) : '',
-      createEmbeddings([latestQuestion]),
+      createEmbeddings([latestQuestion], usage => trackAssistantUsage(supabase, user.id, mode, usage)),
     ])
     const [matchesResult, courseMatchesResult, liveContext] = await Promise.all([
       supabase.rpc('match_assistant_knowledge', {
@@ -428,13 +430,25 @@ ${courseKnowledge.catalog}`
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: process.env.OPENAI_ASSISTANT_MODEL || 'gpt-4.1-mini',
+        model: ASSISTANT_MODEL,
+        reasoning: { effort: 'none' },
+        service_tier: 'default',
+        store: false,
         instructions,
         input: messages,
         max_output_tokens: modeConfig.tokens,
       }),
     })
     const payload = await response.json()
+    if (response.ok || payload.usage) {
+      trackAssistantUsage(supabase, user.id, mode, {
+        kind: 'response',
+        model: payload.model || ASSISTANT_MODEL,
+        usage: payload.usage,
+        serviceTier: payload.service_tier,
+        requestId: payload.id || response.headers.get('x-request-id'),
+      })
+    }
     if (!response.ok) throw new Error(payload.error?.message || 'Falha ao consultar a Assistente.')
     const answer = sanitizeAssistantAnswer(responseText(payload).trim())
     if (!answer) throw new Error('A Assistente não retornou uma resposta.')

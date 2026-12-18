@@ -1,36 +1,30 @@
 'use client'
-import { useState, useEffect, useSyncExternalStore } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import AppIcon from '@/app/components/AppIcon'
 import styles from './Office.module.css'
+import { useOfficeTheme } from './officeTheme'
+import { readAssistantUsage } from './consumo-ia/usageClient'
 
-const THEME_KEY = 'sz-meu-escritorio-tema'
-let fallbackTheme = 'escuro'
-function subscribeTheme(callback) {
-  window.addEventListener('storage', callback)
-  window.addEventListener('sz-office-theme', callback)
-  return () => { window.removeEventListener('storage', callback); window.removeEventListener('sz-office-theme', callback) }
-}
-function readTheme() {
-  try { const value = window.localStorage.getItem(THEME_KEY); return ['claro', 'escuro'].includes(value) ? value : fallbackTheme } catch { return fallbackTheme }
-}
-const serverTheme = () => 'escuro'
-
-// ════════ E-MAIL DO ADMIN ════════
 const ADMIN_EMAIL = 'suporte@suzanazatorre.com.br'
 
 export default function Admin() {
   const [carregando, setCarregando] = useState(true)
   const [autorizado, setAutorizado] = useState(false)
+  const [usageAlerts, setUsageAlerts] = useState(0)
   const router = useRouter()
 
-  const theme = useSyncExternalStore(subscribeTheme, readTheme, serverTheme)
-  function changeTheme(value) {
-    fallbackTheme = value
-    try { window.localStorage.setItem(THEME_KEY, value) } catch {}
-    window.dispatchEvent(new Event('sz-office-theme'))
-  }
+  const [theme, changeTheme] = useOfficeTheme()
+
+  useEffect(() => {
+    if (!autorizado) return
+    const controller = new AbortController()
+    readAssistantUsage({ resumo: '1' }, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setUsageAlerts(Number(data.summary?.alerts) || 0) })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [autorizado])
 
   useEffect(() => {
     async function init() {
@@ -68,6 +62,7 @@ export default function Admin() {
         { icone: 'goals', titulo: 'Calculadora de Metas', sub: 'Metas, ranking e histórico das vendedoras.', rota: '/admin/metas' },
         { icone: '🎬', titulo: 'Vídeos Explicativos', sub: 'Cadastre as aulas rápidas das ferramentas do aplicativo.', rota: '/admin/videos' },
         { icone: 'quickAssistant', titulo: 'Base da Assistente', sub: 'Ensine a Assistente com PDFs, Word e orientações da Suzana.', rota: '/admin/assistente' },
+        { icone: 'goals', titulo: 'Consumo da IA', sub: 'Veja respostas, tokens e custo estimado por loja.', rota: '/admin/consumo-ia', status: usageAlerts > 0 ? `${usageAlerts} ${usageAlerts === 1 ? 'alerta' : 'alertas'}` : null },
       ],
     },
     {
