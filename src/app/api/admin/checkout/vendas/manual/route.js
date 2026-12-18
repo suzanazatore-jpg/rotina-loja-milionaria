@@ -1,8 +1,12 @@
-import {createHash} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {checkoutAdminClient, ADMIN_EMAIL} from '@/lib/checkoutAdminServer'
+import {after} from 'next/server'
+import {sendWebhook,processOutboundWebhooks} from '@/lib/checkoutOutboundServer'
 import {allRows} from '@/lib/centralRecords'
 import {validId,validateManualSale} from '@/lib/manualSales'
 export const dynamic = 'force-dynamic'
+const routerUrl='https://swrxcjgowjakfsypolfv.supabase.co/functions/v1/commercial-router'
+const production=()=>process.env.VERCEL_ENV==='production'&&process.env.PAGARME_BASE_URL==='https://api.pagar.me/core/v5'&&process.env.CHECKOUT_OUTBOUND_WEBHOOKS_ENABLED==='true'
 const json = (value,status=200) => Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
 async function admin(request) {
   const db = checkoutAdminClient()
@@ -22,11 +26,20 @@ export async function GET(request) {
     if (!auth) return json({error:'Acesso restrito.'},403)
     const {db}=auth
     const query=new URL(request.url).searchParams
+    if(query.get('crm_tags')==='1'){
+      if(!production())return json({error:'Catálogo do CRM disponível somente na produção.'},503)
+      const hook=await checked(db.from('outbound_webhooks').select('id,url,secret').eq('url',routerUrl).eq('active',true).eq('payload_format','native').is('product_ids',null).maybeSingle())
+      if(!hook)return json({error:'Catálogo do CRM indisponível.'},503)
+      const id=randomUUID(),response=await sendWebhook(routerUrl,{id,event:'commercial.tags.list',environment:'live',created_at:new Date().toISOString()},hook.secret,id)
+      if(response.status!==200)return json({error:'Catálogo do CRM indisponível.'},503)
+      const catalog=JSON.parse(response.body)
+      return json({tags:catalog.tags||[],internal:catalog.internal||null})
+    }
     const customerId=query.get('customer_id')
     const search=query.get('customer')
     if (customerId) {
       if (!validId(customerId)) return json({error:'Cliente inválido.'},400)
-      const orders=await checked(db.from('orders').select('id,offer_id,pagarme_charge_id,paid_at,subtotal_cents,total_cents').eq('customer_id',customerId).eq('status','paid').order('paid_at',{ascending:false}).limit(50))
+      const orders=await checked(db.from('orders').select('id,offer_id,pagarme_charge_id,paid_at,subtotal_cents,total_cents,interest_cents').eq('customer_id',customerId).eq('status','paid').order('paid_at',{ascending:false}).limit(50))
       return json({orders})
     }
     if (search !== null) {
@@ -49,8 +62,17 @@ export async function POST(request) {
     const auth=await admin(request)
     if(!auth)return json({error:'Acesso restrito.'},403)
     const {db,user}=auth
-    let row
-    try{row=validateManualSale(await request.json())}catch(error){return json({error:error.message},400)}
+    let body,row
+    try{body=await request.json()}catch{return json({error:'Registro inválido.'},400)}
+    if(body?.action==='confirm'){
+      if(!production())return json({error:'Envio comercial desabilitado neste ambiente.'},503)
+      if(!validId(body.id)||body.confirm_receipt!==true)return json({error:'Confirme o comprovante do Pix.'},400)
+      const result=await db.rpc('checkout_confirm_manual_sale',{p_draft:body.id,p_admin:user.id})
+      if(result.error)return json({error:'Não foi possível confirmar. Verifique a referência bancária, o pedido pago e o roteador.'},409)
+      after(async()=>{try{await processOutboundWebhooks(db,{deliveryIds:[result.data.delivery_id]})}catch{console.error('manual sale: fila pendente')}})
+      return json(result.data)
+    }
+    try{row=validateManualSale(body)}catch(error){return json({error:error.message},400)}
     const fingerprint=createHash('sha256').update(JSON.stringify(row)).digest('hex')
     const existing=await checked(db.from('checkout_manual_sale_drafts').select('id,state,request_fingerprint').eq('request_id',row.request_id).maybeSingle())
     if(existing)return existing.request_fingerprint===fingerprint?json({id:existing.id,state:existing.state,duplicate:true}):json({error:'A tentativa anterior já salvou dados diferentes. Confira o registro antes de repetir.'},409)
@@ -64,9 +86,9 @@ export async function POST(request) {
     if(customer)Object.assign(row,{customer_name:customer.name,customer_email:customer.email,customer_phone:customer.phone})
     let subtotal=0,total=0
     if(row.checkout_order_id){
-      const order=await checked(db.from('orders').select('id,customer_id,offer_id,status,subtotal_cents,total_cents').eq('id',row.checkout_order_id).maybeSingle())
+      const order=await checked(db.from('orders').select('id,customer_id,offer_id,status,subtotal_cents,total_cents,interest_cents').eq('id',row.checkout_order_id).maybeSingle())
       if(!order||order.status!=='paid'||order.customer_id!==row.customer_id||order.offer_id!==offer.id)return json({error:'O pedido precisa estar aprovado e pertencer à mesma cliente e oferta.'},400)
-      subtotal=order.subtotal_cents;total=order.total_cents
+      subtotal=order.total_cents-order.interest_cents;total=order.total_cents
     }
     const insert={...row,request_fingerprint:fingerprint,created_by:user.id,product_name:product.name,product_code:product.code==null?null:String(product.code),offer_name:offer.name,
       checkout_subtotal_cents:subtotal,checkout_total_cents:total}

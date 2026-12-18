@@ -38,10 +38,12 @@ export function validateManualSale(body) {
   if (!customerId && (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^[0-9]{10,15}$/.test(phone))) throw new Error('Informe nome, e-mail e WhatsApp ou escolha uma cliente do cadastro.')
   const account = clean(body.account, 80)
   if (!account) throw new Error('Informe a conta que recebeu.')
+  const reference = clean(body.external_reference, 160)
+  if (!reference) throw new Error('Informe a referência bancária do comprovante.')
   const orderId = body.checkout_order_id || null
   if (orderId && (!customerId || !validId(orderId))) throw new Error('Selecione a cliente e um pedido aprovado para vincular.')
   return {request_id: body.request_id, product_id: body.product_id, offer_id: body.offer_id, sale_type: body.sale_type,
     customer_id: customerId, customer_name:name, customer_email:email, customer_phone:phone,
-    payment_date:day, external_amount_cents:amount, external_account:account, external_reference:clean(body.external_reference, 160)||null,
+    payment_date:day, external_amount_cents:amount, external_account:account, external_reference:reference,
     checkout_order_id:orderId, origin_hint:clean(body.origin_hint,128)||null, crm_tag_hint:clean(body.crm_tag_hint,128)||null, notes:clean(body.notes,2000)||null}
 }
