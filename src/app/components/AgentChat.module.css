@@ -1,0 +1,43 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.6rem 0.85rem;
+  min-height: 44px;
+  border: 1px solid var(--mobile-line, #8b764f);
+  border-radius: 0.65rem;
+  background: var(--mobile-tint, #f6eddb);
+  color: var(--mobile-paper, #2a2014);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trigger[data-compact="true"] { font-size: 0.875rem; }
+
+.dialog {
+  width: min(40rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem);
+  margin: auto auto 0.5rem;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--mobile-line, #d3c8b8);
+  border-radius: 1rem;
+  background: var(--mobile-surface, #fffdf8);
+  color: var(--mobile-paper, #1e1a14);
+}
+
+.dialog::backdrop { background: rgb(0 0 0 / 60%); }
+.panel { padding: 0.65rem; }
+.panel header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-inline: 0.5rem; }
+.panel h2 { margin: 0; font-size: 1.125rem; }
+
+.panel header button {
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  border-radius: 0.65rem;
+  background: var(--mobile-tint, #f6eddb);
+  color: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}

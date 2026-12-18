@@ -24,7 +24,7 @@ const agents = [
   {
     id: 'agente-suporte',
     mode: 'suporte',
-    label: 'Suporte da plataforma',
+    label: 'Ajuda com o aplicativo',
     description: 'Dúvidas sobre como usar o app',
     icon: 'support',
   },
@@ -166,13 +166,13 @@ function RoutineShortcut({ totalTarefas, tarefasFeitas, proximaTarefa, onSelect 
   )
 }
 
-export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAvisos, assistenteLiberado, rotinaLiberada, totalTarefas, tarefasFeitas, proximaTarefa }) {
+export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAvisos, assistenteLiberado, rotinaLiberada, totalTarefas, tarefasFeitas, proximaTarefa, priority }) {
   return (
-    <div className="rotina-mobile-home" data-rotina={rotinaLiberada}>
+    <div className="rotina-mobile-home" data-rotina={rotinaLiberada} data-priority={Boolean(priority)}>
       <section className="rotina-mobile-welcome" aria-labelledby="rotina-mobile-title">
         <div className="rotina-mobile-intro">
           <p>Oi, {nome}.</p>
-          <h1 id="rotina-mobile-title"><span>O que você</span>{' '}<span>quer fazer</span>{' '}<em>hoje?</em></h1>
+          <h1 id="rotina-mobile-title">Sua loja <em>hoje</em></h1>
         </div>
         <figure className="rotina-mobile-portrait">
           <div className="rotina-mobile-portrait-crop">
@@ -181,7 +181,7 @@ export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAv
           <figcaption>Suzana Zatorre</figcaption>
         </figure>
       </section>
-      {rotinaLiberada && <RoutineShortcut totalTarefas={totalTarefas} tarefasFeitas={tarefasFeitas} proximaTarefa={proximaTarefa} onSelect={onSelect} />}
+      {priority || (rotinaLiberada && <RoutineShortcut totalTarefas={totalTarefas} tarefasFeitas={tarefasFeitas} proximaTarefa={proximaTarefa} onSelect={onSelect} />)}
       <AccessTiles items={atalhos} onSelect={onSelect} totalTarefas={totalTarefas} tarefasFeitas={tarefasFeitas} />
       <div className="rotina-mobile-home-side">
         {assistenteLiberado && (
@@ -189,7 +189,7 @@ export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAv
             <header className="rotina-mobile-section-header"><h2 id="rotina-mobile-agents-title">Agentes da loja</h2></header>
             <ul className="rotina-mobile-agent-list">
               {agents.map(agent => <li key={agent.id}>
-                <button className="rotina-mobile-agent" type="button" onClick={() => onSelect(agent.id)}>
+                <button className="rotina-mobile-agent" type="button" onClick={() => onSelect(agent.mode === 'suporte' ? 'ajuda' : agent.id)}>
                   <span className="rotina-mobile-agent-icon"><AppIcon name={agent.icon} size={19} /></span>
                   <span className="rotina-mobile-copy"><strong>{agent.label}</strong><small>{agent.description}</small></span>
                   <Control name="chevron" size={15} />
@@ -206,7 +206,7 @@ export function MobilePanelHome({ nome, onSelect, atalhos, banners, carregandoAv
 
 const primeiroAcesso = { id: 'inicio', title: 'Hoje', icon: 'home' }
 const conta = [
-  { id: 'ajuda', title: 'Suporte', icon: 'support' },
+  { id: 'ajuda', title: 'Ajuda', icon: 'support' },
   { id: 'dados', title: 'Meus dados', icon: 'profile' },
 ]
 const escritorio = { id: 'escritorio', title: 'Meu escritório', icon: 'settings' }
@@ -323,7 +323,7 @@ function AllAccess({ items, onSelect }) {
   )
 }
 
-export function MobilePanelDrawer({ view, onClose, onSelect, onSignOut, menu, atalhos, tema, onThemeChange }) {
+export function MobilePanelDrawer({ view, onClose, onSelect, onSignOut, menu, atalhos, tema, onThemeChange, accentColors }) {
   const dialogRef = useRef(null)
   const titleRef = useRef(null)
   const agent = agents.find(item => item.id === view)
@@ -343,6 +343,7 @@ export function MobilePanelDrawer({ view, onClose, onSelect, onSignOut, menu, at
     <dialog
       ref={dialogRef}
       className="rotina-mobile-drawer"
+      style={accentColors}
       aria-labelledby="rotina-mobile-drawer-title"
       onCancel={event => { event.preventDefault(); onClose() }}
       onClick={event => { if (event.currentTarget === event.target) onClose() }}

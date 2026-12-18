@@ -876,3 +876,85 @@
 @media (max-width: 979px) {
   .rotina-mobile-visual { --tutorial-dock-bottom: calc(78px + env(safe-area-inset-bottom)); }
 }
+
+.rotina-today-priority {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: clamp(1rem, 2.2vw, 1.6rem);
+  border: 1px solid var(--priority-border);
+  border-radius: 1rem;
+  background: var(--priority-surface);
+  color: var(--priority-text);
+}
+
+.rotina-today-priority header,
+.rotina-today-priority-actions,
+.premium-simple-agent-links > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.rotina-today-priority header {
+  justify-content: space-between;
+  color: var(--priority-secondary);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.rotina-today-priority h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.35vw, 1.8rem);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.rotina-today-priority p {
+  margin: 0;
+  color: var(--priority-secondary);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.rotina-today-priority-actions { margin-top: 0.35rem; }
+
+.rotina-today-priority-actions button {
+  min-height: 44px;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.6rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rotina-today-priority-actions .rotina-today-cta {
+  border: 1px solid transparent;
+  background: var(--priority-fill);
+  color: #211a0e;
+}
+
+.rotina-today-priority-actions .rotina-today-done {
+  border: 1px solid var(--priority-border);
+  background: transparent;
+  color: var(--priority-text);
+}
+
+.rotina-today-priority p[role="alert"] { color: var(--priority-text); }
+
+.premium-home.premium-home-simple { grid-template-columns: minmax(0, 1fr); }
+.premium-home-simple > .rotina-today-priority { margin-block: 0; }
+.rotina-mobile-home .rotina-today-priority { grid-area: routine; margin-top: 0.5rem; }
+
+.rotina-mobile-visual .rotina-mobile-intro h1 {
+  font-size: clamp(1.9rem, 4.4vw, 3.6rem);
+}
+
+.rotina-mobile-intro h1 em { display: inline; font-size: 1.12em; margin: 0; }
+.rotina-mobile-action .rotina-mobile-copy > small,
+.rotina-mobile-agent .rotina-mobile-copy > small { font-size: 0.8125rem; }
+
+@media (min-width: 980px) {
+  .rotina-mobile-home[data-priority="true"] { grid-template-areas: "welcome routine" "access side"; }
+}

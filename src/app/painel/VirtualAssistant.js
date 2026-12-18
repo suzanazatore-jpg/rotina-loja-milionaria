@@ -107,11 +107,11 @@ export default function VirtualAssistant({ cores, ouro, ouroGrad, onOpenSupport,
         {mensagem.sources?.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, margin: '6px 3px 0' }}>
           {mensagem.sources.map(source => <span key={source.id} title="Material consultado" style={{ color: cores.tx3, border: `1px solid ${cores.borda}`, borderRadius: 99, padding: '4px 7px', fontSize: 9 }}>📚 {source.title}</span>)}
         </div>}
-        {mensagem.actions?.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 7 }}>
+        {onNavigate && mensagem.actions?.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 7 }}>
           {mensagem.actions.map(action => <button key={action.section} type="button" onClick={() => onNavigate?.(action.section)} style={{ background: 'transparent', color: ouro, border: `1px solid ${ouro}`, borderRadius: 9, padding: '7px 10px', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}>{action.label} →</button>)}
         </div>}
       </div>)}
-      {enviando && <span style={{ color: cores.tx2, fontSize: 12 }}>A Assistente está respondendo...</span>}
+      {enviando && <span style={{ color: cores.tx2, fontSize: 12 }}>Preparando sua resposta…</span>}
       <div ref={fimRef} />
     </div>
 
@@ -120,7 +120,7 @@ export default function VirtualAssistant({ cores, ouro, ouroGrad, onOpenSupport,
     </div>
 
     <form onSubmit={e => { e.preventDefault(); enviar() }} style={{ padding: 18, borderTop: `1px solid ${cores.borda}`, display: 'flex', gap: 8 }}>
-      <textarea value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }} rows={2} maxLength={1200} placeholder={placeholder} style={{ flex: 1, resize: 'none', background: cores.card2, color: cores.tx, border: `1px solid ${cores.borda}`, borderRadius: 12, padding: 12, font: 'inherit' }} />
+      <textarea value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }} rows={2} maxLength={1200} aria-label="Sua mensagem" placeholder={placeholder} style={{ flex: 1, minWidth: 0, resize: 'none', background: cores.card2, color: cores.tx, border: `1px solid ${cores.borda}`, borderRadius: 12, padding: 12, font: 'inherit' }} />
       <button disabled={enviando || !texto.trim()} style={{ alignSelf: 'stretch', background: ouroGrad, color: '#211A0E', border: 0, borderRadius: 12, padding: '0 17px', fontWeight: 900, cursor: 'pointer' }}>Enviar</button>
     </form>
     {erro && <div style={{ padding: '0 18px 18px' }}><p style={{ color: '#C45B5B', fontSize: 12 }}>{erro}</p><button onClick={onOpenSupport} style={{ background: 'transparent', color: ouro, border: `1px solid ${ouro}`, borderRadius: 10, padding: '9px 12px', fontWeight: 800, cursor: 'pointer' }}>Abrir chamado no suporte</button></div>}

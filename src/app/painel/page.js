@@ -17,6 +17,7 @@ import RoutinePdfButton from '@/app/components/RoutinePdfButton'
 import AppIcon from '@/app/components/AppIcon'
 import NotificationCenter from '@/app/components/NotificationCenter'
 import NotificationPreference from './NotificationPreference'
+import { AGENTES } from '@/app/components/AgentChat'
 import DockableTutorialVideo from '@/app/components/DockableTutorialVideo'
 import './premium.css'
 import './mobile-panel.css'
@@ -61,9 +62,9 @@ const PAINEL_SECOES = {
   calendario: { titulo: 'Calendário de conteúdo', descricao: 'Abra o dia para ver o que postar e marcar o que já saiu.' },
   cursos: { titulo: 'Meus cursos', descricao: 'Retome uma aula ou escolha o que estudar.' },
   bonus: { titulo: 'Bônus', descricao: 'Materiais complementares para consultar no app.' },
-  ajuda: { titulo: 'Como podemos ajudar?' },
-  suporte: { titulo: 'Suporte' },
-  assistente: { titulo: 'Assistente virtual', descricao: 'Tire dúvidas sobre os materiais e o método da Suzana.' },
+  ajuda: { titulo: 'Ajuda com o aplicativo', descricao: 'Me diz o que você quer fazer na Rotina.' },
+  suporte: { titulo: 'Falar com a equipe' },
+  assistente: { titulo: 'Ajuda com o aplicativo' },
   dados: { titulo: 'Meus dados' },
   mais: { titulo: 'Conta e ferramentas' },
   acessos: { titulo: 'Seus acessos' },
@@ -357,16 +358,6 @@ export default function Painel() {
         setTrafegoLiberado(dados.acessos?.traffic === true)
         setProtocolos(dados.acessos?.protocols || [])
         setConteudosLiberados(dados.acessos?.contents || [])
-        // Primeiro acesso: abre o diagnóstico da loja antes do painel (a aluna pode pular uma vez).
-        if (session.user.email !== ADMIN_EMAIL && hasBrandAccess(dados.acessos?.contents || [])) {
-          try {
-            const respostaDiagnostico = await fetch('/api/diagnostico', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' })
-            const diagnostico = await respostaDiagnostico.json()
-            if (respostaDiagnostico.ok && diagnostico.status === 'pendente') { router.replace('/diagnostico'); return }
-          } catch {
-            // Sem resposta do diagnóstico, o painel abre normalmente.
-          }
-        }
         setDadosConta(dados.conta || { planos: [], inicio_em: null, ultimo_acesso_em: null, expira_em: null })
 
         setCarregando(false)
@@ -527,16 +518,15 @@ export default function Painel() {
     ...(trafegoLiberado ? [{ id: 'trafego', icone: 'campaigns', label: 'Tráfego pago' }] : []),
     { id: 'conteudos', icone: 'content', label: 'Aulas e materiais' },
     ...(minhaMarcaLiberada ? [{ id: 'minha-marca', icone: 'content', label: 'Minha marca' }] : []),
-    { id: 'ajuda', icone: 'support', label: 'Suporte' },
+    { id: 'ajuda', icone: 'support', label: 'Ajuda' },
     { id: 'dados', icone: 'profile', label: 'Meus dados' },
   ]
 
   const menuMobileItens = [
     { id: 'inicio', icone: 'home', label: 'Hoje' },
     { id: 'conteudos', icone: 'content', label: 'Conteúdos' },
-    { id: 'ajuda', icone: 'support', label: 'Suporte' },
+    { id: 'ajuda', icone: 'support', label: 'Ajuda' },
     { id: 'dados', icone: 'profile', label: 'Meus Dados' },
-    ...(assistenteLiberado ? [{ id: 'assistente', icone: 'quickAssistant', label: 'Assistente' }] : []),
   ]
 
   const menuMobileDrawer = [
@@ -598,7 +588,7 @@ export default function Painel() {
   }
 
   function irPara(id) {
-    if (mobilePreview) setMobileDrawer(null)
+    setMobileDrawer(null)
     if (id === 'trafego') { if (trafegoLiberado) router.push('/trafego'); setMenuMobile(false); return }
     if ((id === 'rotina' && !rotinaLiberada) || (id === 'campanhas' && !campanhasLiberadas) || (id === 'calendario' && !calendarioLiberado)) { setSecao('conteudos'); setMenuMobile(false); return }
     if (id === 'minha-marca') { router.push(BRAND_PATH); return }
@@ -606,10 +596,11 @@ export default function Painel() {
     if (id === 'markup') { router.push('/markup'); return }
     if (id === 'mentoria') { router.push('/mentoria'); return }
     if (id === 'cursos') setOrigemCursos(secao === 'inicio' ? 'inicio' : 'conteudos')
-    if (id === 'assistente' && !assistenteLiberado) { setSecao('suporte'); setMenuMobile(false); return }
-    if ((id === 'vendas' || id === 'lancar-venda') && !metasLiberadas) { setSecao('metas-bloqueadas'); setMenuMobile(false); return }
+    if (id === 'assistente' || id === 'agente-suporte') { setSecao('ajuda'); setMenuMobile(false); return }
+    if ((id === 'agente-vendas' || id === 'agente-conteudo') && assistenteLiberado) { setMobileDrawer(id); return }
+    if (['vendas', 'lancar-venda', 'configurar-meta'].includes(id) && !metasLiberadas) { setSecao('metas-bloqueadas'); setMenuMobile(false); return }
     if (id === 'precificacao' && !precificacaoLiberada) { setSecao('precificacao-bloqueada'); setMenuMobile(false); return }
-    if (id === 'lancar-venda') { setVendasAbaInicial('lancar'); setSecao('vendas'); setMenuMobile(false); return }
+    if (id === 'lancar-venda' || id === 'configurar-meta') { setVendasAbaInicial(id === 'lancar-venda' ? 'lancar' : 'meta'); setSecao('vendas'); setMenuMobile(false); return }
     if (id === 'vendas') setVendasAbaInicial('painel')
     setSecao(id)
     setMenuMobile(false)
@@ -617,10 +608,6 @@ export default function Painel() {
 
   function abrirNoMobile(id) {
     if (['menu', 'aparencia', 'acessos'].includes(id)) { setMobileDrawer(id); return }
-    if (id.startsWith('agente-')) {
-      if (assistenteLiberado) setMobileDrawer(id)
-      return
-    }
     if (id === 'escritorio' && isAdmin) { setMobileDrawer(null); router.push('/admin'); return }
     irPara(id)
   }
@@ -791,13 +778,14 @@ export default function Painel() {
                 </div>
               )}
 
-              {/* SUPORTE — navegação mobile */}
-              {secao === 'ajuda' && (
+              {['ajuda', 'assistente'].includes(secao) && (
                 <div className="premium-hub premium-mobile-support">
-                  <div className="premium-hub-heading" hidden={mobilePreview}><p>AJUDA E ATENDIMENTO</p><h2>{assistenteLiberado ? 'Suporte e Assistente Virtual' : 'Suporte'}</h2><span>{assistenteLiberado ? 'Escolha como você quer receber ajuda.' : 'Envie sua dúvida e acompanhe a resposta por aqui.'}</span></div>
-                  <div className="premium-hub-grid">
-                    <CardAcesso editorial={mobilePreview} cores={cores} icone="support" titulo="Suporte" sub="Chamados e atendimento" onClick={() => irPara('suporte')} destaque ouroGrad={ouroGrad} />
-                    {assistenteLiberado && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickAssistant" titulo="Assistente Virtual" sub="Orientação rápida com IA" onClick={() => irPara('assistente')} />}
+                  <div className="premium-hub-heading" hidden={mobilePreview}><h2>Ajuda com o aplicativo</h2><span>Me diz o que você quer fazer na Rotina.</span></div>
+                  <VirtualAssistant mode="suporte" editorial cores={cores} ouro={ouro} ouroGrad={ouroGrad}
+                    loadHistory={false} welcome={AGENTES.suporte.welcome} suggestions={AGENTES.suporte.suggestions}
+                    placeholder={AGENTES.suporte.placeholder} onNavigate={irPara} onOpenSupport={() => irPara('suporte')} />
+                  <div className="premium-hub-grid" style={{ marginTop: 14 }}>
+                    <CardAcesso editorial={mobilePreview} cores={cores} icone="support" titulo="Falar com a equipe" sub="Abrir ou acompanhar um chamado" onClick={() => irPara('suporte')} />
                   </div>
                 </div>
               )}
@@ -808,8 +796,7 @@ export default function Painel() {
                   <div className="premium-hub-heading" hidden={mobilePreview}><p>CONTA E FERRAMENTAS</p><h2>Mais opções</h2><span>Atendimento, configurações e ferramentas da sua loja.</span></div>
                   <div className="premium-hub-grid">
                     {precificacaoLiberada && <CardAcesso editorial={mobilePreview} cores={cores} icone="content" titulo="Precificação e Lucro" sub="Preço, margem e descontos" onClick={() => irPara('precificacao')} destaque ouroGrad={ouroGrad} />}
-                    {assistenteLiberado && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickAssistant" titulo="Assistente Virtual" sub="Orientação com IA" onClick={() => irPara('assistente')} />}
-                    <CardAcesso editorial={mobilePreview} cores={cores} icone="support" titulo="Suporte" sub="Chamados e atendimento" onClick={() => irPara('suporte')} />
+                    <CardAcesso editorial={mobilePreview} cores={cores} icone="support" titulo="Ajuda com o aplicativo" sub="Passo a passo e atendimento" onClick={() => irPara('ajuda')} />
                     <CardAcesso editorial={mobilePreview} cores={cores} icone="profile" titulo="Meus Dados" sub="Informações da conta" onClick={() => irPara('dados')} />
                   </div>
                 </div>
@@ -897,14 +884,6 @@ export default function Painel() {
                 </div>
               )}
 
-              {/* ASSISTENTE VIRTUAL */}
-              {secao === 'assistente' && assistenteLiberado && (
-                <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-                  <VirtualAssistant editorial={mobilePreview} cores={cores} ouro={ouro} ouroGrad={ouroGrad} onOpenSupport={() => irPara('suporte')} onNavigate={irPara} />
-                </div>
-              )}
-
-              {/* VENDAS E METAS */}
               {secao === 'vendas' && (
                 metasLiberadas ? <div style={{ maxWidth: '980px', margin: '0 auto' }}><VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.team_goals?.title || 'Como usar a calculadora de metas'} videoUrl={videosExplicativos.team_goals?.video_url} coverUrl={videosExplicativos.team_goals?.cover_image_url} /><SalesCenter cores={cores} ouro={ouro} ouroGrad={ouroGrad} initialTab={vendasAbaInicial} rotinaSemanal={rotinaSemanal} onOpenRoutine={() => irPara('rotina')} /></div> : <AcessoBloqueado titulo="Calculadora de Metas" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />
               )}
@@ -976,7 +955,7 @@ export default function Painel() {
                       <div style={{ fontSize: '42px', marginBottom: '10px' }}>🔄</div>
                       <strong style={{ color: cores.tx2 }}>Sua rotina aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>O material ainda não foi publicado.</p>
                     </div>
-                  ) : <WeeklyRoutineCard item={rotinaSemanal} userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} onDownload={() => baixarPdf(rotinaSemanal)} />}
+                  ) : <WeeklyRoutineCard item={rotinaSemanal} userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} onNavigate={irPara} access={{ goals: metasLiberadas, assistant: assistenteLiberado, calendar: calendarioLiberado, campaigns: campanhasLiberadas }} onDownload={() => baixarPdf(rotinaSemanal)} />}
                 </div>
               )}
 
@@ -1018,8 +997,9 @@ export default function Painel() {
       )}
 
       {/* ═══════ BOTTOM NAV (mobile) — visível desde a primeira tela ═══════ */}
-      {mobilePreview ? (mobileDrawer && <MobilePanelDrawer
+      {mobileDrawer && <MobilePanelDrawer
           view={mobileDrawer}
+          accentColors={mobilePreview ? undefined : { '--mobile-surface': cores.card, '--mobile-tint': cores.card2, '--mobile-paper': cores.tx, '--mobile-muted': cores.tx2, '--mobile-line': cores.borda, '--mobile-accent': ouro }}
           onClose={() => setMobileDrawer(null)}
           onSelect={abrirNoMobile}
           onSignOut={sair}
@@ -1027,7 +1007,8 @@ export default function Painel() {
           tema={temaMobile}
           onThemeChange={alterarTemaMobile}
           menu={isAdmin ? [...menu, { id: 'escritorio', label: 'Meu escritório', icone: 'settings' }] : menu}
-        />) : <nav className="bottom-nav" aria-label="Menu principal" style={{ display: 'none', position: 'fixed', bottom: 0, left: 0, right: 0, height: '68px', background: cores.card, borderTop: `1px solid ${cores.borda}`, zIndex: 90, boxShadow: '0 -8px 24px rgba(0,0,0,.08)' }}>
+        />}
+      {!mobilePreview && <nav className="bottom-nav" aria-label="Menu principal" style={{ display: 'none', position: 'fixed', bottom: 0, left: 0, right: 0, height: '68px', background: cores.card, borderTop: `1px solid ${cores.borda}`, zIndex: 90, boxShadow: '0 -8px 24px rgba(0,0,0,.08)' }}>
           <div style={{ display: 'flex', height: '100%' }}>
             {menuMobileItens.map(item => (
               <button key={item.id} onClick={() => irPara(item.id)} aria-current={secao === item.id ? 'page' : undefined} style={bniStyle(cores, ouro, secao === item.id)}><AppIcon name={item.icone} size={20} />{item.label}</button>

@@ -293,3 +293,17 @@
 /* Nada passa da largura da tela no celular. */
 .rotina-panel-linked :is(main, .rotina-panel-section, .rotina-panel-linked-workspace) { min-width: 0; max-width: 100%; }
 .rotina-panel-linked .rotina-panel-section { overflow-x: clip; }
+
+.rotina-week-priorities { display: grid; gap: 0.55rem; padding: 1rem; }
+.rotina-week-priorities h4 { margin: 0; color: var(--routine-text); font-size: 1rem; }
+.rotina-week-priority { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.rotina-week-priority > strong { flex: 1 1 15rem; color: var(--routine-text); }
+.rotina-week-priority > button:not([data-compact]) {
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--routine-border);
+  background: var(--routine-card-2);
+  color: var(--routine-text);
+  cursor: pointer;
+}

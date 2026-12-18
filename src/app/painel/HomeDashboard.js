@@ -7,6 +7,9 @@ import { MobilePanelHome } from './MobilePanel'
 import AppIcon from '@/app/components/AppIcon'
 import { modeloDaRotina, normalizarPlanoDias, planoDoDia } from '@/lib/dailyPlan'
 import { supabase } from '@/lib/supabase'
+import { storeDailyAction } from '@/lib/storeDailyAction'
+import TodayPriority from './TodayPriority'
+import { AskAgentButton } from '@/app/components/AgentChat'
 
 const DEFAULT_WEIGHTS = { 0: 0, 1: 10, 2: 10, 3: 12, 4: 15, 5: 23, 6: 30 }
 const brl = valor => Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -39,6 +42,7 @@ export default function HomeDashboard({
   atalhosMobile,
   conteudosCarregando,
   cores,
+  ouroGrad,
   protocols = [],
   rotinaLiberada = false,
   campanhasLiberadas = false,
@@ -61,11 +65,15 @@ export default function HomeDashboard({
   bannerAtual = 0,
   setBannerAtual = () => {},
 }) {
-  const [resumo, setResumo] = useState(() => homeSummaryCache.get(userId) || { meta: 0, mes: 0, hoje: 0, pesos: DEFAULT_WEIGHTS, datasFechadas: [] })
-  const [progressoCarregado, setProgressoCarregado] = useState(() => homeProgressCache.has(userId))
-  const [concluidas, setConcluidas] = useState(() => new Set(homeProgressCache.get(userId) || []))
   const hoje = useMemo(() => new Date(), [])
   const dataHoje = useMemo(() => dataLocal(hoje), [hoje])
+  const progressKey = `${userId}:${dataHoje}`
+  const [resumo, setResumo] = useState(() => homeSummaryCache.get(progressKey) || { meta: 0, mes: 0, hoje: 0, pesos: DEFAULT_WEIGHTS, datasFechadas: [] })
+  const [resumoCarregado, setResumoCarregado] = useState(() => homeSummaryCache.has(progressKey))
+  const [progressoCarregado, setProgressoCarregado] = useState(() => homeProgressCache.has(progressKey))
+  const [concluidas, setConcluidas] = useState(() => new Set(homeProgressCache.get(progressKey) || []))
+  const [salvandoTarefa, setSalvandoTarefa] = useState(false)
+  const [erroTarefa, setErroTarefa] = useState('')
   const planoHoje = useMemo(() => planoDoDia(rotinaSemanal?.plano_dias, hoje), [hoje, rotinaSemanal?.plano_dias])
   const acoesHoje = useMemo(() => calendarActions.filter(acao => acao.action_date === dataHoje), [calendarActions, dataHoje])
 
@@ -75,11 +83,11 @@ export default function HomeDashboard({
     async function carregarResumo() {
       if (!userId || !metasLiberadas) return
       const inicioMes = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-01`
-      const [{ data: goal }, { data: sales }] = await Promise.all([
+      const [{ data: goal, error: goalError }, { data: sales, error: salesError }] = await Promise.all([
         supabase.from('sales_goals').select('monthly_target,weekday_weights,closed_dates').eq('owner_id', userId).eq('month_start', inicioMes).maybeSingle(),
         supabase.from('daily_sales').select('sale_date,amount').eq('owner_id', userId).gte('sale_date', inicioMes),
       ])
-      if (!ativo) return
+      if (!ativo || goalError || salesError) return
 
       const lista = sales || []
       const nextSummary = {
@@ -89,13 +97,14 @@ export default function HomeDashboard({
         pesos: goal?.weekday_weights || DEFAULT_WEIGHTS,
         datasFechadas: goal?.closed_dates || [],
       }
-      homeSummaryCache.set(userId, nextSummary)
+      homeSummaryCache.set(progressKey, nextSummary)
       setResumo(nextSummary)
+      setResumoCarregado(true)
     }
 
     void carregarResumo()
     return () => { ativo = false }
-  }, [dataHoje, hoje, userId, metasLiberadas])
+  }, [dataHoje, hoje, userId, metasLiberadas, progressKey])
 
   useEffect(() => {
     let ativo = true
@@ -103,17 +112,17 @@ export default function HomeDashboard({
     async function carregarProgresso() {
       if (!userId || !rotinaLiberada) return
       const { data, error } = await supabase.from('daily_task_progress').select('task_id').eq('owner_id', userId).eq('task_date', dataHoje)
-      if (ativo) {
+      if (ativo && !error) {
         const ids = (data || []).map(item => item.task_id)
-        homeProgressCache.set(userId, ids)
+        homeProgressCache.set(progressKey, ids)
         setConcluidas(new Set(ids))
-        setProgressoCarregado(!error)
+        setProgressoCarregado(true)
       }
     }
 
     void carregarProgresso()
     return () => { ativo = false }
-  }, [dataHoje, userId, rotinaLiberada])
+  }, [dataHoje, userId, rotinaLiberada, progressKey])
 
   const pct = resumo.meta ? Math.round(resumo.mes / resumo.meta * 100) : 0
   const diasAbertos = datasAbertasNoMes(hoje, resumo.pesos, resumo.datasFechadas)
@@ -128,6 +137,43 @@ export default function HomeDashboard({
   const proximaTarefa = tarefasHoje.find(tarefa => !concluidas.has(tarefa.id))
   const totalConcluidas = tarefasHoje.filter(tarefa => concluidas.has(tarefa.id)).length
   const acaoDestaque = acoesHoje[0]
+  const onNavigate = mobilePreview ? onMobileSelect : irPara
+  const action = storeDailyAction({
+    access: { goals: metasLiberadas, calendar: calendarioLiberado, campaigns: campanhasLiberadas, assistant: assistenteLiberado },
+    goalReady: resumoCarregado,
+    goal: resumo.meta,
+    task: rotinaLiberada && progressoCarregado && proximaTarefa ? {
+      ...proximaTarefa,
+      descricao: proximaTarefa.descricao?.replace('{meta_diaria}', metaHoje ? brl(metaHoje) : 'veja sua meta em Vendas e metas'),
+    } : null,
+    calendar: acaoDestaque,
+    campaign,
+    hasCourses: cursosLiberados,
+  })
+
+  async function concluirTarefa(taskId) {
+    if (!userId || !rotinaLiberada || salvandoTarefa || !tarefasHoje.some(tarefa => tarefa.id === taskId)) return
+    setSalvandoTarefa(true)
+    setErroTarefa('')
+    try {
+      const { error } = await supabase.from('daily_task_progress').upsert(
+        { owner_id: userId, task_date: dataHoje, task_id: taskId },
+        { onConflict: 'owner_id,task_date,task_id', ignoreDuplicates: true },
+      )
+      if (error) throw error
+      const updated = new Set(concluidas).add(taskId)
+      homeProgressCache.set(progressKey, [...updated])
+      setConcluidas(updated)
+    } catch {
+      setErroTarefa('A tarefa ainda está em aberto. Tenta marcar de novo.')
+    } finally {
+      setSalvandoTarefa(false)
+    }
+  }
+
+  const priority = action && <TodayPriority action={action} onNavigate={onNavigate} onComplete={concluirTarefa}
+    onSupport={() => onNavigate('ajuda')} busy={salvandoTarefa} error={erroTarefa}
+    remaining={progressoCarregado ? tarefasHoje.length - totalConcluidas : 0} cores={cores} ouroGrad={ouroGrad} />
   const dataPorExtenso = capitalizar(new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).format(hoje))
   const mesAtual = capitalizar(new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(hoje))
   if (mobilePreview) {
@@ -142,6 +188,7 @@ export default function HomeDashboard({
       totalTarefas={progressoCarregado ? tarefasHoje.length : 0}
       tarefasFeitas={totalConcluidas}
       proximaTarefa={progressoCarregado ? proximaTarefa?.titulo : null}
+      priority={priority}
     />
   }
 
@@ -167,7 +214,7 @@ export default function HomeDashboard({
         <small>{dataPorExtenso}</small>
         <p>{saudacao},</p>
         <h1>{nome}!</h1>
-        <span>Vamos colocar sua loja em movimento?</span>
+        <span>Vamos cuidar do que vende hoje?</span>
         {metasLiberadas && <div className="premium-simple-month-progress">
           <div><span>Meta de {mesAtual}</span><b>{pct}%</b></div>
           <i><em style={{ width: `${Math.min(100, pct)}%` }} /></i>
@@ -177,11 +224,13 @@ export default function HomeDashboard({
       <div className="premium-simple-photo"><Image src="/suzana-autoridade.jpg" alt="Suzana Zatorre" fill sizes="(max-width: 899px) 58vw, 55vw" priority /></div>
     </section>
 
+    {priority}
+
     <ProtocolAccess protocols={protocols} cores={cores} />
 
-    {(metasLiberadas || rotinaLiberada) && <section className="premium-simple-section" aria-labelledby="fazer-agora">
+    {((metasLiberadas && resumo.meta > 0) || (rotinaLiberada && !priority)) && <section className="premium-simple-section" aria-labelledby="fazer-agora">
       <div className="premium-simple-heading">
-        <div><small>PRIORIDADE DO DIA</small><h2 id="fazer-agora">O que fazer agora</h2></div>
+        <div><h2 id="fazer-agora">{resumo.meta ? "Vendas de hoje" : "Minha rotina"}</h2></div>
         <span>{dataPorExtenso}</span>
       </div>
 
@@ -192,7 +241,7 @@ export default function HomeDashboard({
           <span>Vendido hoje: <b>{brl(resumo.hoje)}</b></span>
         </div>}
 
-        {rotinaLiberada && <div className="premium-simple-next">
+        {rotinaLiberada && !priority && <div className="premium-simple-next">
           <i><AppIcon name="routine" size={24} /></i>
           <div>
             <small>PRÓXIMA AÇÃO DA ROTINA</small>
@@ -203,7 +252,7 @@ export default function HomeDashboard({
         </div>}
 
         <div className="premium-simple-buttons">
-          {metasLiberadas && <button className="primary" type="button" onClick={() => irPara('lancar-venda')}>＋ Lançar venda</button>}
+          {metasLiberadas && <button className="primary" type="button" onClick={() => irPara(resumo.meta ? 'lancar-venda' : 'configurar-meta')}>{resumo.meta ? 'Lançar vendas' : 'Definir minha meta'}</button>}
           {rotinaLiberada && <button type="button" onClick={() => irPara('rotina')}>Abrir rotina →</button>}
         </div>
       </article>
@@ -222,7 +271,9 @@ export default function HomeDashboard({
         {calendarioLiberado && <article>
           <i><AppIcon name="calendar" size={22} /></i>
           <div><small>CALENDÁRIO DE CONTEÚDO</small><strong>{acaoDestaque?.title || 'Calendário de hoje'}</strong><span>{acaoDestaque ? [acaoDestaque.channel, acaoDestaque.content_format].filter(Boolean).join(' • ') || `${acoesHoje.length} ação programada` : 'Nenhuma ação programada para hoje. Consulte os próximos dias.'}</span></div>
-          <button type="button" onClick={() => irPara('calendario')}>Ver calendário</button>
+          {acaoDestaque && assistenteLiberado
+            ? <AskAgentButton mode="conteudo" label="Adaptar o conteúdo de hoje" prompt="Adapta esse conteúdo pra minha loja. Me diga o que gravar e escreva o texto pronto." context={[acaoDestaque.title, acaoDestaque.description, acaoDestaque.content_text].filter(Boolean).join('\n')} enabled />
+            : <button type="button" onClick={() => irPara('calendario')}>Ver calendário</button>}
         </article>}
       </div>
     </section>}
@@ -248,11 +299,18 @@ export default function HomeDashboard({
       {banners.length > 1 && <div className="premium-banner-dots">{banners.map((banner, index) => <button key={banner.id || index} type="button" className={index === bannerAtual % banners.length ? 'on' : ''} onClick={() => setBannerAtual(index)} aria-label={`Mostrar aviso ${index + 1}`} />)}</div>}
     </section>}
 
+    {assistenteLiberado && <section className="premium-simple-section premium-simple-agent-links" aria-labelledby="agent-links-title">
+      <h2 id="agent-links-title">Agentes da loja</h2>
+      <div>
+        <AskAgentButton enabled mode="vendas" label="Agente de vendas" onNavigate={irPara} onOpenSupport={() => irPara('ajuda')} />
+        <AskAgentButton enabled mode="conteudo" label="Conteúdo personalizado" onNavigate={irPara} onOpenSupport={() => irPara('ajuda')} />
+      </div>
+    </section>}
+
     <section className="premium-help-card premium-simple-support">
-      <div><small>SUPORTE</small><h2>Suporte e Assistente AI</h2><p>Envie sua dúvida para nossa equipe ou use o Assistente AI para uma orientação rápida dentro do aplicativo.</p></div>
+      <div><h2>Ajuda com o aplicativo</h2><p>Me diz o que você quer fazer na Rotina. A gente te mostra onde tocar.</p></div>
       <div className="premium-simple-support-actions">
-        <button type="button" onClick={() => irPara('suporte')}>Abrir suporte</button>
-        {assistenteLiberado && <button type="button" onClick={() => irPara('assistente')}>Assistente AI</button>}
+        <button type="button" onClick={() => irPara('ajuda')}>Abrir ajuda</button>
       </div>
     </section>
   </div>
