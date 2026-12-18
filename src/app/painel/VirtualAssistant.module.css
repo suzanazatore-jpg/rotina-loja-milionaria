@@ -1,0 +1,92 @@
+.chat {
+  --chat-focus: var(--mobile-accent, #947031);
+}
+
+.chat :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--chat-focus);
+  outline-offset: 2px;
+}
+
+.tap {
+  min-height: 44px;
+}
+
+.guided {
+  margin: 12px 18px 0;
+  border: 1px solid var(--mobile-line, #8e7b54);
+  border-radius: 12px;
+}
+
+.guided summary {
+  padding: 10px 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 750;
+}
+
+.guided form {
+  padding: 0 12px 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.guided label {
+  display: grid;
+  gap: 4px;
+  font-weight: 650;
+  min-width: 0;
+}
+
+.guided small {
+  font-weight: 400;
+}
+
+.guided :is(input, select) {
+  box-sizing: border-box;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 8px;
+  border: 1px solid var(--mobile-line, #8e7b54);
+  background: var(--mobile-tint, Canvas);
+  color: var(--mobile-paper, CanvasText);
+  font: inherit;
+  font-size: 16px;
+}
+
+.guided form button, .error button {
+  min-height: 44px;
+  border-radius: 9px;
+  padding: 8px 12px;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.guided form button {
+  justify-self: start;
+  background: #e7d3a6;
+  color: #211a0e;
+  border: 1px solid #b09360;
+}
+
+.error {
+  padding: 0 18px 18px;
+}
+
+.error p {
+  font-size: 13px;
+}
+
+.error button {
+  margin: 0 5px 5px 0;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+}
+
+.chat button:disabled {
+  cursor: default;
+  opacity: .65;
+}

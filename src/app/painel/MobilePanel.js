@@ -11,7 +11,7 @@ const agents = [
     id: 'agente-vendas',
     mode: 'vendas',
     label: 'Agente de vendas',
-    description: 'Atendimento, WhatsApp e fechamento',
+    description: 'Campanhas, atendimento e WhatsApp',
     icon: 'comments',
   },
   {
@@ -323,7 +323,7 @@ function AllAccess({ items, onSelect }) {
   )
 }
 
-export function MobilePanelDrawer({ view, onClose, onSelect, onSignOut, menu, atalhos, tema, onThemeChange, accentColors }) {
+export function MobilePanelDrawer({ view, agentDraft, onClose, onSelect, onSignOut, menu, atalhos, tema, onThemeChange, accentColors }) {
   const dialogRef = useRef(null)
   const titleRef = useRef(null)
   const agent = agents.find(item => item.id === view)
@@ -355,7 +355,7 @@ export function MobilePanelDrawer({ view, onClose, onSelect, onSignOut, menu, at
         </header>
         {view === 'aparencia' && <ThemeOptions tema={tema} onThemeChange={onThemeChange} />}
         {view === 'acessos' && <AllAccess items={atalhos} onSelect={onSelect} />}
-        {agent && <div className="rotina-agent-chat"><AgentChatPanel key={agent.id} mode={agent.mode} onNavigate={onSelect} onOpenSupport={() => onSelect('suporte')} /></div>}
+        {agent && <div className="rotina-agent-chat"><AgentChatPanel key={agent.id} mode={agent.mode} initialText={agentDraft} onNavigate={onSelect} onOpenSupport={() => onSelect('suporte')} /></div>}
         {view === 'menu' && (
           <nav aria-label="Seções do Rotina">
             {menu.map(item => (

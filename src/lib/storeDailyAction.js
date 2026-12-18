@@ -25,7 +25,7 @@ export function routineAction(task, access) {
   return null
 }
 
-export function storeDailyAction({ access, goalReady, goal, task, calendar, campaign, hasCourses }) {
+export function storeDailyAction({ access, goalReady, goal, task, calendar, campaign, hasCourses, hasMentorship, hasTraffic }) {
   if (access.goals && goalReady && !goal) {
     return {
       title: 'Quanto sua loja precisa vender este mês?',
@@ -56,6 +56,12 @@ export function storeDailyAction({ access, goalReady, goal, task, calendar, camp
   }
   if (access.campaigns && campaign) {
     return { title: 'Coloca a campanha do mês em prática', description: campaign.titulo, section: 'campanhas', button: 'Ver o próximo passo da campanha' }
+  }
+  if (hasMentorship) {
+    return { title: 'Veja sua mentoria', description: 'Confere o próximo encontro ou retoma uma aula da sua mentoria.', section: 'mentoria', button: 'Abrir Mentorias' }
+  }
+  if (hasTraffic && !hasCourses) {
+    return { title: 'Confere seus anúncios', description: 'Abre o relatório e olha os resultados do período.', section: 'trafego', button: 'Abrir Tráfego pago' }
   }
   if (hasCourses) {
     return { title: 'Retoma sua aula', description: 'Abre o curso e segue de onde você parou.', section: 'cursos', button: 'Meus cursos' }
