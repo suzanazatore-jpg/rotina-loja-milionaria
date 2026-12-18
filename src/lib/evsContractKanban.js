@@ -229,6 +229,14 @@ export async function reconcileEvsAutentique(db, deps = {}) {
   const results = await Promise.allSettled(due.map(async contract => {
     const documentId = contract.fields._autentique_delivery.document_id
     const document = documents.get(documentId)
+    if (contract.status === 'pending' && (!document || document.inconsistent)) {
+      const reason = signatureCheckFailed ? 'api_unavailable' : !document ? 'invalid_response' : 'inconsistent_signatures'
+      console.warn('autentique_sync_retry', reason)
+      await logContractEvent(db, contract.id, 'signature_sync_retry', { detail: {
+        provider: 'autentique', reason, total: document?.total, confirmed: document?.confirmed,
+      } })
+      return 'retry'
+    }
     const signedAt = document?.signedAt
     if (contract.status === 'pending' && signedAt) {
       const changed = checked(await db.from('contracts').update({
@@ -240,7 +248,7 @@ export async function reconcileEvsAutentique(db, deps = {}) {
       contract = { ...contract, status: 'signed' }
     }
     const synced = await advanceEvsContractCard(db, contract, deps)
-    if (!synced || (signatureCheckFailed && contract.status === 'pending')) return 'retry'
+    if (!synced) return 'retry'
     const buyerName = contract.fields?.nome?.trim()
     if (contract.status === 'pending' && buyerName && document && [
       autentiqueDocumentTitle(contract),
@@ -252,6 +260,7 @@ export async function reconcileEvsAutentique(db, deps = {}) {
     }
     return contract.status === 'signed' ? 'signed' : 'pending'
   }))
+  if (results.some(r => r.status === 'rejected')) console.warn('autentique_sync_processing_error')
   return {
     checked: due.length,
     signed: results.filter(r => r.status === 'fulfilled' && r.value === 'signed').length,
