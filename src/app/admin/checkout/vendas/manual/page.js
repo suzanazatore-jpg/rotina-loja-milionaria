@@ -1,5 +1,5 @@
 'use client'
-import {useState,useEffect} from 'react'
+import {useState,useEffect,useRef} from 'react'
 import Link from 'next/link'
 import {supabase} from '@/lib/supabase'
 import CentralIcon from '@/app/admin/central-vendas/CentralIcon'
@@ -29,8 +29,12 @@ export default function ManualSalePage(){
   useEffect(()=>{let active=true;if(customerSearch.trim().length<2||customer)return;const timeout=setTimeout(()=>api('?customer='+encodeURIComponent(customerSearch)).then(data=>{if(active)setCustomers(data.customers)}).catch(e=>{if(active)setError(e.message)}),250);return()=>{active=false;clearTimeout(timeout)}},[customerSearch,customer])
   useEffect(()=>{let active=true;if(!customer)return;api('?customer_id='+customer.id).then(data=>{if(active)setOrders(data.orders)}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[customer])
   const product=products.find(p=>p.id===productId), offer=product?.offers.find(o=>o.id===offerId), order=orders.find(o=>o.id===orderId)
-  const filtered=products.filter(p=>matchesProduct(p,query))
+  const filtered=products.filter(p=>matchesProduct(p,query)).sort((a,b)=>Number(b.active!==false)-Number(a.active!==false))
+  const productSearchRef=useRef(null),offerSelectRef=useRef(null)
+  useEffect(()=>{if(productId)offerSelectRef.current?.focus()},[productId])
   function chooseProduct(p){setProductId(p.id);setOfferId('');setOrderId('');setTagHint('')}
+  function changeProduct(){setProductId('');setOfferId('');setQuery('');setOrderId('');setTagHint('');requestAnimationFrame(()=>productSearchRef.current?.focus())}
+  function searchProducts(){if(!loading&&query.trim()&&filtered.length===1)chooseProduct(filtered[0]);else productSearchRef.current?.focus()}
   function chooseOffer(id){setOfferId(id);setOrderId('')}
   function chooseCustomer(c){setCustomer(c);setName(c.name||'');setEmail(c.email||'');setPhone(c.phone||'');setCustomers([]);setOrderId('');setOrders([])}
   function clearCustomer(){setCustomer(null);setCustomerSearch('');setCustomers([]);setName('');setEmail('');setPhone('');setOrderId('');setOrders([])}
@@ -56,9 +60,11 @@ export default function ManualSalePage(){
     <section className="central-chart-panel"><h2>Cliente</h2><label>Buscar cliente existente <div className={styles.search}><CentralIcon name="search"/><input value={customerSearch} disabled={!!customer} onChange={e=>{setCustomerSearch(e.target.value);setCustomers([])}} placeholder="Nome da cliente"/></div></label>
     {customer?<div className={styles.chosen}><strong>{customer.name}</strong><button type="button" className="central-action" onClick={clearCustomer}>Trocar</button></div>:customers.map(c=><button key={c.id} type="button" className={styles.result} onClick={()=>chooseCustomer(c)}><strong>{c.name}</strong><small>{c.email}</small></button>)}
     {!customer&&<div className={styles.grid}><label>Nome<input required value={name} onChange={e=>setName(e.target.value)}/></label><label>E-mail<input required type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>WhatsApp<input required value={phone} onChange={e=>setPhone(e.target.value)}/></label></div>}</section>
-    <section className="central-chart-panel"><h2>Produto e oferta</h2><label>Buscar por nome ou código<div className={styles.search}><CentralIcon name="search"/><input placeholder="Nome, código do produto ou oferta" value={query} onChange={e=>setQuery(e.target.value)}/></div></label>
-    <div className={styles.results}>{loading?<p>Carregando catálogo…</p>:filtered.length===0?<p>Nenhum produto encontrado.</p>:filtered.map(p=><button type="button" key={p.id} className={styles.result} aria-pressed={productId===p.id} onClick={()=>chooseProduct(p)}><strong>{p.name}</strong><small>Código: {p.code??'Não cadastrado'} {p.active===false?'· Inativo':''}</small></button>)}</div>
-    {product&&<><p>Selecionado: <strong>{product.name}</strong> · {product.code??'Sem código'}</p><label>Oferta<select required value={offerId} onChange={e=>chooseOffer(e.target.value)}><option value="">Escolher oferta</option>{product.offers.map(o=><option key={o.id} value={o.id}>{o.name} · {money(o.price_cents)} {o.active===false?'(inativa)':''}</option>)}</select></label>{offer&&<small>Código da oferta: {offer.guru_offer_id||offer.id}</small>}</>}</section>
+    <section className="central-chart-panel"><h2>Produto e oferta</h2>
+    {product?<><div className={styles.selectedProduct}><div className={styles.selectedInfo}><span className={styles.selectedLabel}>Produto selecionado</span><strong>{product.name}</strong><small>Código: {product.code??'Sem código'} {product.active===false?'· Inativo':''}</small></div><button type="button" className="central-action" onClick={changeProduct}>Trocar produto</button></div>
+    <label>Oferta<select ref={offerSelectRef} required value={offerId} onChange={e=>chooseOffer(e.target.value)}><option value="">Escolher oferta</option>{product.offers.map(o=><option key={o.id} value={o.id}>{o.name} · {money(o.price_cents)} {o.active===false?'(inativa)':''}</option>)}</select></label>{offer&&<small>Código da oferta: {offer.guru_offer_id||offer.id}</small>}</>:<>
+    <label htmlFor="manual-product-search">Buscar por nome ou código</label><div className={styles.search}><input ref={productSearchRef} id="manual-product-search" type="search" placeholder="Nome, código do produto ou oferta" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();searchProducts()}}}/><button type="button" className={styles.searchButton} onClick={searchProducts}><CentralIcon name="search" size={17}/> Buscar</button></div>
+    <div className={styles.results} aria-label="Resultados de produtos">{loading?<p>Carregando catálogo…</p>:filtered.length===0?<p>Nenhum produto encontrado.</p>:filtered.map(p=><button type="button" key={p.id} className={styles.result} onClick={()=>chooseProduct(p)}><strong>{p.name}</strong><small>Código: {p.code??'Não cadastrado'} {p.active===false?'· Inativo':''}</small></button>)}</div></>}</section>
     <section className="central-chart-panel"><h2>Classificação e etiquetas</h2><div className={styles.grid}><label>Tipo de venda<select value={type} onChange={e=>{setType(e.target.value);setTagHint('')}}>{SALE_TYPES.map(([key,label])=><option value={key} key={key}>{label}</option>)}</select></label>
     <label>Origem informada (opcional)<input value={originHint} onChange={e=>setOriginHint(e.target.value)} placeholder="Somente se conhecida"/></label>
     <label>Etiqueta sugerida no Papo Reto (opcional)<select value={tagHint} onChange={e=>setTagHint(e.target.value)} disabled={!tagCatalog}><option value="">Seleção automática no Papo Reto</option>{allowedTags.map(tag=><option key={tag} value={tag}>{tag}</option>)}</select>{tagError&&<small>{tagError}</small>}</label></div>
