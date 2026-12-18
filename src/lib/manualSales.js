@@ -48,3 +48,14 @@ export function validateManualSale(body) {
     payment_date:day, external_amount_cents:amount, external_account:account, external_reference:reference,
     checkout_order_id:orderId, origin_hint:clean(body.origin_hint,128)||null, crm_tag_hint:clean(body.crm_tag_hint,128)||null, notes:clean(body.notes,2000)||null}
 }
+
+export function validateManualDateCorrection(body,now=new Date()) {
+  if(!body||!validId(body.id)||!validId(body.correction_id)||!Number.isSafeInteger(body.expected_revision)||body.expected_revision<0||body.expected_revision>=2147483647)throw Error('Registro ou revisão inválida.')
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now)
+  const validDay=day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day&&day<=today
+  if(!validDay(body.sale_date)||!validDay(body.payment_date))throw Error('Informe datas válidas, sem datas futuras.')
+  if(body.sale_date>body.payment_date)throw Error('A data da venda não pode ser posterior ao recebimento.')
+  const reason=typeof body.reason==='string'?body.reason.trim():''
+  if(reason.length<5||reason.length>500)throw Error('Informe o motivo da correção (5 a 500 caracteres).')
+  return {p_draft:body.id,p_correction:body.correction_id,p_expected_revision:body.expected_revision,p_sale_date:body.sale_date,p_payment_date:body.payment_date,p_reason:reason}
+}
