@@ -36,7 +36,7 @@ export async function GET(request) {
       return json({customers:rows})
     }
     const [products,offers]=await Promise.all([
-      allRows(()=>db.from('products').select('id,name,code,slug,marketplace_id,botconversa_tag,active').order('name').order('id'),10000),
+      allRows(()=>db.from('products').select('id,name,code,slug,marketplace_id,active').order('name').order('id'),10000),
       allRows(()=>db.from('offers').select('id,name,slug,product_id,price_cents,guru_offer_id,active').order('name').order('id'),10000)
     ])
     const byProduct=new Map()
@@ -55,7 +55,7 @@ export async function POST(request) {
     const existing=await checked(db.from('checkout_manual_sale_drafts').select('id,state,request_fingerprint').eq('request_id',row.request_id).maybeSingle())
     if(existing)return existing.request_fingerprint===fingerprint?json({id:existing.id,state:existing.state,duplicate:true}):json({error:'A tentativa anterior já salvou dados diferentes. Confira o registro antes de repetir.'},409)
     const [product,offer,customer]=await Promise.all([
-      checked(db.from('products').select('id,name,code,botconversa_tag').eq('id',row.product_id).maybeSingle()),
+      checked(db.from('products').select('id,name,code').eq('id',row.product_id).maybeSingle()),
       checked(db.from('offers').select('id,name,product_id').eq('id',row.offer_id).maybeSingle()),
       row.customer_id?checked(db.from('customers').select('id,name,email,phone').eq('id',row.customer_id).maybeSingle()):null
     ])
@@ -69,7 +69,7 @@ export async function POST(request) {
       subtotal=order.subtotal_cents;total=order.total_cents
     }
     const insert={...row,request_fingerprint:fingerprint,created_by:user.id,product_name:product.name,product_code:product.code==null?null:String(product.code),offer_name:offer.name,
-      product_tag:row.product_tag||product.botconversa_tag||null,checkout_subtotal_cents:subtotal,checkout_total_cents:total}
+      checkout_subtotal_cents:subtotal,checkout_total_cents:total}
     const result=await db.from('checkout_manual_sale_drafts').insert(insert).select('id,state').single()
     if(result.error?.code==='23505') {
       const retry=await checked(db.from('checkout_manual_sale_drafts').select('id,state,request_fingerprint').eq('request_id',row.request_id).maybeSingle())

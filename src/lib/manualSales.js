@@ -19,10 +19,6 @@ export function parseReais(value) {
   const parsed = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
   return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= 1000000000 ? parsed : null
 }
-export function commercialTag(type, value) {
-  if (type === 'renewal' || type === 'upsell' || type === 'recurring') return 'Funil_Interno'
-  return clean(value, 128) || null
-}
 export function validateManualSale(body) {
   if (!body || typeof body !== 'object') throw new Error('Registro inválido.')
   if (!validId(body.request_id) || !validId(body.product_id) || !validId(body.offer_id)) throw new Error('Selecione o produto e a oferta.')
@@ -47,6 +43,5 @@ export function validateManualSale(body) {
   return {request_id: body.request_id, product_id: body.product_id, offer_id: body.offer_id, sale_type: body.sale_type,
     customer_id: customerId, customer_name:name, customer_email:email, customer_phone:phone,
     payment_date:day, external_amount_cents:amount, external_account:account, external_reference:clean(body.external_reference, 160)||null,
-    checkout_order_id:orderId, original_tag:clean(body.original_tag,128)||null, commercial_tag:commercialTag(body.sale_type,body.commercial_tag),
-    product_tag:clean(body.product_tag,128)||null, notes:clean(body.notes,2000)||null}
+    checkout_order_id:orderId, origin_hint:clean(body.origin_hint,128)||null, crm_tag_hint:clean(body.crm_tag_hint,128)||null, notes:clean(body.notes,2000)||null}
 }
