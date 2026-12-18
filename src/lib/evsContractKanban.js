@@ -242,9 +242,6 @@ export async function reconcileEvsAutentique(db, deps = {}) {
     return rows?.length ? contract : null
   }))
   const due = claimed.filter(Boolean)
-  if (!due.length) {
-    try { await auditManualSignature(db, deps) } catch { console.warn('autentique_audit_unavailable') }
-  }
   let documents = new Map()
   let signatureCheckFailed = false
   const pendingIds = due.filter(contract => contract.status === 'pending').map(contract => contract.fields._autentique_delivery.document_id)
@@ -288,6 +285,8 @@ export async function reconcileEvsAutentique(db, deps = {}) {
     }
     return contract.status === 'signed' ? 'signed' : 'pending'
   }))
+  // Uma fila sempre ocupada não pode impedir a conferência das baixas manuais.
+  try { await auditManualSignature(db, deps) } catch { console.warn('autentique_audit_unavailable') }
   if (results.some(r => r.status === 'rejected')) console.warn('autentique_sync_processing_error')
   return {
     checked: due.length,
