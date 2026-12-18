@@ -1,0 +1,11 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {matchesProduct,parseReais,commercialTag,validateManualSale} from '../src/lib/manualSales.js'
+const id='00000000-0000-4000-8000-000000000001'
+const record={request_id:id,product_id:id,offer_id:id,customer_id:id,sale_type:'renewal',payment_date:'2026-12-14',external_amount:'1000,00',account:'Nubank',original_tag:'Isca_gratis_ebook_evs',checkout_order_id:id}
+test('busca por nome, código, código da oferta e acentos',()=>{const p={name:'Implementação EVS',code:1708106221,offers:[{name:'Oferta 3M',guru_offer_id:'171819'}]};for(const q of ['implementacao','1708106221','171819','3m'])assert.equal(matchesProduct(p,q),true);assert.equal(matchesProduct(p,'xyz'),false)})
+test('centavos exatos e valores inválidos',()=>{assert.equal(parseReais('1000,45'),100045);assert.equal(parseReais('600'),60000);for(const v of ['0','-1','12.345','abc',''])assert.equal(parseReais(v),null)})
+test('renovação mantém a origem e recebe Funil_Interno',()=>{const parsed=validateManualSale(record);assert.equal(parsed.original_tag,record.original_tag);assert.equal(parsed.commercial_tag,'Funil_Interno');assert.equal(parsed.external_amount_cents,100000);assert.equal(parsed.checkout_order_id,id)})
+test('novas vendas não recebem etiqueta interna automaticamente',()=>assert.equal(commercialTag('new',''),null))
+test('não vincula checkout de cliente não selecionada',()=>assert.throws(()=>validateManualSale({...record,customer_id:null,name:'Cliente',email:'test@example.com',phone:'84999990000'}),/pedido/))
+test('rejeita data e valor inválidos',()=>{assert.throws(()=>validateManualSale({...record,payment_date:'2026-02-30'}),/data/);assert.throws(()=>validateManualSale({...record,external_amount:'-600'}),/valor/)})

@@ -1,0 +1,52 @@
+export const SALE_TYPES = [
+  ['new','Nova venda'], ['renewal','Renovação'], ['upsell','Upsell'], ['recurring','Recorrência'],
+]
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const clean = (value, max = 160) => typeof value === 'string' ? value.trim().slice(0, max) : ''
+export const validId = value => typeof value === 'string' && uuid.test(value)
+export function searchable(value) {
+  return String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim()
+}
+export function matchesProduct(product, query) {
+  const term = searchable(query)
+  return !term || [product.name, product.code, product.slug, product.marketplace_id,
+    ...(product.offers || []).flatMap(o => [o.name, o.id, o.slug, o.guru_offer_id])]
+    .some(value => searchable(value).includes(term))
+}
+export function parseReais(value) {
+  if (typeof value !== 'string' || !/^\d{1,8}([,.]\d{1,2})?$/.test(value.trim())) return null
+  const [whole, fraction = ''] = value.trim().split(/[,.]/)
+  const parsed = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
+  return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= 1000000000 ? parsed : null
+}
+export function commercialTag(type, value) {
+  if (type === 'renewal' || type === 'upsell' || type === 'recurring') return 'Funil_Interno'
+  return clean(value, 128) || null
+}
+export function validateManualSale(body) {
+  if (!body || typeof body !== 'object') throw new Error('Registro inválido.')
+  if (!validId(body.request_id) || !validId(body.product_id) || !validId(body.offer_id)) throw new Error('Selecione o produto e a oferta.')
+  if (!SALE_TYPES.some(([key]) => key === body.sale_type)) throw new Error('Selecione o tipo de venda.')
+  const amount = parseReais(body.external_amount)
+  if (amount === null) throw new Error('Informe um valor recebido válido.')
+  const day = clean(body.payment_date, 10)
+  const date = new Date(day + 'T12:00:00Z')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(+date) || date.toISOString().slice(0,10) !== day) throw new Error('Informe a data do Pix.')
+  const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+  if (day > today) throw new Error('Não é possível registrar recebimento futuro.')
+  const customerId = body.customer_id || null
+  if (customerId && !validId(customerId)) throw new Error('Cliente inválido.')
+  const name = clean(body.name)
+  const email = clean(body.email, 254).toLowerCase()
+  const phone = clean(body.phone, 32).replace(/\D/g,'')
+  if (!customerId && (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^[0-9]{10,15}$/.test(phone))) throw new Error('Informe nome, e-mail e WhatsApp ou escolha uma cliente do cadastro.')
+  const account = clean(body.account, 80)
+  if (!account) throw new Error('Informe a conta que recebeu.')
+  const orderId = body.checkout_order_id || null
+  if (orderId && (!customerId || !validId(orderId))) throw new Error('Selecione a cliente e um pedido aprovado para vincular.')
+  return {request_id: body.request_id, product_id: body.product_id, offer_id: body.offer_id, sale_type: body.sale_type,
+    customer_id: customerId, customer_name:name, customer_email:email, customer_phone:phone,
+    payment_date:day, external_amount_cents:amount, external_account:account, external_reference:clean(body.external_reference, 160)||null,
+    checkout_order_id:orderId, original_tag:clean(body.original_tag,128)||null, commercial_tag:commercialTag(body.sale_type,body.commercial_tag),
+    product_tag:clean(body.product_tag,128)||null, notes:clean(body.notes,2000)||null}
+}
