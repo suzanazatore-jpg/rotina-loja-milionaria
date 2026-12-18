@@ -9,13 +9,14 @@ async function garantirPerfil(supabase, usuario) {
   const dados = {
     id: usuario.id,
     name: perfil?.nome || usuario.email?.split('@')[0] || 'Aluna',
-    email: perfil?.email || usuario.email,
+    email: usuario.email,
     phone: perfil?.whatsapp || null,
     role: 'student',
     status: 'active',
     updated_at: new Date().toISOString(),
   }
-  const { error } = await supabase.from('profiles').upsert(dados, { onConflict: 'id' })
+  // Abrir um chamado não altera o estado de acesso de um perfil existente.
+  const { error } = await supabase.from('profiles').upsert(dados, { onConflict: 'id', ignoreDuplicates: true })
   if (error) throw error
   return dados
 }
