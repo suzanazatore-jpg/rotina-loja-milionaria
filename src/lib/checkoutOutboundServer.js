@@ -61,6 +61,7 @@ export async function processOutboundWebhooks(db, { sender = sendWebhook, env = 
   for (const row of result.data || []) {
     const hook = await db.from('outbound_webhooks').select('url,secret,active,payload_format,product_ids').eq('id', row.webhook_id).maybeSingle()
     if (hook.error || !hook.data?.active || (financeOrderId && hook.data.url !== financeDestination)) continue
+    if (row.payload?.event === 'sale.manual_dates_corrected' && (hook.data.url !== 'https://swrxcjgowjakfsypolfv.supabase.co/functions/v1/commercial-router' || hook.data.payload_format !== 'native' || hook.data.product_ids !== null)) continue
     if (isInternalAccessWebhook(hook.data.url)) continue
     // Nunca entrega um evento de teste a um destino real, nem um evento antigo de origem desconhecida.
     const mode = row.payload?.environment
