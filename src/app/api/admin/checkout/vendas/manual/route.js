@@ -36,6 +36,17 @@ export async function GET(request) {
       const catalog=JSON.parse(response.body)
       return json({tags:catalog.tags||[],internal:catalog.internal||null})
     }
+    if(query.get('history')==='1'){
+      const rawPage=Number(query.get('page')||1)
+      const page=Number.isSafeInteger(rawPage)&&rawPage>0&&rawPage<=10000?rawPage:1
+      const limit=25
+      const term=(query.get('name')||'').trim().replace(/[^\p{L}\p{N} .'’-]/gu,'').slice(0,80)
+      let records=db.from('checkout_manual_sale_drafts').select(draftFields+',created_at,checkout_order_id,notes',{count:'exact'}).eq('created_by',auth.user.id)
+      if(term)records=records.ilike('customer_name','%'+term+'%')
+      const {data,error,count}=await records.order('payment_date',{ascending:false}).order('created_at',{ascending:false}).order('id').range((page-1)*limit,page*limit-1)
+      if(error)throw error
+      return json({sales:data||[],count:count||0,limit,page})
+    }
     if(query.get('pending')==='1'){
       const drafts=await checked(db.from('checkout_manual_sale_drafts').select(draftFields).eq('created_by',auth.user.id).eq('state','draft').order('created_at',{ascending:false}).limit(100))
       return json({drafts})
@@ -66,7 +77,7 @@ export async function GET(request) {
     const byProduct=new Map()
     for(const offer of offers){const list=byProduct.get(offer.product_id)||[];list.push(offer);byProduct.set(offer.product_id,list)}
     return json({products:products.map(p=>({...p,offers:byProduct.get(p.id)||[]}))})
-  }catch(error){console.error('manual sales read',error?.code||'error');return json({error:'Não foi possível consultar o catálogo.'},503)}
+  }catch(error){console.error('manual sales read',error?.code||'error');return json({error:'Não foi possível consultar os registros.'},503)}
 }
 export async function POST(request) {
   try {

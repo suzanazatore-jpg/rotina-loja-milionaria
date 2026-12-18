@@ -24,3 +24,5 @@
 .selectedInfo small{font-size:12px;opacity:.8}
 .selectedLabel{font-size:12px;font-weight:700}
 @media(max-width:480px){.selectedProduct{align-items:flex-start;flex-direction:column}.searchButton{padding:9px}}
+
+.historyDetails{min-width:190px;max-width:300px;white-space:normal;overflow-wrap:anywhere;font-size:12px;margin:8px 0}.historyDetails dt{font-weight:600;margin-top:7px}.historyDetails dd{margin:2px 0;opacity:.85}
