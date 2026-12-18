@@ -180,6 +180,7 @@ export default function Painel() {
   const [aulaAberta, setAulaAberta] = useState(0)
   const [menuMobile, setMenuMobile] = useState(false)
   const [mobilePreview, setMobilePreview] = useState(false)
+  const [agentDraft, setAgentDraft] = useState('')
   const [mobileDrawer, setMobileDrawer] = useState(null)
   const { preferencia: temaMobile, tema: temaResolvido, alterarTema: alterarTemaMobile } = usePanelTheme()
   const [bannerAtual, setBannerAtual] = useState(0)
@@ -587,7 +588,7 @@ export default function Painel() {
     )
   }
 
-  function irPara(id) {
+  function irPara(id, draft) {
     setMobileDrawer(null)
     if (id === 'trafego') { if (trafegoLiberado) router.push('/trafego'); setMenuMobile(false); return }
     if ((id === 'rotina' && !rotinaLiberada) || (id === 'campanhas' && !campanhasLiberadas) || (id === 'calendario' && !calendarioLiberado)) { setSecao('conteudos'); setMenuMobile(false); return }
@@ -597,19 +598,19 @@ export default function Painel() {
     if (id === 'mentoria') { router.push('/mentoria'); return }
     if (id === 'cursos') setOrigemCursos(secao === 'inicio' ? 'inicio' : 'conteudos')
     if (id === 'assistente' || id === 'agente-suporte') { setSecao('ajuda'); setMenuMobile(false); return }
-    if ((id === 'agente-vendas' || id === 'agente-conteudo') && assistenteLiberado) { setMobileDrawer(id); return }
-    if (['vendas', 'lancar-venda', 'configurar-meta'].includes(id) && !metasLiberadas) { setSecao('metas-bloqueadas'); setMenuMobile(false); return }
+    if ((id === 'agente-vendas' || id === 'agente-conteudo') && assistenteLiberado) { setAgentDraft(draft || ''); setMobileDrawer(id); return }
+    if (['vendas', 'lancar-venda', 'configurar-meta', 'equipe-vendas'].includes(id) && !metasLiberadas) { setSecao('metas-bloqueadas'); setMenuMobile(false); return }
     if (id === 'precificacao' && !precificacaoLiberada) { setSecao('precificacao-bloqueada'); setMenuMobile(false); return }
-    if (id === 'lancar-venda' || id === 'configurar-meta') { setVendasAbaInicial(id === 'lancar-venda' ? 'lancar' : 'meta'); setSecao('vendas'); setMenuMobile(false); return }
+    if (['lancar-venda', 'configurar-meta', 'equipe-vendas'].includes(id)) { setVendasAbaInicial(id === 'lancar-venda' ? 'lancar' : id === 'equipe-vendas' ? 'equipe' : 'meta'); setSecao('vendas'); setMenuMobile(false); return }
     if (id === 'vendas') setVendasAbaInicial('painel')
     setSecao(id)
     setMenuMobile(false)
   }
 
-  function abrirNoMobile(id) {
+  function abrirNoMobile(id, draft) {
     if (['menu', 'aparencia', 'acessos'].includes(id)) { setMobileDrawer(id); return }
     if (id === 'escritorio' && isAdmin) { setMobileDrawer(null); router.push('/admin'); return }
-    irPara(id)
+    irPara(id, draft)
   }
 
   const tituloSecao = [...menu, ...menuMobileDrawer].find(m => m.id === secao)?.label || (secao === 'bonus' ? 'Bônus' : secao === 'dados' ? 'Meus Dados' : secao === 'precificacao' ? 'Precificação e Lucro' : '')
@@ -999,6 +1000,7 @@ export default function Painel() {
       {/* ═══════ BOTTOM NAV (mobile) — visível desde a primeira tela ═══════ */}
       {mobileDrawer && <MobilePanelDrawer
           view={mobileDrawer}
+          agentDraft={agentDraft}
           accentColors={mobilePreview ? undefined : { '--mobile-surface': cores.card, '--mobile-tint': cores.card2, '--mobile-paper': cores.tx, '--mobile-muted': cores.tx2, '--mobile-line': cores.borda, '--mobile-accent': ouro }}
           onClose={() => setMobileDrawer(null)}
           onSelect={abrirNoMobile}

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { STORE_AGENT_WORK } from '@/lib/storeAgentWork'
 import VirtualAssistant from '@/app/painel/VirtualAssistant'
 import styles from './AgentChat.module.css'
 
@@ -10,7 +11,7 @@ import styles from './AgentChat.module.css'
 export const AGENTES = {
   vendas: {
     label: 'Agente de vendas',
-    welcome: 'Me conta onde a venda travou. A cliente ficou de pensar, achou caro ou parou de responder? A gente vê o que dizer pra ela.',
+    welcome: 'Vai fazer uma campanha ou tem cliente esperando resposta? Me conta o que aconteceu na loja que a gente prepara o próximo passo.',
     placeholder: 'Ex.: a cliente sumiu depois de perguntar o preço, o que eu mando?',
     suggestions: ['Como retomo uma conversa que esfriou?', 'O que eu falo quando a cliente acha caro?', 'Escreva uma mensagem de pós-venda'],
   },
@@ -24,7 +25,7 @@ export const AGENTES = {
     label: 'Ajuda com o aplicativo',
     welcome: 'Me diz o que você quer fazer na Rotina. Eu te mostro onde tocar.',
     placeholder: 'Ex.: como eu lanço as vendas do dia?',
-    suggestions: ['Como lanço as vendas do dia?', 'Onde vejo as aulas ao vivo?', 'Como instalo o app no celular?'],
+    suggestions: ['Como lanço as vendas do dia?', 'Onde vejo as aulas ao vivo?', 'Onde encontro meus cursos?', 'Como instalo o app no celular?'],
   },
   geral: {
     label: 'Assistente da Rotina',
@@ -52,7 +53,7 @@ export const agenteCores = {
 export const agenteOuro = 'var(--mobile-accent, #9A7431)'
 export const agenteOuroGrad = '#E7D3A6'
 
-export function AgentChatPanel({ mode = 'vendas', context = '', initialPrompt = '', onNavigate, onOpenSupport }) {
+export function AgentChatPanel({ mode = 'vendas', context = '', initialPrompt = '', initialText = '', onNavigate, onOpenSupport }) {
   const agente = AGENTES[mode] || AGENTES.vendas
   return (
     <VirtualAssistant
@@ -60,9 +61,11 @@ export function AgentChatPanel({ mode = 'vendas', context = '', initialPrompt = 
       mode={mode}
       context={context}
       initialPrompt={initialPrompt}
+      initialText={initialText}
       loadHistory={false}
       welcome={agente.welcome}
       suggestions={initialPrompt ? [] : agente.suggestions}
+      brief={initialPrompt ? undefined : STORE_AGENT_WORK[mode]?.brief}
       placeholder={agente.placeholder}
       cores={agenteCores}
       ouro={agenteOuro}
@@ -141,7 +144,7 @@ export function AskAgentButton({ mode = 'vendas', label, prompt, context = '', c
       <div className={styles.panel}>
         <header><h2 id={titleId}>{agente.label}</h2><button type="button" aria-label="Fechar" onClick={() => setAberto(false)}>×</button></header>
         <AgentChatPanel mode={mode} context={context} initialPrompt={prompt}
-          onNavigate={onNavigate ? section => { setAberto(false); onNavigate(section) } : undefined}
+          onNavigate={onNavigate ? (section, draft) => { setAberto(false); onNavigate(section, draft) } : undefined}
           onOpenSupport={onOpenSupport ? () => { setAberto(false); onOpenSupport() } : undefined} />
       </div>
     </dialog>}

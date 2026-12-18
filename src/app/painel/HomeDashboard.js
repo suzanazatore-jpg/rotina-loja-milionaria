@@ -149,6 +149,8 @@ export default function HomeDashboard({
     calendar: acaoDestaque,
     campaign,
     hasCourses: cursosLiberados,
+    hasMentorship: mentoriaLiberada,
+    hasTraffic: trafegoLiberado,
   })
 
   async function concluirTarefa(taskId) {
