@@ -56,18 +56,27 @@ test('invalid resource paths and gateway failures never mark payment',async()=>{
  assert.notEqual(db.tables.orders[0].status,'paid')
 })
 test('webhook HTTP failure remains unprocessed; retry completes and duplicate never fulfills again',async()=>{
- const originalSecret=process.env.PAGARME_WEBHOOK_SECRET;process.env.PAGARME_WEBHOOK_SECRET='test-secret'
- const state={stored:null,fail:true,grants:0,conversions:0,queries:0}
+ const state = {
+  stored: null, fail: true, grants: 0, conversions: 0, queries: 0,
+  paidNotices: [], pushRuns: 0, financeOrders: [], afterResponse: [],
+ }
  const db={from(){state.queries++;let change,onlyPending=false
   const q={upsert(value){state.stored ||= {...value,processed_at:null};return q},select(){return q},eq(){return q},single(){return q},is(){onlyPending=true;return q},update(value){change=value;return q},then(resolve,reject){return Promise.resolve().then(()=>{
    if(change&&(!onlyPending||!state.stored.processed_at))Object.assign(state.stored,change)
    return {data:state.stored,error:null}
   }).then(resolve,reject)}};return q
  }}
- globalThis.__checkoutWebhook={db,state}
  let route=readFileSync(new URL('../src/app/api/webhook-pagarme/route.js',import.meta.url),'utf8')
  route=route.replace("import { reverseOrderAccess } from '@/lib/checkoutAccessServer'",'const reverseOrderAccess = async () => ({})')
  route=route.replace("import { NextResponse } from 'next/server'",'const NextResponse = Response')
+ route=route.replace("import { after } from 'next/server'", 'const after = callback => { globalThis.__checkoutWebhook.state.afterResponse.push(callback) }')
+ route=route.replace("import { notifyPaidOrder, processCommercePush } from '@/lib/commerceNotificationsServer'", `
+  const notifyPaidOrder = async (_db, id) => { globalThis.__checkoutWebhook.state.paidNotices.push(id) }
+  const processCommercePush = async () => { globalThis.__checkoutWebhook.state.pushRuns++ }`)
+ route=route.replace("import { processOutboundWebhooks } from '@/lib/checkoutOutboundServer'", `
+  const processOutboundWebhooks = async (_db, { financeOrderId }) => {
+   globalThis.__checkoutWebhook.state.financeOrders.push(financeOrderId)
+  }`)
  route=route.replace("import { checkoutAdminClient } from '@/lib/checkoutAdminServer'",'const checkoutAdminClient = () => globalThis.__checkoutWebhook.db')
  route=route.replace("import { reconcileSubscriptionCharge } from '@/lib/checkoutPaymentsServer'",'const reconcileSubscriptionCharge = () => {}')
  route=route.replace("import { fulfillPaidOrder } from '@/lib/checkoutFulfillmentServer'",'const fulfillPaidOrder = async () => { globalThis.__checkoutWebhook.state.grants++; if(globalThis.__checkoutWebhook.state.accessFail) throw new Error("access unavailable") }')
@@ -76,18 +85,28 @@ test('webhook HTTP failure remains unprocessed; retry completes and duplicate ne
  const {POST}=await import(`data:text/javascript;base64,${Buffer.from(route).toString('base64')}`)
  const body=JSON.stringify({id:'hook_test',type:'order.paid',data:{id:'or_test'}})
  const req=(value=body,authorization='Bearer test-secret')=>new Request('https://example.com/api/webhook-pagarme',{method:'POST',headers:{authorization},body:value})
+ const originalSecret = process.env.PAGARME_WEBHOOK_SECRET
  try{
+  process.env.PAGARME_WEBHOOK_SECRET = 'test-secret'
+  globalThis.__checkoutWebhook = { db, state }
   assert.equal((await POST(req(body,'Bearer wrong'))).status,401);assert.equal(state.queries,0)
   assert.equal((await POST(req('not json'))).status,400)
   assert.equal((await POST(req('null'))).status,400)
   assert.equal((await POST(req('x'.repeat(262145)))).status,413)
   assert.equal((await POST(req())).status,503);assert.equal(state.stored.processed_at,null);assert.equal(state.stored.error,'reconciliation_pending');assert.equal(state.grants,0)
+  assert.equal(state.afterResponse.length, 0)
   state.fail=false;state.accessFail=true
   assert.equal((await POST(req())).status,503);assert.equal(state.conversions,1);assert.equal(state.stored.processed_at,null)
   state.accessFail=false
   assert.equal((await POST(req())).status,200);assert.ok(state.stored.processed_at);assert.equal(state.stored.error,null);assert.equal(state.grants,2);assert.equal(state.conversions,2)
   assert.equal((await POST(req())).status,200);assert.equal(state.grants,2)
   assert.equal((await POST(req(body.replace('or_test','or_other')))).status,503);assert.equal(state.grants,2)
+  assert.deepEqual(state.paidNotices, ['order', 'order'])
+  assert.equal(state.pushRuns, 0)
+  assert.deepEqual(state.financeOrders, [])
+  for (const afterResponse of state.afterResponse) await afterResponse()
+  assert.equal(state.pushRuns, 2)
+  assert.deepEqual(state.financeOrders, ['order', 'order'])
  }finally{delete globalThis.__checkoutWebhook;if(originalSecret===undefined)delete process.env.PAGARME_WEBHOOK_SECRET;else process.env.PAGARME_WEBHOOK_SECRET=originalSecret}
 })
 test('new chargeback event verifies charge at gateway before changing financial status',async()=>{

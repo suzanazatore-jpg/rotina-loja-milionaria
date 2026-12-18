@@ -20,7 +20,7 @@ test('envia somente ao email autorizado e marca aceite pelo Brevo',async()=>{
  assert.equal(payload.to[0].email,'destinatario@example.com')
  assert.equal(payload.sender.email,'suporte@suzanazatorre.com.br')
  assert.match(payload.textContent,/Venda aprovada/)
- assert.match(payload.textContent,/R\$ 27,00/)
+ assert.match(payload.textContent, /^Valor: R\$[ \u00a0\u202f]27,00$/m)
  assert.doesNotMatch(payload.textContent,/fake-test-key/)
 })
 test('não envia a canais WhatsApp ou sem credencial',async()=>{
