@@ -3,7 +3,7 @@ import {checkoutAdminClient, ADMIN_EMAIL} from '@/lib/checkoutAdminServer'
 import {after} from 'next/server'
 import {sendWebhook,processOutboundWebhooks} from '@/lib/checkoutOutboundServer'
 import {allRows} from '@/lib/centralRecords'
-import {validId,validateManualSale} from '@/lib/manualSales'
+import {validId,validateManualSale,validateManualDateCorrection} from '@/lib/manualSales'
 export const dynamic = 'force-dynamic'
 const routerUrl='https://swrxcjgowjakfsypolfv.supabase.co/functions/v1/commercial-router'
 const draftFields='id,state,customer_name,product_name,product_code,offer_name,sale_type,external_amount_cents,checkout_subtotal_cents,external_reference,payment_date,external_account'
@@ -41,11 +41,30 @@ export async function GET(request) {
       const page=Number.isSafeInteger(rawPage)&&rawPage>0&&rawPage<=10000?rawPage:1
       const limit=25
       const term=(query.get('name')||'').trim().replace(/[^\p{L}\p{N} .'’-]/gu,'').slice(0,80)
-      let records=db.from('checkout_manual_sale_drafts').select(draftFields+',created_at,checkout_order_id,notes',{count:'exact'}).eq('created_by',auth.user.id)
+      let records=db.from('checkout_manual_sale_drafts').select(draftFields+',created_at,checkout_order_id,notes,sale_date,date_revision,last_date_correction_id',{count:'exact'}).eq('created_by',auth.user.id)
       if(term)records=records.ilike('customer_name','%'+term+'%')
       const {data,error,count}=await records.order('payment_date',{ascending:false}).order('created_at',{ascending:false}).order('id').range((page-1)*limit,page*limit-1)
       if(error)throw error
-      return json({sales:data||[],count:count||0,limit,page})
+      const rows=data||[]
+      const ids=rows.filter(s=>s.state==='reviewed'||s.state==='routed').map(s=>s.last_date_correction_id||s.id)
+      const deliveries=ids.length?await checked(db.from('webhook_deliveries').select('id,status,event_type').in('id',ids)):[]
+      const byId=new Map(deliveries.map(d=>[d.id,d]))
+      const sales=rows.map(s=>{
+        const delivery=byId.get(s.last_date_correction_id||s.id)
+        const matches=delivery?.event_type===(s.last_date_correction_id?'sale.manual_dates_corrected':'sale.manual_confirmed')
+        const sync_status=matches?delivery.status:null
+        return {...s,sale_date:s.sale_date||s.payment_date,sync_status,
+          can_edit_dates:['reviewed','routed'].includes(s.state)&&!s.checkout_order_id&&sync_status==='delivered'}
+      })
+      return json({sales,count:count||0,limit,page})
+    }
+    const correctionsId=query.get('corrections')
+    if(correctionsId!==null){
+      if(!validId(correctionsId))return json({error:'Registro inválido.'},400)
+      const owner=await checked(db.from('checkout_manual_sale_drafts').select('id').eq('id',correctionsId).eq('created_by',auth.user.id).maybeSingle())
+      if(!owner)return json({error:'Registro não encontrado.'},404)
+      const corrections=await checked(db.from('checkout_manual_date_corrections').select('id,revision,previous_sale_date,previous_payment_date,sale_date,payment_date,reason,created_at').eq('draft_id',owner.id).eq('admin_id',auth.user.id).order('revision',{ascending:false}).limit(100))
+      return json({corrections})
     }
     if(query.get('pending')==='1'){
       const drafts=await checked(db.from('checkout_manual_sale_drafts').select(draftFields).eq('created_by',auth.user.id).eq('state','draft').order('created_at',{ascending:false}).limit(100))
@@ -86,6 +105,24 @@ export async function POST(request) {
     const {db,user}=auth
     let body,row
     try{body=await request.json()}catch{return json({error:'Registro inválido.'},400)}
+    if(body?.action==='correct_dates'||body?.action==='retry_date_correction'){
+      if(!production())return json({error:'Correções comerciais desabilitadas neste ambiente.'},503)
+      let params,rpc
+      if(body.action==='correct_dates'){
+        try{params=validateManualDateCorrection(body)}catch(error){return json({error:error.message},400)}
+        rpc='checkout_correct_manual_sale_dates'
+      }else{
+        if(!validId(body.id))return json({error:'Registro inválido.'},400)
+        params={p_draft:body.id};rpc='checkout_retry_manual_date_correction'
+      }
+      const result=await db.rpc(rpc,{...params,p_admin:user.id})
+      if(result.error){
+        const errors={no_changes:'Nenhuma data foi alterada.',revision_conflict:'O registro foi atualizado. Atualize o histórico antes de tentar novamente.',correction_pending:'A correção anterior ainda não foi sincronizada.',original_not_delivered:'A venda original ainda não foi confirmada no Papo Reto.',standalone_confirmed_required:'A edição é exclusiva de Pix avulso confirmado.',correction_not_failed:'A correção não está em situação de reenvio.'}
+        return json({error:errors[result.error.message]||'Não foi possível corrigir. Atualize e confira a situação do registro.'},409)
+      }
+      after(async()=>{try{await processOutboundWebhooks(db,{deliveryIds:[result.data.delivery_id]})}catch{console.error('manual date correction: fila pendente')}})
+      return json(result.data)
+    }
     if(body?.action==='confirm'){
       if(!production())return json({error:'Envio comercial desabilitado neste ambiente.'},503)
       if(!validId(body.id)||body.confirm_receipt!==true)return json({error:'Confirme o comprovante do Pix.'},400)
