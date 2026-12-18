@@ -43,7 +43,7 @@ export async function readAutentiqueDocuments(documentIds, { env = process.env, 
   const ids = Array.from(new Set(documentIds.filter(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{6,120}$/.test(id))))
   if (!ids.length || !autentiqueReady(env)) return new Map()
   const query = 'query ConferirAssinaturas { ' + ids.map((id, i) =>
-    'doc' + i + ': document(id: ' + JSON.stringify(id) + ') { id name sandbox signatures { signed { created_at } rejected { created_at } } }',
+    'doc' + i + ': document(id: ' + JSON.stringify(id) + ') { id name sandbox files { signed } signatures { action { name } signed { created_at } rejected { created_at } } }',
   ).join(' ') + ' }'
   const response = await fetcher(AUTENTIQUE_ENDPOINT, {
     method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12_000),
@@ -57,8 +57,22 @@ export async function readAutentiqueDocuments(documentIds, { env = process.env, 
   ids.forEach((id, i) => {
     const doc = payload.data['doc' + i]
     if (doc?.id !== id || doc.sandbox !== false || !Array.isArray(doc.signatures) || !doc.signatures.length) return
-    const dates = doc.signatures.map(s => s?.rejected ? NaN : Date.parse(s?.signed?.created_at))
-    documents.set(id, { name: doc.name, signedAt: dates.every(Number.isFinite) ? new Date(Math.max(...dates)).toISOString() : null })
+    // Uma resposta GraphQL parcial não comprova a conclusão deste documento.
+    if (payload.errors?.some(error => !error?.path?.length || error.path[0] === 'doc' + i)) return
+    const rows = doc.signatures
+    if (rows.some(s => !s || s.rejected)) return
+    const dated = rows.filter(s => s.signed != null)
+    const dates = dated.map(s => typeof s.signed.created_at === 'string' ? Date.parse(s.signed.created_at) : NaN)
+    if (dates.some(date => !Number.isFinite(date))) return
+    // O checkout envia duas ações SIGN. Uma linha extra sem ação só é
+    // dispensável com o arquivo final e as duas assinaturas confirmadas.
+    const finalFile = typeof doc.files?.signed === 'string' && Boolean(doc.files.signed.trim())
+    const complete = dates.length >= 2 && (dates.length === rows.length ||
+      (finalFile && dated.filter(s => s.action?.name === 'SIGN').length >= 2 &&
+        rows.every(s => s.signed != null || s.action === null)))
+    const inconsistent = rows.length < 2 || (!complete && (finalFile || dates.length >= 2))
+    documents.set(id, { name: doc.name, signedAt: complete ? new Date(Math.max(...dates)).toISOString() : null,
+      inconsistent, total: rows.length, confirmed: dates.length })
   })
   return documents
 }
