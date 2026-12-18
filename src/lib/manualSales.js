@@ -8,10 +8,11 @@ export function searchable(value) {
   return String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim()
 }
 export function matchesProduct(product, query) {
-  const term = searchable(query)
-  return !term || [product.name, product.code, product.slug, product.marketplace_id,
-    ...(product.offers || []).flatMap(o => [o.name, o.id, o.slug, o.guru_offer_id])]
-    .some(value => searchable(value).includes(term))
+  const terms = searchable(query).split(/\s+/).filter(Boolean)
+  const productFields = [product.name, product.code, product.slug, product.marketplace_id]
+  const matches = fields => terms.every(term => fields.some(value => searchable(value).includes(term)))
+  return matches(productFields) || (product.offers || []).some(o =>
+    matches([...productFields, o.name, o.id, o.slug, o.guru_offer_id]))
 }
 export function parseReais(value) {
   if (typeof value !== 'string' || !/^\d{1,8}([,.]\d{1,2})?$/.test(value.trim())) return null
