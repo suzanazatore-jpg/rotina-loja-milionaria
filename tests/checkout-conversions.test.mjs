@@ -135,6 +135,9 @@ test('cron rejects missing or wrong secret and accepts authenticated disabled ru
   .replace("import { reconcileCommerceNotices } from '@/lib/commerceNotificationsServer'", 'const reconcileCommerceNotices = async () => ({disabled:true})')
   .replace("import { processCheckoutSaleEmails } from '@/lib/checkoutSaleEmailNotifications'", 'const processCheckoutSaleEmails = async () => ({disabled:true})')
   .replace("import { retryWaitingTagAccess } from '@/lib/checkoutAccessPabblyServer'", 'const retryWaitingTagAccess = async () => ({disabled:true})')
+  .replace("import { reconcileEvsAutentique, reconcileEvsContractCards } from '@/lib/evsContractKanban'",
+    'const reconcileEvsAutentique = async () => ({disabled:true}); const reconcileEvsContractCards = async () => ({disabled:true})')
+  .replace("import { syncRotinaAccessForInbox } from '@/lib/rotinaAccessInbox'", 'const syncRotinaAccessForInbox = async () => ({disabled:true})')
  const {GET}=await import(`data:text/javascript;base64,${Buffer.from(routeSource).toString('base64')}`)
  const saved=process.env.CRON_SECRET
  try{
@@ -143,7 +146,13 @@ test('cron rejects missing or wrong secret and accepts authenticated disabled ru
   process.env.CRON_SECRET='test-only-secret'
   assert.equal((await GET(new Request('https://example.com/api/cron/checkout-conversoes',{headers:{authorization:'Bearer wrong'}}))).status,401)
   const result=await GET(new Request('https://example.com/api/cron/checkout-conversoes',{headers:{authorization:'Bearer test-only-secret'}}))
-  assert.equal(result.status,200);const output=await result.json();assert.equal(output.disabled,true);assert.equal(output.contract_tasks.disabled,true)
+  assert.equal(result.status, 200)
+  const output = await result.json()
+  assert.equal(output.disabled, true)
+  assert.equal(output.contract_tasks.disabled, true)
+  assert.equal(output.evs_contract_cards.disabled, true)
+  assert.equal(output.evs_autentique.disabled, true)
+  assert.equal(output.rotina_inbox_access.disabled, true)
  }finally{if(saved===undefined)delete process.env.CRON_SECRET;else process.env.CRON_SECRET=saved}
 })
 test('scheduler stays within 100 jobs and each conversion expression runs once daily',()=>{
