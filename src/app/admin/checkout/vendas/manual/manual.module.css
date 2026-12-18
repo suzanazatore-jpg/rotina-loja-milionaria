@@ -15,3 +15,12 @@
 .notice{font-size:13px;border-left:3px solid #b45309;padding-left:10px;max-width:960px}
 .summary{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;border:1px solid var(--central-border,#cbd5e1);border-radius:8px}
 @media(max-width:620px){.grid{grid-template-columns:1fr}.form section{padding:14px}}
+
+.searchButton{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;padding:9px 12px;min-height:40px;color:inherit;font:inherit;font-weight:600;background:transparent;border:1px solid var(--central-border,#cbd5e1);border-radius:8px;cursor:pointer}
+.searchButton:hover,.result:hover{border-color:#64748b}
+.searchButton:focus-visible,.result:focus-visible{outline:2px solid #047857;outline-offset:2px}
+.selectedProduct{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:2px solid #047857;border-radius:8px;background:rgba(16,185,129,.07)}
+.selectedInfo{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.selectedInfo small{font-size:12px;opacity:.8}
+.selectedLabel{font-size:12px;font-weight:700}
+@media(max-width:480px){.selectedProduct{align-items:flex-start;flex-direction:column}.searchButton{padding:9px}}
