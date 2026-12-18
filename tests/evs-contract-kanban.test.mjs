@@ -237,7 +237,7 @@ test('a confirmação do envio move o card e só a assinatura da Autentique conc
     assert.equal(url, 'https://api.autentique.com.br/v2/graphql')
     assert.match(body.query, /^query ConferirAssinaturas/)
     return Response.json({ data: { doc0: {
-      id: 'evs-document-1', sandbox, signatures: [{ signed: signature, rejected: null }],
+      id: 'evs-document-1', sandbox, signatures: [{ signed: signature, rejected: null }, { signed: { created_at: new Date(checkedAt).toISOString() } }],
     } } })
   }
   const deps = { env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, fetcher, now: checkedAt }
@@ -268,7 +268,7 @@ test('um erro ao mover o contrato assinado é recuperado sem outro envio ou cons
   const now = Date.parse('2026-12-08T22:00:00Z')
   const deps = { env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, now, fetcher: async url =>
     url.endsWith('/advance_evs_contract_card') ? new Response(null, { status: 503 }) : Response.json({ data: { doc0: {
-      id: 'evs-document-1', sandbox: false, signatures: [{ signed: { created_at: new Date(now).toISOString() } }],
+      id: 'evs-document-1', sandbox: false, signatures: [0, 1].map(() => ({ signed: { created_at: new Date(now).toISOString() } })),
     } } }),
   }
   assert.deepEqual(await reconcileEvsAutentique(db, deps), { checked: 1, signed: 0, retry: 1 })
@@ -322,5 +322,40 @@ for (const [offerId, program] of [
     assert.equal(data.contracts[0].status,'draft')
     assert.equal(await syncEvsContractCard(db,id,{env,fetcher}),'already_synced')
     assert.equal(calls.length,1)
+  })
+}
+
+const first = { signed: { created_at: '2026-12-17T15:56:00-03:00' }, action: { name: 'SIGN' } }
+const last = { signed: { created_at: '2026-12-17T16:55:00-03:00' }, action: { name: 'SIGN' } }
+const extra = { signed: null, action: null }
+for (const [label, signatures, final, errors, expected] of [
+  ['duas assinaturas e linha sem ação com arquivo final', [last, extra, first], true, [], true],
+  ['linha sem ação sem arquivo final', [first, last, extra], false, [], false],
+  ['assinatura obrigatória pendente', [first, last, { signed: null, action: { name: 'SIGN' } }], true, [], false],
+  ['ação desconhecida sem confirmação', [first, last, { signed: null }], true, [], false],
+  ['apenas uma assinatura', [first], true, [], false],
+  ['rejeição', [first, { ...last, rejected: {} }], true, [], false],
+  ['data ilegível', [first, { signed: { created_at: 'inválida' } }], true, [], false],
+  ['GraphQL parcial', [first, last], true, [{ path: ['doc0','signatures'] }], false],
+]) {
+  test('Autentique — ' + label, async () => {
+    const { db, data } = fixtures()
+    const contract = acceptedContract(data)
+    contract.autentique_kanban_stage = 1
+    let moves = 0
+    const deps = { env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, fetcher: async url => {
+      if (url.endsWith('/advance_evs_contract_card')) {
+        moves++
+        return Response.json({ state: 'advanced' })
+      }
+      return Response.json({ errors, data: { doc0: { id: 'evs-document-1', sandbox: false,
+        files: { signed: final ? 'https://example.test/final.pdf' : null }, signatures } } })
+    } }
+    const result = await reconcileEvsAutentique(db, deps)
+    assert.equal(result.retry, expected ? 0 : 1)
+    assert.equal(moves, expected ? 1 : 0)
+    assert.equal(contract.status, expected ? 'signed' : 'pending')
+    if (expected) assert.equal(contract.signed_at, '2026-12-17T19:55:00.000Z')
+    else assert.equal(data.contract_events[0].type, 'signature_sync_retry')
   })
 }
