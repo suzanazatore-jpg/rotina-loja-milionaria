@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { advanceEvsContractCard, reconcileEvsAutentique, reopenEvsContract, syncEvsContractCard } from '../src/lib/evsContractKanban.js'
+import { auditManualSignature, advanceEvsContractCard, reconcileEvsAutentique, reopenEvsContract, syncEvsContractCard } from '../src/lib/evsContractKanban.js'
 import { evsContractOfferId } from '../src/lib/contractPlanLinks.js'
 
 const id = 'c1c1c1c1-c1c1-41c1-81c1-c1c1c1c1c1c1'
@@ -359,3 +359,22 @@ for (const [label, signatures, final, errors, expected] of [
     else assert.equal(data.contract_events[0].type, 'signature_sync_retry')
   })
 }
+
+test('conferência da baixa manual compara o minuto uma vez sem mover o cartão', async () => {
+  const { db, data } = fixtures()
+  const contract = acceptedContract(data)
+  Object.assign(contract, { status: 'signed', signed_at: '2026-12-17T19:55:00Z', autentique_kanban_stage: 2 })
+  data.contract_events.push({ contract_id: contractId, type: 'signed',
+    detail: { source: 'manual_verified_autentique_history', document_id: 'evs-document-1' } })
+  let queries = 0
+  const deps = { env: { ...env, AUTENTIQUE_API_TOKEN: 'fixture' }, fetcher: async url => {
+    assert.equal(url,'https://api.autentique.com.br/v2/graphql')
+    queries++
+    return Response.json({data:{doc0:{id:'evs-document-1',sandbox:false,signatures:[extra,first,last],files:{signed:'https://example.test/doc.pdf'}}}})
+  } }
+  await auditManualSignature(db,deps)
+  await auditManualSignature(db,deps)
+  assert.equal(queries,1)
+  assert.equal(data.contract_events[1].detail.matches,true)
+  assert.equal(contract.autentique_kanban_stage,2)
+})
