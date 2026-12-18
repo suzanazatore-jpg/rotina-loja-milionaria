@@ -20,7 +20,7 @@ test('diagnosis reads the profile by @ and falls back to prints', () => {
   assert.match(route, /action === 'pular'/)
 })
 
-test('panel opens the diagnosis on first access unless skipped or done', () => {
+test('panel opens directly while the diagnosis entry flow is pending', () => {
   const painel = readFileSync(new URL('src/app/painel/page.js', root), 'utf8')
-  assert.match(painel, /diagnostico\.status === 'pendente'\) \{ router\.replace\('\/diagnostico'\)/)
+  assert.doesNotMatch(painel, /fetch\(['"]\/api\/diagnostico|(?:push|replace)\(['"]\/diagnostico/)
 })

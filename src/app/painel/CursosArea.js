@@ -1,12 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { activeCourseEnrollments, isRegularCourse } from '@/lib/courseAccess'
 
 export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = null, onBack = null, editorial = false }) {
-  const router = useRouter()
   const [cursos, setCursos] = useState([])
   const [carrosseis, setCarrosseis] = useState([])
   const [progresso, setProgresso] = useState({})
@@ -112,8 +111,10 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
             <div className="rotina-panel-course-list" style={{ display: 'flex', gap: '16px', overflowX: 'auto', padding: '2px 2px 10px', scrollSnapType: 'x proximity' }}>
           {secao.courses.map(curso => {
             const p = progresso[curso.id] || { total: 0, feitas: 0, percentual: 0 }
+            const href = curso.protocol_enabled ? `/protocolo/${curso.slug}` : `/curso/${curso.slug}`
+            const action = curso.protocol_enabled ? 'Abrir protocolo' : p.feitas === 0 && p.total > 0 ? 'Começar curso' : p.feitas < p.total ? 'Continuar de onde parei' : 'Ver aulas'
             return (
-              <article key={curso.id} onPointerEnter={() => router.prefetch(curso.protocol_enabled ? `/protocolo/${curso.slug}` : `/curso/${curso.slug}`)} onFocus={() => router.prefetch(curso.protocol_enabled ? `/protocolo/${curso.slug}` : `/curso/${curso.slug}`)} onClick={() => router.push(curso.protocol_enabled ? `/protocolo/${curso.slug}` : `/curso/${curso.slug}`)} style={{ width: '220px', flex: '0 0 220px', scrollSnapAlign: 'start', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', overflow: 'hidden', cursor: 'pointer' }}>
+              <Link key={curso.id} href={href} style={{ width: '220px', flex: '0 0 220px', scrollSnapAlign: 'start', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', overflow: 'hidden', color: cores.tx, textDecoration: 'none' }}>
                 <div style={{ position: 'relative', aspectRatio: '2/3', background: cores.card2, overflow: 'hidden' }}>
                   {curso.cover_image_url ? <img src={curso.cover_image_url} alt={`Capa do curso ${curso.title}`} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', fontSize: '38px' }}>🎓</div>}
                   <span aria-hidden="true" style={{ position: 'absolute', top: 16, right: 16, width: 38, height: 38, display: 'grid', placeItems: 'center', borderRadius: '50%', color: '#fff', background: 'rgba(20,20,20,.78)', border: '1px solid rgba(255,255,255,.24)', backdropFilter: 'blur(6px)', fontSize: 15 }}>▷</span>
@@ -123,8 +124,9 @@ export default function CursosArea({ cores, ouro, ouroGrad, authenticatedUser = 
                   <p style={{ fontSize: '12px', color: cores.tx2, margin: '0 0 14px', minHeight: '18px' }}>{curso.subtitle || curso.description || 'Acesse as aulas do curso.'}</p>
                   <div style={{ height: '6px', background: cores.card2, borderRadius: '99px', overflow: 'hidden' }}><div style={{ width: `${p.percentual}%`, height: '100%', background: ouroGrad }} /></div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '7px', fontSize: '11px', color: cores.tx2 }}><span>{p.feitas} de {p.total} aulas</span><strong style={{ color: ouro }}>{p.percentual}%</strong></div>
+                  <p style={{ margin: '12px 0 0', fontSize: '14px', fontWeight: 800 }}>{action} →</p>
                 </div>
-              </article>
+              </Link>
             )
           })}
             </div>

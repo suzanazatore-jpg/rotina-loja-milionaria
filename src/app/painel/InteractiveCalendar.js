@@ -129,7 +129,7 @@ export default function InteractiveCalendar({ mesAno, actions = [], pdfItem, pdf
           const acoesDia = porData[data] || []
           const todasConcluidas = acoesDia.length > 0 && acoesDia.every(acao => progresso[acao.id] === 'concluido')
           const selecionado = dataAtiva === data
-          return <button key={data} type="button" onClick={() => setDataSelecionada(data)} className={`${selecionado ? 'selected ' : ''}${data === hoje ? 'today ' : ''}${todasConcluidas ? 'done' : ''}`} style={{ color: cores.tx, borderColor: selecionado ? ouro : 'transparent', background: selecionado ? cores.card2 : 'transparent' }}><b>{dia}</b>{acoesDia.length > 0 && <small style={{ background: todasConcluidas ? '#55c99a' : ouro, color: '#101010' }}>{acoesDia.length}</small>}</button>
+          return <button key={data} type="button" aria-label={`${dataBr(data)}, ${acoesDia.length} ${acoesDia.length === 1 ? "ação" : "ações"}`} aria-pressed={selecionado} onClick={() => setDataSelecionada(data)} className={`${selecionado ? 'selected ' : ''}${data === hoje ? 'today ' : ''}${todasConcluidas ? 'done' : ''}`} style={{ color: cores.tx, borderColor: selecionado ? ouro : 'transparent', background: selecionado ? cores.card2 : 'transparent' }}><b>{dia}</b>{acoesDia.length > 0 && <small style={{ background: todasConcluidas ? '#55c99a' : ouro, color: '#101010' }}>{acoesDia.length}</small>}</button>
         })}</div>
       </section>
 
@@ -139,7 +139,7 @@ export default function InteractiveCalendar({ mesAno, actions = [], pdfItem, pdf
           const acoesDia = porData[data] || []
           const todasConcluidas = acoesDia.length > 0 && acoesDia.every(acao => progresso[acao.id] === 'concluido')
           const selecionado = dataAtiva === data
-          return <button key={data} type="button" onClick={() => setDataSelecionada(data)} className={`${selecionado ? 'selected ' : ''}${todasConcluidas ? 'done' : ''}`} style={{ borderColor: selecionado ? ouro : cores.borda, background: selecionado ? cores.card2 : 'transparent', color: cores.tx }}><b>{dataBr(data).slice(0, 5)}</b><small style={{ color: todasConcluidas ? '#55c99a' : ouro }}>{acoesDia.length} {acoesDia.length === 1 ? 'ação' : 'ações'}</small></button>
+          return <button key={data} type="button" aria-label={`${dataBr(data)}, ${acoesDia.length} ${acoesDia.length === 1 ? "ação" : "ações"}`} aria-pressed={selecionado} onClick={() => setDataSelecionada(data)} className={`${selecionado ? 'selected ' : ''}${todasConcluidas ? 'done' : ''}`} style={{ borderColor: selecionado ? ouro : cores.borda, background: selecionado ? cores.card2 : 'transparent', color: cores.tx }}><b>{dataBr(data).slice(0, 5)}</b><small style={{ color: todasConcluidas ? '#55c99a' : ouro }}>{acoesDia.length} {acoesDia.length === 1 ? 'ação' : 'ações'}</small></button>
         })}</div>
       </section>}
 
@@ -152,7 +152,7 @@ export default function InteractiveCalendar({ mesAno, actions = [], pdfItem, pdf
             {acao.description && <p style={{ color: cores.tx2 }}>{acao.description}</p>}
             {acao.product_cta && <div className="interactive-calendar-detail"><small style={{ color: cores.tx3 }}>PRODUTO E CHAMADA</small><strong style={{ color: cores.tx }}>{acao.product_cta}</strong></div>}
             {acao.content_text && <CalendarScript text={acao.content_text} cores={cores} ouro={ouro} />}
-            <div style={{ margin: '10px 0 4px' }}><AskAgentButton compact mode="conteudo" label="Adaptar para a minha loja" prompt="Adapte este conteúdo do calendário para a minha loja: escreva o texto pronto para postar e diga o que mostrar em cada parte." context={[`Post do calendário em ${dataBr(acao.action_date)}`, `Canal e formato: ${[acao.channel, acao.content_format].filter(Boolean).join(' • ')}`, `Título: ${acao.title}`, acao.description && `Orientação: ${acao.description}`, acao.product_cta && `Produto e chamada: ${acao.product_cta}`, acao.content_text && `Roteiro base: ${acao.content_text}`].filter(Boolean).join('\n')} /></div>
+            <div style={{ margin: '10px 0 4px' }}><AskAgentButton compact mode="conteudo" label="Adaptar pra minha loja" prompt="Adapte este conteúdo do calendário para a minha loja: escreva o texto pronto para postar e diga o que mostrar em cada parte." context={[`Post do calendário em ${dataBr(acao.action_date)}`, `Canal e formato: ${[acao.channel, acao.content_format].filter(Boolean).join(' • ')}`, `Título: ${acao.title}`, acao.description && `Orientação: ${acao.description}`, acao.product_cta && `Produto e chamada: ${acao.product_cta}`, acao.content_text && `Roteiro base: ${acao.content_text}`].filter(Boolean).join('\n')} /></div>
             <footer>
               {acao.material_url && <a href={acao.material_url} target="_blank" rel="noopener noreferrer">Abrir material ↗</a>}
               <div>{status !== 'pendente' && <button type="button" onClick={() => alterarStatus(acao, 'pendente')} disabled={salvando.has(acao.id)}>Reabrir</button>}{status === 'pendente' && <button type="button" onClick={() => alterarStatus(acao, 'iniciado')} disabled={salvando.has(acao.id)}>Começar</button>}{status !== 'concluido' && <button type="button" className="primary" onClick={() => alterarStatus(acao, 'concluido')} disabled={salvando.has(acao.id)}>✓ Marcar como concluída</button>}</div>

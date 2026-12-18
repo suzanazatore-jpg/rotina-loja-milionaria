@@ -82,8 +82,10 @@ export default function Curso({ params }) {
       ])
       const lista = lessons.data || []
       setCurso(cursoData); setModulos(mods.data || []); setAulas(lista); setMateriais(mats.data || [])
-      setConcluidas(new Set((progress.data || []).map(item => item.lesson_id)))
-      setAulaId(atual => atual && lista.some(aula => aula.id === atual) ? atual : lista[0]?.id || null)
+      const feitas = new Set((progress.data || []).map(item => item.lesson_id))
+      const proxima = cursoData.is_mentorship ? lista[0] : lista.find(aula => !feitas.has(aula.id)) || lista[0]
+      setConcluidas(feitas)
+      setAulaId(atual => atual && lista.some(aula => aula.id === atual) ? atual : proxima?.id || null)
       setAbertos(new Set((mods.data || []).slice(0, 1).map(modulo => modulo.id)))
       setCarregando(false)
     }

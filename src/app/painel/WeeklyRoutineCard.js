@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import AppIcon from '@/app/components/AppIcon'
+import { AskAgentButton } from '@/app/components/AgentChat'
+import { routineAction } from '@/lib/storeDailyAction'
 import RoutinePdfButton from '@/app/components/RoutinePdfButton'
 import { DIAS_PLANO, modeloDaRotina, normalizarPlanoDias } from '@/lib/dailyPlan'
 import { supabase } from '@/lib/supabase'
@@ -33,7 +35,7 @@ function chaveInicial(inicio) {
   return String(new Date().getDay())
 }
 
-export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad, onDownload }) {
+export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad, onDownload, onNavigate, access }) {
   const plano = useMemo(() => normalizarPlanoDias(item?.plano_dias), [item?.plano_dias])
   const modelo = useMemo(() => modeloDaRotina(plano), [plano])
   const diasAtivos = useMemo(() => modelo ? DIAS_PLANO.filter(dia => modelo.dias_ativos.includes(dia.key)) : DIAS_PLANO, [modelo])
@@ -83,7 +85,7 @@ export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad,
 
     const resultado = estavaConcluida
       ? await supabase.from('daily_task_progress').delete().eq('owner_id', userId).eq('task_date', dataTarefa).eq('task_id', tarefa.id)
-      : await supabase.from('daily_task_progress').insert({ owner_id: userId, task_date: dataTarefa, task_id: tarefa.id })
+      : await supabase.from('daily_task_progress').upsert({ owner_id: userId, task_date: dataTarefa, task_id: tarefa.id }, { onConflict: 'owner_id,task_date,task_id', ignoreDuplicates: true })
 
     if (resultado.error) {
       setConcluidas(anterior)
@@ -113,6 +115,7 @@ export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad,
   const tarefasSemanais = modelo?.tarefas_semanais?.filter(tarefa => tarefa.dia === diaAtivo) || []
   const tarefasAtivas = (planoAtivo?.tarefas || []).filter(tarefa => tarefa.titulo)
   const destaque = modelo ? planoAtivo?.destaque : null
+  const proximas = tarefasDoDia(diaAtivo).filter(tarefa => !concluidas.has(`${dataAtiva}|${tarefa.id}`)).slice(0, 3)
 
   function renderListaTarefas(tarefas) {
     return <div className="routine-week-tasks" aria-busy={carregando}>{tarefas.map(tarefa => {
@@ -153,6 +156,20 @@ export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad,
       <h4>{planoAtivo?.foco_titulo}</h4>
       <p>{planoAtivo?.foco_descricao}</p>
     </section>
+
+    {!carregando && onNavigate && proximas.length > 0 && <section className="rotina-week-priorities" aria-label="Próximas tarefas">
+      <h4>Começa por essas tarefas</h4>
+      {proximas.map(tarefa => {
+        const action = routineAction(tarefa, access)
+        return <div key={tarefa.id} className="rotina-week-priority">
+          <strong>{tarefa.titulo}</strong>
+          {action?.mode && <AskAgentButton enabled mode={action.mode} label={action.button} prompt={action.prompt}
+            context={[tarefa.titulo, tarefa.descricao].filter(Boolean).join(' ')} onNavigate={onNavigate} compact />}
+          {action?.section && <button type="button" onClick={() => onNavigate(action.section)}>{action.button}</button>}
+          <button type="button" onClick={() => alternar(tarefa)} disabled={Boolean(salvando)}>Já fiz</button>
+        </div>
+      })}
+    </section>}
 
     {destaque && <section className="routine-special-mission"><div><small>MISSÃO ESPECIAL DA SUZANA</small></div>{renderListaTarefas([destaque])}</section>}
 
