@@ -42,7 +42,7 @@ export function splitKnowledgeText(rawText, maxLength = 1800, overlap = 180) {
   return chunks.filter((item, index) => item.length >= 3 && item !== chunks[index - 1]).slice(0, 200)
 }
 
-export async function createEmbeddings(texts) {
+export async function createEmbeddings(texts, onUsage) {
   if (!process.env.OPENAI_API_KEY) throw new Error('A chave da OpenAI ainda não está configurada na Vercel.')
   if (!Array.isArray(texts) || !texts.length) return []
 
@@ -59,6 +59,12 @@ export async function createEmbeddings(texts) {
     })
     const data = await response.json()
     if (!response.ok) throw new Error(data.error?.message || 'Não foi possível preparar o conteúdo para a Assistente.')
+    onUsage?.({
+      kind: 'embedding',
+      model: data.model || EMBEDDING_MODEL,
+      usage: data.usage,
+      requestId: response.headers.get('x-request-id'),
+    })
     const ordered = [...(data.data || [])].sort((a, b) => a.index - b.index)
     embeddings.push(...ordered.map(item => item.embedding))
   }
