@@ -200,6 +200,31 @@ export async function reopenEvsContract(db, contract, reviewedHash, deps = {}) {
   return { inReview: move.in_review === true }
 }
 
+// Conferência por amostragem das baixas manuais. Nunca altera a venda,
+// nem solicita movimento de cartão ou envio de WhatsApp.
+export async function auditManualSignature(db, deps) {
+  const event = checked(await db.from('contract_events').select('contract_id,detail')
+    .eq('type','signed').eq('detail->>source','manual_verified_autentique_history')
+    .order('created_at', { ascending: false }).limit(1).maybeSingle())
+  if (!event?.detail?.document_id) return
+  const id = event.detail.document_id
+  const prior = checked(await db.from('contract_events').select('id')
+    .eq('contract_id',event.contract_id).eq('type','signature_sync_audit')
+    .eq('detail->>document_id',id).limit(1).maybeSingle())
+  if (prior) return
+  const contract = checked(await db.from('contracts').select('signed_at')
+    .eq('id',event.contract_id).eq('status','signed')
+    .eq('fields->_autentique_delivery->>document_id',id).maybeSingle())
+  if (!contract) return
+  const doc = (await readAutentiqueDocuments([id], deps)).get(id)
+  if (!doc) return
+  const matches = !!doc.signedAt && Math.floor(Date.parse(doc.signedAt)/60000) === Math.floor(Date.parse(contract.signed_at)/60000)
+  await logContractEvent(db, event.contract_id, 'signature_sync_audit', { detail: {
+    provider: 'autentique', document_id: id, matches, total: doc.total, confirmed: doc.confirmed,
+    actions: doc.actions, final_file: doc.finalFile,
+  } })
+}
+
 export async function reconcileEvsAutentique(db, deps = {}) {
   const { env = process.env, now = Date.now() } = deps
   if (!getConfig(env) || !autentiqueReady(env)) return { checked: 0, signed: 0, retry: 0 }
@@ -217,6 +242,9 @@ export async function reconcileEvsAutentique(db, deps = {}) {
     return rows?.length ? contract : null
   }))
   const due = claimed.filter(Boolean)
+  if (!due.length) {
+    try { await auditManualSignature(db, deps) } catch { console.warn('autentique_audit_unavailable') }
+  }
   let documents = new Map()
   let signatureCheckFailed = false
   const pendingIds = due.filter(contract => contract.status === 'pending').map(contract => contract.fields._autentique_delivery.document_id)
@@ -233,7 +261,7 @@ export async function reconcileEvsAutentique(db, deps = {}) {
       const reason = signatureCheckFailed ? 'api_unavailable' : !document ? 'invalid_response' : 'inconsistent_signatures'
       console.warn('autentique_sync_retry', reason)
       await logContractEvent(db, contract.id, 'signature_sync_retry', { detail: {
-        provider: 'autentique', reason, total: document?.total, confirmed: document?.confirmed,
+        provider: 'autentique', reason, total: document?.total, confirmed: document?.confirmed, actions: document?.actions, final_file: document?.finalFile,
       } })
       return 'retry'
     }

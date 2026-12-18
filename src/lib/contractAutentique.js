@@ -70,9 +70,10 @@ export async function readAutentiqueDocuments(documentIds, { env = process.env, 
     const complete = dates.length >= 2 && (dates.length === rows.length ||
       (finalFile && dated.filter(s => s.action?.name === 'SIGN').length >= 2 &&
         rows.every(s => s.signed != null || s.action === null)))
-    const inconsistent = rows.length < 2 || (!complete && (finalFile || dates.length >= 2))
+    const inconsistent = rows.length < 2 || (!complete && dates.length >= 2)
     documents.set(id, { name: doc.name, signedAt: complete ? new Date(Math.max(...dates)).toISOString() : null,
-      inconsistent, total: rows.length, confirmed: dates.length })
+      inconsistent, total: rows.length, confirmed: dates.length, finalFile,
+      actions: rows.map(s => ({ action: String(s.action?.name ?? '').replace(/[^a-z_]/gi, '').slice(0, 24), signed: !!s.signed })) })
   })
   return documents
 }
