@@ -10,3 +10,13 @@ test('não vincula checkout de cliente não selecionada',()=>assert.throws(()=>v
 test('rejeita data e valor inválidos',()=>{assert.throws(()=>validateManualSale({...record,payment_date:'2026-02-30'}),/data/);assert.throws(()=>validateManualSale({...record,external_amount:'-600'}),/valor/)})
 
 test('referência bancária obrigatória para evitar duplicidade entre sessões',()=>assert.throws(()=>validateManualSale({...record,external_reference:''}),/referência/))
+import {appendResponseChunk} from '../src/lib/checkoutOutboundServer.js'
+test('catálogo grande não sofre truncamento do limite dos recibos',()=>{
+  const data=JSON.stringify({tags:Array.from({length:100},(_,i)=>({code:String(1000000000+i),name:'Produto_comercial_de_teste_'+i}))})
+  const small=appendResponseChunk({body:'',truncated:false},data,2048)
+  assert.equal(small.truncated,true)
+  assert.equal(small.body.length,2048)
+  const large=appendResponseChunk(appendResponseChunk({body:'',truncated:false},data.slice(0,3000),32768),data.slice(3000),32768)
+  assert.equal(large.truncated,false)
+  assert.equal(JSON.parse(large.body).tags.length,100)
+})

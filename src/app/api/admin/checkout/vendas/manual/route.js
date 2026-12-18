@@ -6,6 +6,7 @@ import {allRows} from '@/lib/centralRecords'
 import {validId,validateManualSale} from '@/lib/manualSales'
 export const dynamic = 'force-dynamic'
 const routerUrl='https://swrxcjgowjakfsypolfv.supabase.co/functions/v1/commercial-router'
+const draftFields='id,state,customer_name,product_name,product_code,offer_name,sale_type,external_amount_cents,checkout_subtotal_cents,external_reference,payment_date,external_account'
 const production=()=>process.env.VERCEL_ENV==='production'&&process.env.PAGARME_BASE_URL==='https://api.pagar.me/core/v5'&&process.env.CHECKOUT_OUTBOUND_WEBHOOKS_ENABLED==='true'
 const json = (value,status=200) => Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
 async function admin(request) {
@@ -30,10 +31,20 @@ export async function GET(request) {
       if(!production())return json({error:'Catálogo do CRM disponível somente na produção.'},503)
       const hook=await checked(db.from('outbound_webhooks').select('id,url,secret').eq('url',routerUrl).eq('active',true).eq('payload_format','native').is('product_ids',null).maybeSingle())
       if(!hook)return json({error:'Catálogo do CRM indisponível.'},503)
-      const id=randomUUID(),response=await sendWebhook(routerUrl,{id,event:'commercial.tags.list',environment:'live',created_at:new Date().toISOString()},hook.secret,id)
-      if(response.status!==200)return json({error:'Catálogo do CRM indisponível.'},503)
+      const id=randomUUID(),response=await sendWebhook(routerUrl,{id,event:'commercial.tags.list',environment:'live',created_at:new Date().toISOString()},hook.secret,id,undefined,{responseLimit:32768})
+      if(response.status!==200||response.truncated)return json({error:'Catálogo do CRM indisponível.'},503)
       const catalog=JSON.parse(response.body)
       return json({tags:catalog.tags||[],internal:catalog.internal||null})
+    }
+    if(query.get('pending')==='1'){
+      const drafts=await checked(db.from('checkout_manual_sale_drafts').select(draftFields).eq('created_by',auth.user.id).eq('state','draft').order('created_at',{ascending:false}).limit(100))
+      return json({drafts})
+    }
+    const draftId=query.get('draft_id')
+    if(draftId){
+      if(!validId(draftId))return json({error:'Registro inválido.'},400)
+      const draft=await checked(db.from('checkout_manual_sale_drafts').select(draftFields).eq('created_by',auth.user.id).eq('id',draftId).maybeSingle())
+      return draft?json({draft}):json({error:'Registro não encontrado.'},404)
     }
     const customerId=query.get('customer_id')
     const search=query.get('customer')
@@ -74,8 +85,8 @@ export async function POST(request) {
     }
     try{row=validateManualSale(body)}catch(error){return json({error:error.message},400)}
     const fingerprint=createHash('sha256').update(JSON.stringify(row)).digest('hex')
-    const existing=await checked(db.from('checkout_manual_sale_drafts').select('id,state,request_fingerprint').eq('request_id',row.request_id).maybeSingle())
-    if(existing)return existing.request_fingerprint===fingerprint?json({id:existing.id,state:existing.state,duplicate:true}):json({error:'A tentativa anterior já salvou dados diferentes. Confira o registro antes de repetir.'},409)
+    const existing=await checked(db.from('checkout_manual_sale_drafts').select(draftFields+',request_fingerprint').eq('created_by',user.id).eq('request_id',row.request_id).maybeSingle())
+    if(existing)return existing.request_fingerprint===fingerprint?json({...Object.fromEntries(Object.entries(existing).filter(([k])=>k!=='request_fingerprint')),duplicate:true}):json({error:'A tentativa anterior já salvou dados diferentes. Confira o registro antes de repetir.'},409)
     const [product,offer,customer]=await Promise.all([
       checked(db.from('products').select('id,name,code').eq('id',row.product_id).maybeSingle()),
       checked(db.from('offers').select('id,name,product_id').eq('id',row.offer_id).maybeSingle()),
@@ -92,10 +103,10 @@ export async function POST(request) {
     }
     const insert={...row,request_fingerprint:fingerprint,created_by:user.id,product_name:product.name,product_code:product.code==null?null:String(product.code),offer_name:offer.name,
       checkout_subtotal_cents:subtotal,checkout_total_cents:total}
-    const result=await db.from('checkout_manual_sale_drafts').insert(insert).select('id,state').single()
+    const result=await db.from('checkout_manual_sale_drafts').insert(insert).select(draftFields).single()
     if(result.error?.code==='23505') {
-      const retry=await checked(db.from('checkout_manual_sale_drafts').select('id,state,request_fingerprint').eq('request_id',row.request_id).maybeSingle())
-      return retry?.request_fingerprint===fingerprint?json({id:retry.id,state:retry.state,duplicate:true}):json({error:'Este Pix ou pedido já está vinculado a um registro manual.'},409)
+      const retry=await checked(db.from('checkout_manual_sale_drafts').select(draftFields+',request_fingerprint').eq('created_by',user.id).eq('request_id',row.request_id).maybeSingle())
+      return retry?.request_fingerprint===fingerprint?json({...Object.fromEntries(Object.entries(retry).filter(([k])=>k!=='request_fingerprint')),duplicate:true}):json({error:'Este Pix ou pedido já está vinculado a um registro manual.'},409)
     }
     if(result.error)throw result.error
     return json(result.data,201)

@@ -10,7 +10,13 @@ export function publicIPv4(address) {
   return !(a === 0 || a === 10 || a === 127 || a >= 224 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && (b === 168 || b === 0 || b === 2) || a === 198 && (b === 18 || b === 19 || b === 51 && c === 100) || a === 203 && b === 0 && c === 113)
 }
 
-export async function sendWebhook(urlValue, payload, secret, deliveryId, resolver = lookup) {
+export function appendResponseChunk(state, chunk, limit) {
+  const space=limit-state.body.length
+  return {body:state.body+chunk.slice(0,Math.max(0,space)),truncated:state.truncated||chunk.length>space}
+}
+
+export async function sendWebhook(urlValue, payload, secret, deliveryId, resolver = lookup, {responseLimit=2048} = {}) {
+  if (!Number.isInteger(responseLimit) || responseLimit<2048 || responseLimit>32768) throw new Error('invalid_response_limit')
   const url = new URL(urlValue)
   if (url.protocol !== 'https:' || url.username || url.password || url.port && url.port !== '443') throw new Error('invalid_destination')
   const addresses = await resolver(url.hostname, { all: true, family: 4 })
@@ -24,10 +30,10 @@ export async function sendWebhook(urlValue, payload, secret, deliveryId, resolve
       lookup: (_hostname, options, callback) => options.all ? callback(null, [{ address: addresses[0].address, family: 4 }]) : callback(null, addresses[0].address, 4),
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'X-Webhook-Id': deliveryId, 'X-Webhook-Signature': `sha256=${createHmac('sha256', secret).update(body).digest('hex')}` },
     }, response => {
-      let responseBody = ''
+      let responseState = {body:'',truncated:false}
       response.setEncoding('utf8')
-      response.on('data', chunk => { if (responseBody.length < 2048) responseBody += chunk.slice(0, 2048 - responseBody.length) })
-      response.on('end', () => resolve({ status: response.statusCode, body: responseBody }))
+      response.on('data', chunk => { responseState=appendResponseChunk(responseState,chunk,responseLimit) })
+      response.on('end', () => resolve({ status: response.statusCode, ...responseState }))
       response.on('error', reject)
     })
     req.on('error', reject)
