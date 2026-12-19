@@ -5,6 +5,7 @@ import { protocolDay, protocolGuidance } from '@/lib/protocolGuidance'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+const ADMIN_EMAIL = 'suporte@suzanazatorre.com.br'
 
 function client() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -26,13 +27,16 @@ async function context(request, slug) {
   const { data: { user }, error: authError } = await supabase.auth.getUser(token)
   if (authError || !user) return { status: 401 }
   if (!/^[a-z0-9-]{1,120}$/.test(String(slug || ''))) return { status: 400 }
-  const { data: course, error } = await supabase.from('courses')
-    .select('id,slug,title,protocol_enabled,protocol_offer_url,is_published')
-    .eq('slug', slug).maybeSingle()
+  const editorial = user.email === ADMIN_EMAIL
+  const [{ data: course, error }, { data: profile }] = await Promise.all([
+    supabase.from('courses')
+      .select('id,slug,title,protocol_enabled,protocol_offer_url,is_published')
+      .eq('slug', slug).maybeSingle(),
+    editorial ? { data: null } : supabase.from('profiles').select('role,status').eq('id', user.id).maybeSingle(),
+  ])
   if (error) throw error
   if (!course?.is_published || !course.protocol_enabled) return { status: 404 }
-  const { data: profile } = await supabase.from('profiles').select('role,status').eq('id', user.id).maybeSingle()
-  const admin = (profile?.role === 'admin' && profile.status === 'active') || user.email === 'suporte@suzanazatorre.com.br'
+  const admin = editorial || (profile?.role === 'admin' && profile.status === 'active')
   if (!admin) {
     if (profile && profile.status !== 'active') return { status: 403 }
     const { data: legacy } = await supabase.from('perfis').select('status_assinatura,tipo_acesso,acesso_expira_em').eq('id', user.id).maybeSingle()
@@ -44,7 +48,7 @@ async function context(request, slug) {
     if (accessError) throw accessError
     if (!enrollment) return { status: 403 }
   }
-  return { supabase, user, course }
+  return { supabase, user, course, editorial }
 }
 async function state(ctx) {
   const { supabase, user, course } = ctx
@@ -58,9 +62,21 @@ async function state(ctx) {
 }
 export async function GET(request) {
   try {
-    const ctx = await context(request, new URL(request.url).searchParams.get('slug'))
+    const params = new URL(request.url).searchParams
+    const ctx = await context(request, params.get('slug'))
     if (ctx.status) return json({ error: 'Protocolo não disponível para esta conta.' }, ctx.status)
-    return json(await state(ctx))
+    if (params.get('view') !== 'aulas') return json(await state(ctx))
+
+    const { supabase, course, editorial } = ctx
+    const [progresso, aulas, materiais] = await Promise.all([
+      state(ctx),
+      supabase.from('lessons').select('id,title,description,video_url,duration_label,protocol_checklist,sort_order,created_at')
+        .eq('course_id', course.id).eq('is_published', true).order('sort_order').order('created_at').limit(7),
+      supabase.from('materials').select('id,title,lesson_id')
+        .eq('course_id', course.id).eq('is_published', true).not('lesson_id', 'is', null).order('sort_order'),
+    ])
+    if (aulas.error || materiais.error) throw aulas.error || materiais.error
+    return json({ ...progresso, course, lessons: aulas.data || [], materials: materiais.data || [], mobile_visual_preview: editorial })
   } catch { return json({ error: 'Não foi possível carregar a campanha.' }, 500) }
 }
 export async function POST(request) {

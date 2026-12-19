@@ -5,7 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import AppIcon from '@/app/components/AppIcon'
 import { AgentChatPanel } from '@/app/components/AgentChat'
-import { DESAFIO_ESTOQUE_SLUG } from '@/lib/protocolRoutes'
+import { DESAFIO_ESTOQUE_SLUG, prepararVisualDoDesafio } from '@/lib/protocolRoutes'
 
 const agents = [
   {
@@ -73,7 +73,11 @@ export function mobileAccessItems({
 }
 
 function AccessControl({ item, onSelect, className, children, ...props }) {
-  if (item.href) return <Link className={className} href={item.href} prefetch={false} {...props}>{children}</Link>
+  if (item.href) {
+    const desafio = item.href === `/protocolo/${DESAFIO_ESTOQUE_SLUG}`
+    return <Link className={className} href={item.href} prefetch={desafio}
+      onNavigate={desafio ? prepararVisualDoDesafio : undefined} {...props}>{children}</Link>
+  }
 
   return <button type="button" className={className} onClick={() => onSelect(item.id)} {...props}>{children}</button>
 }
