@@ -8,6 +8,7 @@ import { painelCores, useLegacyPanelTheme } from '@/app/painel/panel-theme'
 import { canOpenCourse } from '@/lib/courseAccess'
 import { registerContentAccess } from '@/lib/contentAccess'
 import { AskAgentButton, agenteDaAula } from '@/app/components/AgentChat'
+import CursoAbrindo from './loading'
 
 const OURO = '#D4AF37'
 const GRADIENTE = 'linear-gradient(135deg, #D4AF37, #F5D76E)'
@@ -62,11 +63,14 @@ export default function Curso({ params }) {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.replace('/login'); return }
       setUsuario(user)
-      const { data: cursoData } = await supabase.from('courses').select('*').eq('slug', slug).eq('is_published', true).maybeSingle()
+      const adminPorEmail = user.email === 'suporte@suzanazatorre.com.br'
+      const [{ data: cursoData }, { data: perfil }] = await Promise.all([
+        supabase.from('courses').select('*').eq('slug', slug).eq('is_published', true).maybeSingle(),
+        adminPorEmail ? { data: null } : supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+      ])
       if (!cursoData) { setErro('Curso não encontrado ou não publicado.'); setCarregando(false); return }
 
-      const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-      if (perfil?.role !== 'admin' && user.email !== 'suporte@suzanazatorre.com.br' && !await canOpenCourse(supabase, user.id, cursoData)) {
+      if (!adminPorEmail && perfil?.role !== 'admin' && !await canOpenCourse(supabase, user.id, cursoData)) {
         setErro(cursoData.is_mentorship ? 'Esta mentoria não está liberada para o seu acesso.' : 'Este curso não está liberado para o seu acesso.')
         setCarregando(false)
         return
@@ -159,7 +163,7 @@ export default function Curso({ params }) {
     setEnviandoComentario(false)
   }
 
-  if (carregando) return <Estado texto="Carregando curso..." />
+  if (carregando) return <CursoAbrindo />
   if (erro) return <Estado texto={erro} botao={() => router.push('/painel?secao=conteudos')} />
 
   return (
