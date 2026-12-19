@@ -51,3 +51,9 @@ test('shadow proof stored by invoice once and never renews/accesses',async()=>{
  const a=await call(),b=await call();assert.equal(a.state,'paid');assert.equal(a.accessAllowed,false);assert.equal(b.state,'paid');assert.equal(created,1)
  stored.payload.period_end='2027-02-11T00:00:00.000Z';assert.equal((await call()).reason,'invoice_duplicate_conflict')
 })
+test('renewal adapter cannot run in preview or before explicit activation',async()=>{
+ const {recordTrafficCycleRenewal}=await import('../src/lib/checkoutTrafficSubscriptionCycle.mjs');
+ const db={rpc(){throw Error('must not call')},from(){throw Error('must not call')}};
+ for(const env of [{},{TRAFFIC_SUBSCRIPTION_RENEWAL_ENABLED:'true',VERCEL_ENV:'preview',PAGARME_BASE_URL:'https://api.pagar.me/core/v5'},{TRAFFIC_SUBSCRIPTION_RENEWAL_ENABLED:'true',VERCEL_ENV:'production',PAGARME_BASE_URL:'https://sdx-api.pagar.me/core/v5'}])assert.deepEqual(await recordTrafficCycleRenewal(db,id(1),'ch_TEST','sub_TEST',{env}),{state:'disabled'});
+});
+test('future invoice never grants early access',()=>{const x=verifiedTrafficInvoice({...good,invoice:{...invoice,period:{start_at:'2027-01-13T00:00:00Z',end_at:'2027-02-12T00:00:00Z'}}});assert.equal(x.state,'paid');assert.equal(x.accessAllowed,false)});
