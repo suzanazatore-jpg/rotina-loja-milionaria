@@ -83,14 +83,16 @@ test('weekly runner prepares first and sends only one notice per recipient and c
   return Promise.resolve({data:one?found[0]||null:found.map(r=>({...r})),error:null}).then(ok,fail)
  }};return q}}
  const sends=[]
+ let renewed=false
  const runner=new Function('lastClosedWeek','rangeTotals','trafficDb','allRows','loadTrafficAccess','sendTrafficChannel','groupWeeklyReports','weeklyDigestNotice','weeklyDeliveryKey',source+';return runTrafficWeekly;')(
   ()=>range,
   rows=>({days:rows.length,spend:rows.reduce((n,r)=>n+r.spend,0),impressions:rows.reduce((n,r)=>n+r.impressions,0)}),
-  ()=>db,async fn=>(await fn()).data,async()=>true,
+  ()=>db,async fn=>(await fn()).data,async(_db,user,options)=>{assert.equal(options.requireCurrentTrafficPeriod,true);assert.equal(options.now.toISOString(),'2026-10-26T13:00:00.000Z');return user==='u1'||renewed},
   async(db,profile,channel,notice)=>{sends.push({user:profile.id,channel,notice});return {status:'accepted'}},
   groupWeeklyReports,weeklyDigestNotice,weeklyDeliveryKey)
  await runner(new Date('2026-10-26T13:00:00Z'),{notify:false});assert.equal(sends.length,0)
  await runner(new Date('2026-10-26T13:00:00Z'));await runner(new Date('2026-10-26T13:00:00Z'))
- assert.equal(sends.length,8);assert.equal(sends.filter(r=>r.user==='u1').length,4)
+ assert.equal(sends.length,4);assert.equal(sends.filter(r=>r.user==='u2').length,0)
+ renewed=true;await runner(new Date('2026-10-26T13:00:00Z'));assert.equal(sends.length,8);assert.equal(sends.filter(r=>r.user==='u1').length,4)
  for(const item of sends.filter(r=>r.user==='u1')){assert.match(item.notice.details,/Conta a/);assert.match(item.notice.details,/Conta b/);assert.ok(!item.notice.details.includes('Conta c'))}
 })
