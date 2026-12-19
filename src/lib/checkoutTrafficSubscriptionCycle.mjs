@@ -36,7 +36,7 @@ export function verifiedTrafficInvoice({local,charge,invoice,subscription,now=Da
     return reject('invoice_period_required')
   // Do not borrow current_cycle.end_at: a late paid event may belong to an older invoice.
   // The stored billing interval of the offer / real start/end is never altered.
-  return {state:'paid', collectionAllowed:false, accessAllowed:subscription.status==='active'&&Date.parse(end)>now,
+  return {state:'paid', collectionAllowed:false, accessAllowed:subscription.status==='active'&&Date.parse(start)<=now&&Date.parse(end)>now,
     proof:{product_code:TRAFFIC_CODE,origin_order_id:local.originOrderId,offer_id:local.offerId,
       subscription_id:subscription.id,invoice_id:invoice.id,charge_id:charge.id,amount_cents:invoice.amount,
       period_start:new Date(start).toISOString(),period_end:new Date(end).toISOString(),
@@ -95,4 +95,18 @@ export async function recordTrafficCycleShadow(db,chargeId,subscriptionId,{gatew
   // A historical shadow proof is not authority to reactivate after cancellation
   // or refund; future grant/collection decisions must requery the live source.
   return {...result,shadow:true,accessAllowed:false}
+}
+
+// Only after native sandbox homologation and explicit server activation.
+export async function recordTrafficCycleRenewal(db,orderId,chargeId,subscriptionId,{gateway,now=Date.now(),env=process.env}={}){
+ if(env.TRAFFIC_SUBSCRIPTION_RENEWAL_ENABLED!=='true'||env.VERCEL_ENV!=='production'||env.PAGARME_BASE_URL!=='https://api.pagar.me/core/v5')return {state:'disabled'};
+ if(!uuid(orderId))return reject('local_identity_required');
+ const flag=await db.rpc('checkout_is_traffic_subscription_order',{p_order:orderId});
+ if(flag.error)return reject('local_lookup_unavailable');
+ if(flag.data!==true)return {state:'not_applicable'};
+ const result=await inspectRegisteredTrafficCharge(db,chargeId,subscriptionId,{gateway,now});
+ if(result.state!=='paid'||result.proof.subscription_status!=='active')return reject(result.reason||'subscription_not_active');
+ const saved=await db.rpc('checkout_record_traffic_gateway_period',{p_order:orderId,p_proof:{...result.proof,environment:'live'}});
+ if(saved.error||saved.data?.status!=='accepted')return reject(saved.data?.reason||'cycle_record_unavailable');
+ return {...result,duplicate:saved.data.duplicate};
 }
