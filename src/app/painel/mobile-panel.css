@@ -676,7 +676,7 @@
 
   .rotina-desktop-nav-group ul { list-style: none; margin: 0; padding: 0; }
 
-  .rotina-desktop-sidebar :is(button, summary) {
+  .rotina-desktop-sidebar :is(button, summary, a) {
     display: flex;
     width: 100%;
     min-height: 39px;
@@ -689,13 +689,14 @@
     color: var(--mobile-paper);
     font: 590 13px/1.25 "Rotina Inter", sans-serif;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
   }
 
-  .rotina-desktop-sidebar :is(button, summary) svg { flex: none; width: 17px; height: 17px; color: var(--mobile-accent); }
-  .rotina-desktop-sidebar :is(button, summary) span { min-width: 0; overflow-wrap: anywhere; }
-  .rotina-desktop-sidebar :is(button, summary):hover { transform: none; background: var(--mobile-tint); }
-  .rotina-desktop-sidebar :is(button, summary):focus-visible { outline: 2px solid var(--mobile-accent); outline-offset: -2px; }
+  .rotina-desktop-sidebar :is(button, summary, a) svg { flex: none; width: 17px; height: 17px; color: var(--mobile-accent); }
+  .rotina-desktop-sidebar :is(button, summary, a) span { min-width: 0; overflow-wrap: anywhere; }
+  .rotina-desktop-sidebar :is(button, summary, a):hover { transform: none; background: var(--mobile-tint); }
+  .rotina-desktop-sidebar :is(button, summary, a):focus-visible { outline: 2px solid var(--mobile-accent); outline-offset: -2px; }
   .rotina-desktop-nav-group details {
     padding-block: 4px;
     border-block: 1px solid var(--mobile-line);
@@ -709,8 +710,8 @@
     padding-inline-start: 7px;
     border-inline-start: 1px solid var(--mobile-line);
   }
-  .rotina-desktop-sidebar button[aria-current] { background: var(--mobile-fill); color: #292115; font-weight: 680; }
-  .rotina-desktop-sidebar button[aria-current] svg { color: inherit; }
+  .rotina-desktop-sidebar :is(button, a)[aria-current] { background: var(--mobile-fill); color: #292115; font-weight: 680; }
+  .rotina-desktop-sidebar :is(button, a)[aria-current] svg { color: inherit; }
   .rotina-desktop-sidebar .rotina-desktop-signout {
     flex: none;
     width: 100%;
@@ -786,7 +787,6 @@
   .rotina-mobile-visual .rotina-mobile-section-header h2 { font-size: 24px; }
   .rotina-mobile-visual .rotina-mobile-only { display: none; }
   .rotina-mobile-visual .rotina-desktop-only { display: inline; }
-  .rotina-mobile-visual .rotina-mobile-access-controls .rotina-desktop-only { display: inline-flex; }
 
   .rotina-mobile-home .rotina-mobile-action-list {
     grid-auto-flow: row;

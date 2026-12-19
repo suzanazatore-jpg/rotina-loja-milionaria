@@ -239,7 +239,7 @@ export default function Protocolo({ params }) {
   if (!course || !data) return <div className="pro-page pro-center"><p>{error || 'Protocolo não disponível.'}</p><button onClick={() => router.push('/painel?secao=conteudos')}>Voltar</button></div>
 
   const editorial = painelPreview && !preview && !demo
-  return <LinkedPanelFrame preview={editorial} secao="protocolo" titulo={course.title}>
+  return <LinkedPanelFrame preview={editorial} secao={slug === DEMO_SLUG ? 'desafio' : 'protocolo'} titulo={course.title}>
     <div className={`pro-page${editorial ? '' : ` pro-theme-${theme}`}`}>
     {!editorial && <header className="pro-header"><div><span className="pro-overline">Suzana Zatorre · meu curso</span><h1>{course.title}</h1></div>{preview && <button className="pro-quiet" onClick={()=>router.push(`/admin/cursos/conteudo?id=${course.id}`)}>← Voltar ao ADM</button>}</header>}
     <nav className="pro-section-nav" aria-label="Conteúdo deste dia"><a href="#pro-aula">Aula</a><a href="#pro-tarefa">PDF</a>{data.run?<><a href="#pro-acoes">Tarefas</a><a href="#pro-registro">Registro</a><a href="#pro-vendas">Vendas</a></>:<a href="#pro-produtos">Produtos</a>}</nav>
