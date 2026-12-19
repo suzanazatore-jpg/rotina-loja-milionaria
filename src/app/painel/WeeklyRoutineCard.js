@@ -35,7 +35,7 @@ function chaveInicial(inicio) {
   return String(new Date().getDay())
 }
 
-export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad, onDownload, onNavigate, access }) {
+export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad, tutorial, onDownload, onNavigate, access }) {
   const plano = useMemo(() => normalizarPlanoDias(item?.plano_dias), [item?.plano_dias])
   const modelo = useMemo(() => modeloDaRotina(plano), [plano])
   const diasAtivos = useMemo(() => modelo ? DIAS_PLANO.filter(dia => modelo.dias_ativos.includes(dia.key)) : DIAS_PLANO, [modelo])
@@ -131,57 +131,63 @@ export default function WeeklyRoutineCard({ item, userId, cores, ouro, ouroGrad,
     })}</div>
   }
 
-  return <article className="routine-week-card" style={{ '--routine-card': cores.card, '--routine-card-2': cores.card2, '--routine-border': cores.borda, '--routine-text': cores.tx, '--routine-muted': cores.tx2, '--routine-gold': ouro }}>
-    <header className="routine-week-header">
-      <div className="routine-week-mark" style={{ background: ouroGrad }}><AppIcon name="routine" size={30} strokeWidth={1.7} /></div>
-      <div><small>ROTINA DE {rotuloSemana(item.semana_inicio)}</small><h3>{item.titulo}</h3><p>{item.descricao || 'Ações organizadas para manter a loja e a equipe em movimento.'}</p></div>
-      <div className="routine-header-download"><RoutinePdfButton item={item} style={{ background: ouroGrad, color: '#111', border: 0, borderRadius: 9, padding: '12px 16px', fontWeight: 800, cursor: 'pointer' }} /></div>
-    </header>
+  return <article className={tutorial ? 'tool-tutorial-layout' : undefined} style={{ '--routine-card': cores.card, '--routine-card-2': cores.card2, '--routine-border': cores.borda, '--routine-text': cores.tx, '--routine-muted': cores.tx2, '--routine-gold': ouro }}>
+    {tutorial}
+    <div className="routine-week-card">
+      <div className="routine-week-overview">
+        <header className="routine-week-header">
+          <div className="routine-week-mark" style={{ background: ouroGrad }}><AppIcon name="routine" size={30} strokeWidth={1.7} /></div>
+          <div><small>ROTINA DE {rotuloSemana(item.semana_inicio)}</small><h3>{item.titulo}</h3><p>{item.descricao || 'Ações organizadas para manter a loja e a equipe em movimento.'}</p></div>
+          <div className="routine-header-download"><RoutinePdfButton item={item} style={{ background: ouroGrad, color: '#111', border: 0, borderRadius: 9, padding: '12px 16px', fontWeight: 800, cursor: 'pointer' }} /></div>
+        </header>
 
-    <section className="routine-week-progress" aria-label={`${totalConcluidas} de ${todasTarefas.length} ações concluídas`}>
-      <div><strong>Semana {percentual}% concluída</strong><span>{totalConcluidas} de {todasTarefas.length} ações da semana</span></div>
-      <div className="routine-progress-track"><i style={{ width: `${percentual}%`, background: ouroGrad }} /></div>
-    </section>
+        <section className="routine-week-progress" aria-label={`${totalConcluidas} de ${todasTarefas.length} ações concluídas`}>
+          <div><strong>Semana {percentual}% concluída</strong><span>{totalConcluidas} de {todasTarefas.length} ações da semana</span></div>
+          <div className="routine-progress-track"><i style={{ width: `${percentual}%`, background: ouroGrad }} /></div>
+        </section>
 
-    <nav className="routine-week-days" aria-label="Dias da rotina">
-      {diasAtivos.map(opcao => {
-        const tarefas = tarefasDoDia(opcao.key)
-        const feitas = tarefas.filter(tarefa => concluidas.has(`${dataDaSemana(item.semana_inicio, opcao.key)}|${tarefa.id}`)).length
-        return <button key={opcao.key} type="button" className={diaAtivo === opcao.key ? 'is-active' : ''} onClick={() => setDiaAtivo(opcao.key)}><strong>{opcao.curto}</strong><small>{dataCurta(dataDaSemana(item.semana_inicio, opcao.key))}</small><span>{feitas}/{tarefas.length}</span></button>
-      })}
-    </nav>
+        <nav className="routine-week-days" aria-label="Dias da rotina">
+          {diasAtivos.map(opcao => {
+            const tarefas = tarefasDoDia(opcao.key)
+            const feitas = tarefas.filter(tarefa => concluidas.has(`${dataDaSemana(item.semana_inicio, opcao.key)}|${tarefa.id}`)).length
+            return <button key={opcao.key} type="button" aria-pressed={diaAtivo === opcao.key} className={diaAtivo === opcao.key ? 'is-active' : ''} onClick={() => setDiaAtivo(opcao.key)}><strong>{opcao.curto}</strong><small>{dataCurta(dataDaSemana(item.semana_inicio, opcao.key))}</small><span>{feitas}/{tarefas.length}</span></button>
+          })}
+        </nav>
 
-    <section className="routine-day-focus">
-      <small>{dia.nome.toUpperCase()} • FOCO COMERCIAL</small>
-      <h4>{planoAtivo?.foco_titulo}</h4>
-      <p>{planoAtivo?.foco_descricao}</p>
-    </section>
+        <section className="routine-day-focus">
+          <small>{dia.nome.toUpperCase()} • FOCO COMERCIAL</small>
+          <h4>{planoAtivo?.foco_titulo}</h4>
+          <p>{planoAtivo?.foco_descricao}</p>
+        </section>
+      </div>
+      <div className="routine-week-checklist">
+        {!carregando && onNavigate && proximas.length > 0 && <section className="rotina-week-priorities" aria-label="Próximas tarefas">
+          <h4>Começa por essas tarefas</h4>
+          {proximas.map(tarefa => {
+            const action = routineAction(tarefa, access)
+            return <div key={tarefa.id} className="rotina-week-priority">
+              <strong>{tarefa.titulo}</strong>
+              {action?.mode && <AskAgentButton enabled mode={action.mode} label={action.button} prompt={action.prompt}
+                context={[tarefa.titulo, tarefa.descricao].filter(Boolean).join(' ')} onNavigate={onNavigate} compact />}
+              {action?.section && <button type="button" onClick={() => onNavigate(action.section)}>{action.button}</button>}
+              <button type="button" onClick={() => alternar(tarefa)} disabled={Boolean(salvando)}>Já fiz</button>
+            </div>
+          })}
+        </section>}
 
-    {!carregando && onNavigate && proximas.length > 0 && <section className="rotina-week-priorities" aria-label="Próximas tarefas">
-      <h4>Começa por essas tarefas</h4>
-      {proximas.map(tarefa => {
-        const action = routineAction(tarefa, access)
-        return <div key={tarefa.id} className="rotina-week-priority">
-          <strong>{tarefa.titulo}</strong>
-          {action?.mode && <AskAgentButton enabled mode={action.mode} label={action.button} prompt={action.prompt}
-            context={[tarefa.titulo, tarefa.descricao].filter(Boolean).join(' ')} onNavigate={onNavigate} compact />}
-          {action?.section && <button type="button" onClick={() => onNavigate(action.section)}>{action.button}</button>}
-          <button type="button" onClick={() => alternar(tarefa)} disabled={Boolean(salvando)}>Já fiz</button>
-        </div>
-      })}
-    </section>}
+        {destaque && <section className="routine-special-mission"><div><small>MISSÃO ESPECIAL DA SUZANA</small></div>{renderListaTarefas([destaque])}</section>}
 
-    {destaque && <section className="routine-special-mission"><div><small>MISSÃO ESPECIAL DA SUZANA</small></div>{renderListaTarefas([destaque])}</section>}
+        {modelo && tarefasDiarias.length > 0 && <section className="routine-task-section"><div className="routine-task-section-title"><strong>Todos os dias</strong><small>Ações essenciais para manter a loja em movimento.</small></div>{renderListaTarefas(tarefasDiarias)}</section>}
+        {modelo && tarefasSemanais.length > 0 && <section className="routine-task-section"><div className="routine-task-section-title"><strong>Ação da semana</strong><small>Faça uma vez no dia indicado.</small></div>{renderListaTarefas(tarefasSemanais)}</section>}
+        {tarefasAtivas.length > 0 && <section className="routine-task-section"><div className="routine-task-section-title"><strong>{modelo ? `Foco de ${dia.nome.toLowerCase()}` : 'Ações do dia'}</strong><small>{modelo ? 'Tarefas próprias deste dia.' : 'Marque cada ação conforme executar.'}</small></div>{renderListaTarefas(tarefasAtivas)}</section>}
 
-    {modelo && tarefasDiarias.length > 0 && <section className="routine-task-section"><div className="routine-task-section-title"><strong>Todos os dias</strong><small>Ações essenciais para manter a loja em movimento.</small></div>{renderListaTarefas(tarefasDiarias)}</section>}
-    {modelo && tarefasSemanais.length > 0 && <section className="routine-task-section"><div className="routine-task-section-title"><strong>Ação da semana</strong><small>Faça uma vez no dia indicado.</small></div>{renderListaTarefas(tarefasSemanais)}</section>}
-    {tarefasAtivas.length > 0 && <section className="routine-task-section"><div className="routine-task-section-title"><strong>{modelo ? `Foco de ${dia.nome.toLowerCase()}` : 'Ações do dia'}</strong><small>{modelo ? 'Tarefas próprias deste dia.' : 'Marque cada ação conforme executar.'}</small></div>{renderListaTarefas(tarefasAtivas)}</section>}
+        {modelo?.padrao_atendimento?.length > 0 && <details className="routine-service-standard"><summary>A cada atendimento <span>{modelo.padrao_atendimento.length} orientações</span></summary><p>Use este padrão sempre que atender uma cliente. Estas orientações não entram na contagem diária.</p><ul>{modelo.padrao_atendimento.map(item => <li key={item.id}><AppIcon name={item.icone} size={18} /><span><strong>{item.titulo}</strong>{item.descricao && <small>{item.descricao}</small>}</span></li>)}</ul></details>}
 
-    {modelo?.padrao_atendimento?.length > 0 && <details className="routine-service-standard"><summary>A cada atendimento <span>{modelo.padrao_atendimento.length} orientações</span></summary><p>Use este padrão sempre que atender uma cliente. Estas orientações não entram na contagem diária.</p><ul>{modelo.padrao_atendimento.map(item => <li key={item.id}><AppIcon name={item.icone} size={18} /><span><strong>{item.titulo}</strong>{item.descricao && <small>{item.descricao}</small>}</span></li>)}</ul></details>}
+        {erro && <p className="routine-week-error" role="alert">{erro}</p>}
+        {planoAtivo?.orientacao && <aside className="routine-week-tip"><AppIcon name="assistant" size={20} /><div><strong>Orientação da Suzana</strong><p>{planoAtivo.orientacao}</p></div></aside>}
 
-    {erro && <p className="routine-week-error" role="alert">{erro}</p>}
-    {planoAtivo?.orientacao && <aside className="routine-week-tip"><AppIcon name="assistant" size={20} /><div><strong>Orientação da Suzana</strong><p>{planoAtivo.orientacao}</p></div></aside>}
-
-    {item.arquivo_url && <footer><a href={item.arquivo_url} target="_blank" rel="noopener noreferrer">Ver PDF da rotina</a><button type="button" onClick={onDownload} style={{ background: ouroGrad }}>Baixar PDF da rotina</button></footer>}
+        {item.arquivo_url && <footer><a href={item.arquivo_url} target="_blank" rel="noopener noreferrer">Ver PDF da rotina</a><button type="button" onClick={onDownload} style={{ background: ouroGrad }}>Baixar PDF da rotina</button></footer>}
+      </div>
+    </div>
   </article>
 }

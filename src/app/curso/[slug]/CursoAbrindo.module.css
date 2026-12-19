@@ -1,0 +1,48 @@
+.pagina {
+  --fundo: #f7f5f0;
+  --superficie: #e9e4d9;
+  --linha: #dcd4c4;
+  --texto: #4c4336;
+  min-height: 100dvh;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+.pagina[data-tema="escuro"] {
+  --fundo: #121210;
+  --superficie: #201e19;
+  --linha: #373227;
+  --texto: #e3cc96;
+}
+
+.conteudo {
+  width: min(100%, 1320px);
+  margin-inline: auto;
+  padding: clamp(22px, 5vw, 64px) clamp(16px, 3vw, 40px);
+}
+
+.status {
+  margin: 0 0 18px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.grade {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+
+.video, .aulas {
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+.video { aspect-ratio: 16 / 9; }
+.aulas { display: grid; gap: 12px; padding: 16px; }
+.aulas span { height: 36px; border-radius: 6px; background: var(--linha); }
+
+@media (min-width: 980px) {
+  .grade { grid-template-columns: minmax(0, 1fr) minmax(236px, 29%); }
+}

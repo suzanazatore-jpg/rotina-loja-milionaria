@@ -307,3 +307,153 @@
   color: var(--routine-text);
   cursor: pointer;
 }
+
+.pricing-step-heading,
+.pricing-step-summary { display: none; }
+
+@media (min-width: 980px) {
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) {
+    padding-top: 20px;
+  }
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) .rotina-panel-section-header {
+    margin-bottom: 18px;
+  }
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) .rotina-panel-section-title {
+    padding-bottom: 16px;
+  }
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) .rotina-panel-section-title h1 {
+    font-size: clamp(42px, 3.8vw, 62px);
+  }
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) .rotina-panel-section-title h1::before {
+    margin-bottom: 8px;
+  }
+
+  .rotina-panel-section[data-secao="rotina"] .rotina-week-priorities {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 20px;
+  }
+  .rotina-panel-section[data-secao="rotina"] .rotina-week-priorities h4 { grid-column: 1 / -1; }
+  .rotina-panel-section[data-secao="rotina"] .rotina-week-priority {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: space-between;
+    justify-items: start;
+    padding: 12px;
+    border: 1px solid var(--mobile-line);
+    border-radius: 10px;
+    background: var(--mobile-tint);
+  }
+  .rotina-panel-section[data-secao="rotina"] .rotina-week-priority > strong {
+    grid-column: 1 / -1;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  .rotina-panel-section[data-secao="rotina"] .rotina-week-priority > button:last-child { grid-column: 2; }
+  .rotina-panel-section[data-secao="rotina"] .rotina-week-priority > button { max-width: 100%; }
+  .rotina-panel-section[data-secao="rotina"] .routine-task-section-title strong { font-size: 15px; }
+  .rotina-panel-section[data-secao="rotina"] .routine-task-section-title small { font-size: 12px; }
+
+  .rotina-panel-section[data-secao="precificacao"] .pricing-fixed-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 18px;
+  }
+  .rotina-panel-section[data-secao="precificacao"] .pricing-fixed-fields label > div:focus-within {
+    outline: 2px solid var(--mobile-accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .rotina-panel-section .tool-tutorial-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr);
+    gap: clamp(16px, 1.6vw, 26px);
+  }
+  .rotina-panel-section .tool-tutorial-layout > .rotina-panel-tutorial {
+    width: 100%;
+    max-width: none;
+    margin: 0 !important;
+    align-self: start;
+  }
+  .rotina-panel-section .tool-tutorial-layout > .routine-week-card { display: contents; }
+  .rotina-panel-section .tool-tutorial-layout :is(.routine-week-overview, .routine-week-checklist, .pricing-step-guide) {
+    min-width: 0;
+    border: 1px solid var(--mobile-line);
+    border-radius: 14px;
+    background: var(--mobile-surface);
+  }
+  .rotina-panel-section .tool-tutorial-layout :is(.routine-week-checklist, .pricing-step-content) { grid-column: 1 / -1; min-width: 0; }
+  .rotina-panel-section .tool-tutorial-layout .routine-week-overview {
+    display: flex;
+    flex-direction: column;
+  }
+  .rotina-panel-section .tool-tutorial-layout .routine-week-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 16px;
+  }
+  .rotina-panel-section .tool-tutorial-layout .routine-week-mark { display: none; }
+  .rotina-panel-section .tool-tutorial-layout .routine-week-header h3 {
+    font-size: clamp(19px, 1.5vw, 25px);
+    line-height: 1.2;
+  }
+  .rotina-panel-section .tool-tutorial-layout .routine-header-download button {
+    padding: 8px 12px !important;
+    min-height: 38px;
+    font-size: 14px;
+  }
+  .rotina-panel-section .tool-tutorial-layout .routine-week-progress {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    padding: 12px 16px;
+  }
+  .rotina-panel-section .tool-tutorial-layout .routine-week-days {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    padding: 10px 12px;
+    gap: 4px;
+  }
+  .rotina-panel-section .tool-tutorial-layout .routine-week-days button { min-width: 0; padding-inline: 1px; }
+  .rotina-panel-section .tool-tutorial-layout .routine-week-days :is(strong, small, span) { font-size: 11px; line-height: 1.3; }
+  .rotina-panel-section .tool-tutorial-layout .routine-day-focus {
+    flex: 1;
+    padding: 14px 16px;
+    border-radius: 0 0 13px 13px;
+  }
+  .rotina-panel-section .tool-tutorial-layout .routine-day-focus h4 { font-size: clamp(19px, 1.4vw, 24px); }
+  .rotina-panel-section .tool-tutorial-layout .routine-day-focus p { font-size: 13px; }
+
+  .rotina-panel-section .tool-tutorial-layout .pricing-step-guide {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: clamp(18px, 2vw, 28px);
+  }
+  .rotina-panel-section .tool-tutorial-layout .pricing-step-heading {
+    display: block;
+    margin: 0;
+    font: 400 clamp(24px, 2vw, 32px)/1.15 var(--mobile-editorial);
+  }
+  .rotina-panel-section .tool-tutorial-layout .pricing-step-guide nav { display: grid !important; margin: 0 !important; }
+  .rotina-panel-section .tool-tutorial-layout .pricing-step-guide nav button { min-height: 46px; text-align: start; }
+  .rotina-panel-section .tool-tutorial-layout .pricing-step-guide > p { margin: 0 !important; font-size: 13px !important; }
+  .rotina-panel-section .tool-tutorial-layout .pricing-step-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: auto 0 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--mobile-line);
+  }
+  .rotina-panel-section .tool-tutorial-layout .pricing-step-summary dt { color: var(--mobile-muted); font-size: 13px; }
+  .rotina-panel-section .tool-tutorial-layout .pricing-step-summary dd {
+    margin: 3px 0 0;
+    font-size: clamp(16px, 1.7vw, 25px);
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .rotina-panel-section .tool-tutorial-layout .pricing-expense-totals { display: none; }
+  .rotina-panel-section .tool-tutorial-layout .pricing-step-content .pricing-center { max-width: none; }
+}

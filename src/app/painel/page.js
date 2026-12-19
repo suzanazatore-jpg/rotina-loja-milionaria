@@ -19,6 +19,7 @@ import NotificationCenter from '@/app/components/NotificationCenter'
 import NotificationPreference from './NotificationPreference'
 import { AGENTES } from '@/app/components/AgentChat'
 import DockableTutorialVideo from '@/app/components/DockableTutorialVideo'
+import { toEmbedUrl } from '@/lib/tutorialVideos'
 import './premium.css'
 import './mobile-panel.css'
 import './panel-sections.css'
@@ -616,6 +617,12 @@ export default function Painel() {
   const tituloSecao = [...menu, ...menuMobileDrawer].find(m => m.id === secao)?.label || (secao === 'bonus' ? 'Bônus' : secao === 'dados' ? 'Meus Dados' : secao === 'precificacao' ? 'Precificação e Lucro' : '')
 
   const secaoEditorial = mobilePreview ? PAINEL_SECOES[secao] : null
+  const videoDaRotina = secao === 'rotina' && toEmbedUrl(videosExplicativos.routine?.video_url)
+    ? <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.routine?.title || 'Como executar a rotina da loja'} videoUrl={videosExplicativos.routine?.video_url} coverUrl={videosExplicativos.routine?.cover_image_url} />
+    : null
+  const videoDaCalculadora = secao === 'precificacao' && toEmbedUrl(videosExplicativos.pricing?.video_url)
+    ? <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.pricing?.title || 'Como usar a calculadora de precificação'} videoUrl={videosExplicativos.pricing?.video_url} coverUrl={videosExplicativos.pricing?.cover_image_url} />
+    : null
   function voltarSecao() {
     if (secao === 'cursos') return irPara(origemCursos)
     if (secao === 'suporte' || secao === 'assistente') return irPara('ajuda')
@@ -871,8 +878,7 @@ export default function Painel() {
 
               {secao === 'precificacao' && (
                 precificacaoLiberada ? <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
-                  <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.pricing?.title || 'Como usar a calculadora de precificação'} videoUrl={videosExplicativos.pricing?.video_url} coverUrl={videosExplicativos.pricing?.cover_image_url} />
-                  <PricingCenter userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} />
+                  <PricingCenter userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} tutorial={videoDaCalculadora} />
                 </div> : <AcessoBloqueado titulo="Precificação e Lucro" texto="Esta ferramenta não está incluída no seu plano atual." ouroGrad={ouroGrad} cores={cores} />
               )}
 
@@ -948,7 +954,7 @@ export default function Painel() {
               {/* ROTINA SEMANAL INTERATIVA */}
               {secao === 'rotina' && rotinaLiberada && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-                  <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.routine?.title || 'Como executar a rotina da loja'} videoUrl={videosExplicativos.routine?.video_url} coverUrl={videosExplicativos.routine?.cover_image_url} />
+                  {(conteudosCarregando || !rotinaSemanal) && videoDaRotina}
 
                   {conteudosCarregando ? <SectionLoading label="Carregando rotina..." /> : !rotinaSemanal ? (
                     mobilePreview ? <PanelEmpty icon="routine" title="A rotina da semana ainda não foi publicada" /> :
@@ -956,7 +962,7 @@ export default function Painel() {
                       <div style={{ fontSize: '42px', marginBottom: '10px' }}>🔄</div>
                       <strong style={{ color: cores.tx2 }}>Sua rotina aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>O material ainda não foi publicado.</p>
                     </div>
-                  ) : <WeeklyRoutineCard item={rotinaSemanal} userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} onNavigate={irPara} access={{ goals: metasLiberadas, assistant: assistenteLiberado, calendar: calendarioLiberado, campaigns: campanhasLiberadas }} onDownload={() => baixarPdf(rotinaSemanal)} />}
+                  ) : <WeeklyRoutineCard item={rotinaSemanal} userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} tutorial={videoDaRotina} onNavigate={irPara} access={{ goals: metasLiberadas, assistant: assistenteLiberado, calendar: calendarioLiberado, campaigns: campanhasLiberadas }} onDownload={() => baixarPdf(rotinaSemanal)} />}
                 </div>
               )}
 
