@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { BRAND_PATH, hasBrandAccess } from '@/lib/brandOnboarding'
+import { DESAFIO_BONUS_PATH, DESAFIO_ESTOQUE_SLUG } from '@/lib/protocolRoutes'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import HomeDashboard from './HomeDashboard'
@@ -24,7 +25,6 @@ import './premium.css'
 import './mobile-panel.css'
 import './panel-sections.css'
 
-const BonusArea = dynamic(() => import('./BonusArea'))
 const CursosArea = dynamic(() => import('./CursosArea'), {
   loading: () => <SectionLoading label="Abrindo seus cursos..." />,
 })
@@ -62,7 +62,7 @@ const PAINEL_SECOES = {
   campanhas: { titulo: 'Campanhas de venda', descricao: 'Escolha o mês e acompanhe as ações da campanha.' },
   calendario: { titulo: 'Calendário de conteúdo', descricao: 'Abra o dia para ver o que postar e marcar o que já saiu.' },
   cursos: { titulo: 'Meus cursos', descricao: 'Retome uma aula ou escolha o que estudar.' },
-  bonus: { titulo: 'Bônus', descricao: 'Materiais complementares para consultar no app.' },
+  bonus: { titulo: 'Bônus do Desafio' },
   ajuda: { titulo: 'Ajuda com o aplicativo', descricao: 'Me diz o que você quer fazer na Rotina.' },
   suporte: { titulo: 'Falar com a equipe' },
   assistente: { titulo: 'Ajuda com o aplicativo' },
@@ -227,6 +227,11 @@ export default function Painel() {
   const [conteudosCarregando, setConteudosCarregando] = useState(true)
 
   const router = useRouter()
+  const desafioLiberado = protocolos.some(item => item.slug === DESAFIO_ESTOQUE_SLUG)
+
+  useEffect(() => {
+    if (!carregando && secao === 'bonus' && desafioLiberado) router.replace(DESAFIO_BONUS_PATH)
+  }, [carregando, desafioLiberado, router, secao])
 
   useEffect(() => {
     const destino = new URLSearchParams(window.location.search).get('secao')
@@ -788,7 +793,6 @@ export default function Painel() {
                     {calendarioLiberado && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCalendar" titulo="Calendário" sub="Conteúdo do mês" onClick={() => irPara('calendario')} />}
                     {precificacaoLiberada && <CardAcesso editorial={mobilePreview} apenasMobile cores={cores} icone="content" titulo="Precificação e Lucro" sub="Preço, margem e descontos" onClick={() => irPara('precificacao')} />}
                     {cursosLiberados && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCourses" titulo="Meus Cursos" sub="Aulas dos seus cursos" onClick={() => irPara('cursos')} />}
-                    <CardAcesso editorial={mobilePreview} cores={cores} icone="content" titulo="Bônus" sub="Seus PDFs de bônus" onClick={() => irPara('bonus')} />
                     {mentoriaLiberada && <CardAcesso editorial={mobilePreview} cores={cores} icone="quickCourses" titulo="Mentorias" sub="Aulas gravadas" onClick={() => irPara('mentoria')} />}
                   </div>
                 </div>
@@ -844,7 +848,9 @@ export default function Painel() {
               )}
 
               {/* MENTORIA / AULAS */}
-              {secao === 'bonus' && <BonusArea editorial={mobilePreview} cores={cores} ouro={ouro} onBack={() => setSecao('conteudos')} />}
+              {secao === 'bonus' && (desafioLiberado
+                ? <SectionLoading label="Abrindo os bônus do Desafio…" />
+                : <p>Os bônus estão disponíveis para quem tem acesso ao Desafio de 7 dias.</p>)}
               {secao === 'cursos' && <CursosArea editorial={mobilePreview} cores={cores} ouro={ouro} ouroGrad={ouroGrad} authenticatedUser={usuario} onBack={() => setSecao(origemCursos)} />}
 
               {secao === 'mentoria' && (

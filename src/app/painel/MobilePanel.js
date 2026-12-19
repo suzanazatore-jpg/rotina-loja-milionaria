@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import AppIcon from '@/app/components/AppIcon'
 import { AgentChatPanel } from '@/app/components/AgentChat'
+import { DESAFIO_ESTOQUE_SLUG } from '@/lib/protocolRoutes'
 
 const agents = [
   {
@@ -67,7 +68,6 @@ export function mobileAccessItems({
     ...(rotinaLiberada ? [{ id: 'rotina', title: 'Minha rotina', detail: 'Tarefas de hoje', icon: 'routine' }] : []),
     ...(precificacaoLiberada ? [{ id: 'precificacao', title: 'Calculadora de lucro', detail: 'Preço, custo e margem', icon: 'lucro' }] : []),
     { id: 'conteudos', title: 'Meus conteúdos', detail: 'Materiais disponíveis', icon: 'content' },
-    { id: 'bonus', title: 'Bônus', detail: 'Materiais extras', icon: 'content' },
     ...protocolos.map(({ id, slug, title }) => ({ id: `protocolo-${id}`, title, detail: 'Seu protocolo', icon: 'routine', href: `/protocolo/${encodeURIComponent(slug)}` })),
   ]
 }
@@ -212,11 +212,9 @@ const escritorio = { id: 'escritorio', title: 'Meu escritório', icon: 'settings
 
 const minhaMarcaItem = { id: 'minha-marca', title: 'Minha marca', icon: 'content' }
 
-export const DESAFIO_ESTOQUE_SLUG = 'protocolo-desencalhando-estoque-7-dias'
-
 export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdmin, minhaMarca = false }) {
   const porId = new Map(atalhos.map(item => [item.id, item]))
-  const biblioteca = ['cursos', 'mentoria', 'campanhas', 'calendario', 'bonus'].map(id => porId.get(id)).filter(Boolean)
+  const biblioteca = ['cursos', 'mentoria', 'campanhas', 'calendario'].map(id => porId.get(id)).filter(Boolean)
   const desafio = atalhos.find(item => item.href === `/protocolo/${DESAFIO_ESTOQUE_SLUG}`)
   if (desafio) biblioteca.push({ ...desafio, title: 'Desafio de 7 dias' })
 

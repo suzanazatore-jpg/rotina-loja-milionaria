@@ -4,6 +4,8 @@ import { normalizeProtocolProducts } from '@/lib/protocolProducts'
 import ProtocolLoading from '../ProtocolLoading'
 import ProductEditor from './ProductEditor'
 import ProtocolPdf from './ProtocolPdf'
+import ProtocolBonus from './ProtocolBonus'
+import { DESAFIO_BONUS_ANCHOR, DESAFIO_ESTOQUE_SLUG } from '@/lib/protocolRoutes'
 import { cashRegisterAudio } from '@/lib/cashRegisterAudio'
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -18,7 +20,7 @@ import { AskAgentButton } from '@/app/components/AgentChat'
 import './protocolo.css'
 
 const money = cents => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format((cents || 0) / 100)
-const DEMO_SLUG = 'protocolo-desencalhando-estoque-7-dias'
+const DEMO_SLUG = DESAFIO_ESTOQUE_SLUG
 const DEMO_COURSE_ID = '9276bff2-8bbe-4ff9-83f1-c3ba8323bc7d'
 const digits = raw => {
   const value = String(raw || '').trim().replace(/\s/g, '').replace(/^R\$/i, '')
@@ -59,6 +61,7 @@ export default function Protocolo({ params }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState(null)
+  const bonusRef = useRef(null)
   const [lot, setLot] = useState('')
   const [products, setProducts] = useState([{ name: '', quantity: '' }])
   const [editingProducts, setEditingProducts] = useState(false)
@@ -230,6 +233,9 @@ export default function Protocolo({ params }) {
   }, [])
   useEffect(()=>{const requests=pdfRequest;return ()=>{requests.current++}},[])
   useEffect(()=>()=>{saleAudio.current?.pause()},[])
+  useEffect(() => {
+    if (!loading && window.location.hash === `#${DESAFIO_BONUS_ANCHOR}`) bonusRef.current?.scrollIntoView()
+  }, [loading, painelPreview])
   function selectDay(index) {
     if (index >= day) return
     pdfRequest.current++;setPdfLoading(false);setPdfError('');setSavedMessage('');setPdfUrl('');setSelected(index);loadDraft(lessons[index],data.entries);router.replace(`/protocolo/${slug}?${demo?'demo=1&':preview?'preview=1&':''}aula=${lessons[index].id}`, { scroll: false })
@@ -239,10 +245,11 @@ export default function Protocolo({ params }) {
   if (!course || !data) return <div className="pro-page pro-center"><p>{error || 'Protocolo não disponível.'}</p><button onClick={() => router.push('/painel?secao=conteudos')}>Voltar</button></div>
 
   const editorial = painelPreview && !preview && !demo
-  return <LinkedPanelFrame preview={editorial} secao={slug === DEMO_SLUG ? 'desafio' : 'protocolo'} titulo={course.title}>
+  const temBonus = slug === DESAFIO_ESTOQUE_SLUG && !preview
+  return <LinkedPanelFrame preview={editorial} secao={slug === DESAFIO_ESTOQUE_SLUG ? 'desafio' : 'protocolo'} titulo={course.title}>
     <div className={`pro-page${editorial ? '' : ` pro-theme-${theme}`}`}>
     {!editorial && <header className="pro-header"><div><span className="pro-overline">Suzana Zatorre · meu curso</span><h1>{course.title}</h1></div>{preview && <button className="pro-quiet" onClick={()=>router.push(`/admin/cursos/conteudo?id=${course.id}`)}>← Voltar ao ADM</button>}</header>}
-    <nav className="pro-section-nav" aria-label="Conteúdo deste dia"><a href="#pro-aula">Aula</a><a href="#pro-tarefa">PDF</a>{data.run?<><a href="#pro-acoes">Tarefas</a><a href="#pro-registro">Registro</a><a href="#pro-vendas">Vendas</a></>:<a href="#pro-produtos">Produtos</a>}</nav>
+    <nav className="pro-section-nav" aria-label="Conteúdo do Desafio"><a href="#pro-aula">Aula</a><a href="#pro-tarefa">PDF</a>{data.run?<><a href="#pro-acoes">Tarefas</a><a href="#pro-registro">Registro</a><a href="#pro-vendas">Vendas</a></>:<a href="#pro-produtos">Produtos</a>}{temBonus && <a href={`#${DESAFIO_BONUS_ANCHOR}`}>Bônus</a>}</nav>
     <main className="pro-main">
       {!preview && !editorial && <button className="pro-quiet" onClick={() => router.push('/painel?secao=conteudos')}>← Voltar ao painel</button>}
       {preview&&<div className="pro-preview" role="status"><strong>{demo?'Demonstração do aplicativo':'Prévia do ADM'}</strong> · dados fictícios. Você pode navegar e testar os registros; nada aqui é salvo na conta da aluna.</div>}
@@ -250,6 +257,10 @@ export default function Protocolo({ params }) {
       {lesson && <section id="pro-aula" className="pro-card pro-lesson-first"><div className="pro-video">{embed(lesson.video_url) ? <iframe key={lesson.id} src={embed(lesson.video_url)} title={lesson.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen /> : <p>Vídeo ainda não disponível.</p>}</div><div className="pro-continue"><a href="#pro-tarefa">Continue abaixo: PDF, tarefas e vendas ↓</a></div><span className="pro-overline">Dia {selected+1} de 7 · aula + missão</span><h2>{lesson.title}</h2><details className="pro-lesson-description"><summary>Ver orientação completa do dia</summary><p>{lesson.description}</p></details><div style={{marginTop:14}}><AskAgentButton mode="vendas" label="Escrever a mensagem de hoje para minhas clientes" prompt="Escreva as mensagens de WhatsApp que eu mando hoje para as minhas clientes, seguindo a missão deste dia do desafio. Faça uma versão para clientes antigas e outra para quem só perguntou." context={`Desafio: ${course.title}\nDia ${selected+1} de 7: ${lesson.title}\nOrientação do dia: ${lesson.description || ''}`} /></div></section>}
       <nav className="pro-days" aria-label="Dias do Protocolo">{lessons.map((item,index)=><button key={item.id} disabled={index>=day} aria-current={index===selected?'step':undefined} onClick={()=>selectDay(index)}><span>Dia</span><strong>{data.entries.some(row=>row.lesson_id===item.id&&row.completed_at)?'✓':index>=day?'🔒':String(index+1)}</strong></button>)}</nav>
       {lesson && <section id="pro-tarefa" className="pro-card"><span className="pro-overline">Tarefa do dia</span>{materials.filter(item=>item.lesson_id===lesson.id).map(item=><button key={item.id} className="pro-material" onClick={()=>downloadMaterial(item)}>Ler PDF no app <span>{item.title}</span></button>)}{pdfLoading&&<p role="status">Abrindo a tarefa em PDF…</p>}{pdfError&&<p role="alert">{pdfError} Toque no arquivo acima para tentar novamente.</p>}{pdfUrl && <ProtocolPdf key={pdfUrl} url={pdfUrl} />}</section>}
+      {temBonus && <section id={DESAFIO_BONUS_ANCHOR} ref={bonusRef} className="pro-card" aria-labelledby="pro-bonus-title">
+        <h2 id="pro-bonus-title">Bônus do Desafio</h2>
+        <ProtocolBonus key={course.id} courseId={course.id} />
+      </section>}
       {!data.run ? <section id="pro-produtos" className="pro-card pro-start"><span className="pro-overline">Antes de começar</span><h2>Quais produtos você vai vender?</h2><p>Monte a lista de produtos da sua campanha de 7 dias. O total de peças será somado automaticamente.</p>
         <label>Nome da campanha (opcional)<input value={lot} maxLength={120} onChange={e=>setLot(e.target.value)} placeholder="Ex.: estoque da coleção anterior" /></label>
         <ProductEditor products={products} setProducts={setProducts} busy={busy} />

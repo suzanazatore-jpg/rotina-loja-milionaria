@@ -35,3 +35,17 @@
 
 /* O vídeo do dia cabe inteiro na tela, sem rolar. */
 .pro-lesson-first .pro-video{width:min(100%,calc((100dvh - 210px) * 16 / 9));margin-inline:auto}
+
+.pro-section-nav:has(a[href="#pro-bonus"]) { overflow-x: auto; justify-content: safe center; }
+.pro-section-nav:has(a[href="#pro-bonus"]) a { flex: none; }
+.pro-bonus-list { list-style: none; padding: 0; margin: 0; }
+.pro-bonus-list .pro-material {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.pro-bonus-reader { margin-top: 18px; }
