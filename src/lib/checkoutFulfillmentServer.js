@@ -97,6 +97,16 @@ export async function fulfillPaidOrder(db, orderId) {
   try {
     const customer = await checked(db.from('customers').select('*').eq('id', order.customer_id).single())
     const plans = await loadPurchasedPlans(db, order)
+    const nativeTraffic = process.env.TRAFFIC_SUBSCRIPTION_RENEWAL_ENABLED === 'true' &&
+      process.env.VERCEL_ENV === 'production' && process.env.PAGARME_BASE_URL === 'https://api.pagar.me/core/v5' &&
+      await checked(db.rpc('checkout_is_traffic_subscription_order',{p_order:order.id})) === true
+    const trafficRenewal = nativeTraffic && Boolean(order.parent_order_id)
+    if (nativeTraffic) {
+      if (process.env.CHECKOUT_ACCESS_LEDGER_ENABLED !== 'true') throw new PaymentError('Assinatura exige ledger de acesso.',503)
+      const expires = await checked(db.rpc('checkout_traffic_access_expiry',{p_order:order.id}))
+      if (!expires || plans.length !== 1) throw new PaymentError('Fatura ou plano de assinatura não verificados.',409)
+      plans[0].expires_at = expires
+    }
     if (!plans.length) {
       await checked(db.from('webhook_events').update({
         processed_at: new Date().toISOString(), error: null,
@@ -107,6 +117,7 @@ export async function fulfillPaidOrder(db, orderId) {
     const expiration = plans.map(plan => plan.expires_at).sort().at(-1)
     let profile = await checked(db.from('perfis').select('id,acesso_expira_em').eq('email', customer.email).maybeSingle())
     let password
+    if (trafficRenewal && (!profile || profile.id !== customer.profile_id)) throw new PaymentError('Renovação requer a conta original do cliente.',409)
     if (!profile) {
       // A senha inicial tem seis dígitos, sem zero à esquerda, para manter o mesmo valor em todos os canais.
       password = String(randomInt(100_000, 1_000_000))
@@ -146,15 +157,16 @@ export async function fulfillPaidOrder(db, orderId) {
     }
     await checked(db.from('customers').update({ profile_id: profile.id }).eq('id', customer.id))
     // Falha de email fica registrada para reenvio no painel; não repete a liberação.
-    let emailStatus = 'sent'
+    let emailStatus = trafficRenewal ? 'suppressed' : 'sent'
     try {
-      if (password) await enviarEmailBoasVindas({ nome: customer.name, email: customer.email, senha: password })
+      if (trafficRenewal) { /* Renewal notification is handled only by the official API after approval. */ }
+      else if (password) await enviarEmailBoasVindas({ nome: customer.name, email: customer.email, senha: password })
       else await enviarEmailRenovacao({ nome: customer.name, email: customer.email, valor: (order.total_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), proximaCobranca: new Date(expiration).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })
     } catch { emailStatus = 'failed' }
     await checked(db.from('webhook_events').update({ processed_at: new Date().toISOString(), error: emailStatus === 'failed' ? 'Email não enviado; reenviar pelo painel de alunas.' : null, payload: { order_id: order.id, profile_id: profile.id, plan_ids: plans.map(plan => plan.id), email_status: emailStatus } }).eq('id', event.id))
     // Aciona o Pabbly somente depois de concluir a liberação, sem aguardar a rede no checkout.
     // Nunca executa envios reais em build, testes ou ambientes preview.
-    if (process.env.VERCEL_ENV === 'production') {
+    if (!trafficRenewal && process.env.VERCEL_ENV === 'production') {
       try {
         const {after} = await import('next/server')
         after(async () => {
