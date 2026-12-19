@@ -17,7 +17,7 @@ export function gatewayConfiguration(env = process.env) {
 
 export async function pagarme(path, { method = 'GET', body, idempotencyKey } = {}, fetcher = fetch) {
   const { base, key } = gatewayConfiguration()
-  if (!/^\/(orders|subscriptions|plans|charges|customers)(\/[a-zA-Z0-9_-]+)?(\/cards)?$/.test(path)) throw new PaymentError('Recurso inválido.')
+  if (!/^\/(orders|subscriptions|plans|charges|customers)(\/[a-zA-Z0-9_-]+)?(\/cards)?$/.test(path) && !(method === 'GET' && /^\/invoices\/in_[a-zA-Z0-9]{1,90}$/.test(path))) throw new PaymentError('Recurso inválido.')
   const response = await fetcher(`${base}${path}`, {
     method, cache: 'no-store', signal: AbortSignal.timeout(20000),
     headers: { Authorization: `Basic ${Buffer.from(`${key}:`).toString('base64')}`, 'Content-Type': 'application/json', 'User-Agent': 'suzana-checkout/1.0', ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
