@@ -623,6 +623,13 @@ export default function Painel() {
   const videoDaCalculadora = secao === 'precificacao' && toEmbedUrl(videosExplicativos.pricing?.video_url)
     ? <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.pricing?.title || 'Como usar a calculadora de precificação'} videoUrl={videosExplicativos.pricing?.video_url} coverUrl={videosExplicativos.pricing?.cover_image_url} />
     : null
+  const videoDaCampanha = secao === 'campanhas' && toEmbedUrl(videosExplicativos.campaigns?.video_url)
+    ? <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.campaigns?.title || 'Como usar a campanha do mês'} videoUrl={videosExplicativos.campaigns?.video_url} coverUrl={videosExplicativos.campaigns?.cover_image_url} />
+    : null
+  const videoDoCalendario = secao === 'calendario' && toEmbedUrl(videosExplicativos.calendar?.video_url)
+    ? <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.calendar?.title || 'Como usar o calendário de postagens'} videoUrl={videosExplicativos.calendar?.video_url} coverUrl={videosExplicativos.calendar?.cover_image_url} />
+    : null
+  const campanhaAtiva = campanhas.find(item => item.mes_ano === mesSelecionadoCamp) || campanhas[0]
   function voltarSecao() {
     if (secao === 'cursos') return irPara(origemCursos)
     if (secao === 'suporte' || secao === 'assistente') return irPara('ajuda')
@@ -903,7 +910,7 @@ export default function Painel() {
               {secao === 'campanhas' && campanhasLiberadas && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
                   {!mobilePreview && <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />}
-                  <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.campaigns?.title || 'Como usar a campanha do mês'} videoUrl={videosExplicativos.campaigns?.video_url} coverUrl={videosExplicativos.campaigns?.cover_image_url} />
+                  {(!mobilePreview || conteudosCarregando || !campanhaAtiva) && videoDaCampanha}
                   {!mobilePreview && <div style={{ position: 'relative', overflow: 'hidden', background: tema === 'escuro' ? 'linear-gradient(135deg,#1b1608,#111 65%)' : 'linear-gradient(135deg,#fff4c7,#fff 70%)', border: `1px solid ${tema === 'escuro' ? '#554717' : '#ddc779'}`, borderRadius: '18px', padding: '23px', marginBottom: '18px' }}>
                     <div style={{ position: 'absolute', right: '-18px', top: '-22px', fontSize: '100px', opacity: .055 }}>🎯</div>
                     <p style={{ color: ouro, fontSize: '10px', fontWeight: 900, letterSpacing: '.13em', margin: '0 0 7px' }}>AÇÃO DO MÊS</p>
@@ -911,14 +918,13 @@ export default function Painel() {
                     <p style={{ fontSize: '13px', color: cores.tx2, margin: 0, lineHeight: 1.55, maxWidth: '520px' }}>Estratégias prontas para movimentar sua loja, ativar clientes e vender mais.</p>
                   </div>}
 
-                  {conteudosCarregando ? <SectionLoading label="Carregando campanhas..." /> : !campanhas.length ? (mobilePreview ? <PanelEmpty icon="campaigns" title="Ainda não há campanha para este mês" /> : <div style={{ textAlign: 'center', padding: '54px 20px', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', color: cores.tx3 }}><div style={{ fontSize: '42px', marginBottom: '10px' }}>🎯</div><strong style={{ color: cores.tx2 }}>A próxima campanha aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>Ainda não há material disponível.</p></div>) : <>
-                    <div className="rotina-panel-months" style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '1px 1px 7px', marginBottom: '12px' }}>{campanhas.map(item => <button key={item.mes_ano} aria-pressed={mesSelecionadoCamp === item.mes_ano} onClick={() => setMesSelecionadoCamp(item.mes_ano)} style={{ flexShrink: 0, padding: '9px 15px', borderRadius: '9px', whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 800, cursor: 'pointer', border: mesSelecionadoCamp === item.mes_ano ? `1px solid ${ouro}` : `1px solid ${cores.borda}`, background: mesSelecionadoCamp === item.mes_ano ? (tema === 'escuro' ? '#2d270f' : '#fff5cf') : cores.card, color: mesSelecionadoCamp === item.mes_ano ? ouro : cores.tx2 }}>{rotuloMesCurto(item.mes_ano)}</button>)}</div>
-                    {(() => {
-                      const item = campanhas.find(c => c.mes_ano === mesSelecionadoCamp) || campanhas[0]
-                      if (!item) return null
-                      return <CampaignJourney key={item.id} item={item} userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} onDownload={() => baixarPdf(item)} />
-                    })()}
-                  </>}
+                  {conteudosCarregando ? <SectionLoading label="Carregando campanhas..." /> : !campanhaAtiva ? (mobilePreview ? <PanelEmpty icon="campaigns" title="Ainda não há campanha para este mês" /> : <div style={{ textAlign: 'center', padding: '54px 20px', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', color: cores.tx3 }}><div style={{ fontSize: '42px', marginBottom: '10px' }}>🎯</div><strong style={{ color: cores.tx2 }}>A próxima campanha aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>Ainda não há material disponível.</p></div>) : (
+                    <div className={mobilePreview && videoDaCampanha ? 'tool-tutorial-layout monthly-tool-layout' : undefined}>
+                      {mobilePreview && videoDaCampanha}
+                      <SeletorMeses meses={campanhas.map(item => item.mes_ano)} mesAtivo={campanhaAtiva.mes_ano} onSelect={setMesSelecionadoCamp} label="Mês da campanha" cores={cores} ouro={ouro} tema={tema} />
+                      <CampaignJourney key={campanhaAtiva.id} item={campanhaAtiva} userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} onDownload={() => baixarPdf(campanhaAtiva)} />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -926,7 +932,7 @@ export default function Painel() {
               {secao === 'calendario' && calendarioLiberado && (
                 <div style={{ maxWidth: '760px', margin: '0 auto' }}>
                   {!mobilePreview && <VoltarConteudos onClick={() => setSecao('conteudos')} cores={cores} />}
-                  <VideoExplicativo editorial={mobilePreview} cores={cores} ouro={ouro} titulo={videosExplicativos.calendar?.title || 'Como usar o calendário de postagens'} videoUrl={videosExplicativos.calendar?.video_url} coverUrl={videosExplicativos.calendar?.cover_image_url} />
+                  {(!mobilePreview || conteudosCarregando) && videoDoCalendario}
                   {!mobilePreview && <div style={{ background: tema === 'escuro' ? 'linear-gradient(145deg,#17150f,#111)' : 'linear-gradient(145deg,#fffaf0,#fff)', border: `1px solid ${tema === 'escuro' ? '#4a4020' : '#ddc779'}`, borderRadius: '18px', padding: '22px', marginBottom: '18px' }}>
                     <p style={{ color: ouro, fontSize: '10px', fontWeight: 900, letterSpacing: '.13em', margin: '0 0 7px' }}>PLANEJAMENTO MENSAL</p>
                     <h2 style={{ fontSize: '22px', fontWeight: 900, margin: '0 0 6px', color: cores.tx }}>Calendário de Conteúdo</h2>
@@ -939,14 +945,15 @@ export default function Painel() {
                       ...pdfsCalendario.map(item => item.mes_ano),
                       ...acoesCalendario.map(item => item.planning_month || String(item.action_date).slice(0, 7)),
                     ])].filter(Boolean).sort().reverse()
-                    if (!meses.length) return mobilePreview ? <PanelEmpty icon="calendar" title="Ainda não há ações no calendário" /> : <div style={{ textAlign: 'center', padding: '54px 20px', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', color: cores.tx3 }}><div style={{ fontSize: '42px', marginBottom: '10px' }}>📅</div><strong style={{ color: cores.tx2 }}>O próximo calendário aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>Ainda não há ações disponíveis.</p></div>
+                    if (!meses.length) return mobilePreview ? <>{videoDoCalendario}<PanelEmpty icon="calendar" title="Ainda não há ações no calendário" /></> : <div style={{ textAlign: 'center', padding: '54px 20px', background: cores.card, border: `1px solid ${cores.borda}`, borderRadius: '16px', color: cores.tx3 }}><div style={{ fontSize: '42px', marginBottom: '10px' }}>📅</div><strong style={{ color: cores.tx2 }}>O próximo calendário aparecerá aqui</strong><p style={{ fontSize: '13px', margin: '6px 0 0' }}>Ainda não há ações disponíveis.</p></div>
                     const mesAtivo = meses.includes(mesSelecionado) ? mesSelecionado : meses[0]
                     const itemPdf = calendario.find(item => item.mes_ano === mesAtivo)
                     const acoesDoMes = acoesCalendario.filter(item => (item.planning_month || String(item.action_date).slice(0, 7)) === mesAtivo)
-                    return <>
-                      <div className="rotina-panel-months" style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '1px 1px 7px', marginBottom: '12px' }}>{meses.map(mes => <button key={mes} aria-pressed={mesAtivo === mes} onClick={() => setMesSelecionado(mes)} style={{ flexShrink: 0, padding: '9px 15px', borderRadius: '9px', whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 800, cursor: 'pointer', border: mesAtivo === mes ? `1px solid ${ouro}` : `1px solid ${cores.borda}`, background: mesAtivo === mes ? (tema === 'escuro' ? '#2d270f' : '#fff5cf') : cores.card, color: mesAtivo === mes ? ouro : cores.tx2 }}>{rotuloMesCurto(mes)}</button>)}</div>
+                    return <div className={mobilePreview && videoDoCalendario ? 'tool-tutorial-layout monthly-tool-layout' : undefined}>
+                      {mobilePreview && videoDoCalendario}
+                      <SeletorMeses meses={meses} mesAtivo={mesAtivo} onSelect={setMesSelecionado} label="Mês do calendário" cores={cores} ouro={ouro} tema={tema} />
                       <InteractiveCalendar key={mesAtivo} mesAno={mesAtivo} actions={acoesDoMes} pdfItem={itemPdf} pdfs={pdfsCalendario.filter(item => item.mes_ano === mesAtivo)} userId={usuario?.id} cores={cores} ouro={ouro} ouroGrad={ouroGrad} onDownload={() => itemPdf && baixarPdf(itemPdf)} />
-                    </>
+                    </div>
                   })()}
                 </div>
               )}
@@ -1055,6 +1062,19 @@ function VoltarConteudos({ onClick, cores }) {
 // Vídeo explicativo na tela; ao rolar com o vídeo tocando, ele vira um mini player no canto.
 function VideoExplicativo({ editorial, cores, ouro, titulo, videoUrl, coverUrl }) {
   return <DockableTutorialVideo className={editorial ? 'rotina-panel-tutorial' : undefined} videoUrl={videoUrl} coverUrl={coverUrl} title={titulo} cores={cores} ouro={ouro} />
+}
+
+function SeletorMeses({ meses, mesAtivo, onSelect, label, cores, ouro, tema }) {
+  return <nav className="rotina-panel-months" aria-label={label}>
+    {meses.map(mes => {
+      const selecionado = mes === mesAtivo
+      return <button key={mes} type="button" aria-pressed={selecionado} onClick={() => onSelect(mes)} style={{
+        border: `1px solid ${selecionado ? ouro : cores.borda}`,
+        background: selecionado ? (tema === 'escuro' ? '#2d270f' : '#fff5cf') : cores.card,
+        color: selecionado ? ouro : cores.tx2,
+      }}>{rotuloMesCurto(mes)}</button>
+    })}
+  </nav>
 }
 
 function bniStyle(cores, ouro, ativo) {

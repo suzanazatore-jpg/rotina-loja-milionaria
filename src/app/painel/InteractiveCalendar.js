@@ -98,25 +98,27 @@ export default function InteractiveCalendar({ mesAno, actions = [], pdfItem, pdf
   const temPdf = Boolean(formatos.length || pdfItem?.arquivo_url || actions.length)
 
   return <article className="interactive-calendar interactive-calendar-package" style={{ background: cores.card, borderColor: ouro }}>
-    <section className="interactive-calendar-summary interactive-calendar-package-header" style={{ borderColor: cores.borda }}>
-      <div><small style={{ color: ouro }}>PLANEJAMENTO COMPLETO DO MÊS</small><h3 style={{ color: cores.tx }}>{pdfItem?.titulo || `${MESES[mes - 1]} de ${ano}`}</h3><p style={{ color: cores.tx2 }}>{pdfItem?.descricao || 'PDF completo e estratégias organizadas para colocar em prática.'}</p></div>
-      <div className="interactive-calendar-package-side">
-        {actions.length > 0 && <div className="interactive-calendar-progress"><strong style={{ color: ouro }}>{percentual}%</strong><span style={{ background: cores.card2 }}><i style={{ width: `${percentual}%`, background: ouroGrad }} /></span><small style={{ color: cores.tx2 }}>{concluidas} de {actions.length} concluídas</small></div>}
-        {temPdf && <div className="interactive-calendar-package-pdf">
-          {formatos.map(formato => (
-            <MonthlyPdfButton key={formato} tipo="calendario" mes={mesAno} formato={formato} style={{ background: ouroGrad }}>
-              Baixar {calendarPdfFormats[formato]}
-            </MonthlyPdfButton>
-          ))}
-          {pdfItem?.arquivo_url && <a href={pdfItem.arquivo_url} target="_blank" rel="noopener noreferrer">Ver PDF completo</a>}
-          {(!formatos.length || pdfItem?.arquivo_url) && <MonthlyPdfButton key={mesAno} tipo="calendario" mes={mesAno} arquivoUrl={pdfItem?.arquivo_url} onDownload={onDownload} style={{ background: ouroGrad }}>Baixar PDF</MonthlyPdfButton>}
-        </div>}
-      </div>
-    </section>
+    <div className="monthly-tool-overview">
+      <section className="interactive-calendar-summary interactive-calendar-package-header" style={{ borderColor: cores.borda }}>
+        <div><small style={{ color: ouro }}>PLANEJAMENTO COMPLETO DO MÊS</small><h3 style={{ color: cores.tx }}>{pdfItem?.titulo || `${MESES[mes - 1]} de ${ano}`}</h3><p style={{ color: cores.tx2 }}>{pdfItem?.descricao || 'PDF completo e estratégias organizadas para colocar em prática.'}</p></div>
+        <div className="interactive-calendar-package-side">
+          {actions.length > 0 && <div className="interactive-calendar-progress"><strong style={{ color: ouro }}>{percentual}%</strong><span style={{ background: cores.card2 }}><i style={{ width: `${percentual}%`, background: ouroGrad }} /></span><small style={{ color: cores.tx2 }}>{concluidas} de {actions.length} concluídas</small></div>}
+          {temPdf && <div className="interactive-calendar-package-pdf">
+            {formatos.map(formato => (
+              <MonthlyPdfButton key={formato} tipo="calendario" mes={mesAno} formato={formato} style={{ background: ouroGrad }}>
+                Baixar {calendarPdfFormats[formato]}
+              </MonthlyPdfButton>
+            ))}
+            {pdfItem?.arquivo_url && <a href={pdfItem.arquivo_url} target="_blank" rel="noopener noreferrer">Ver PDF completo</a>}
+            {(!formatos.length || pdfItem?.arquivo_url) && <MonthlyPdfButton key={mesAno} tipo="calendario" mes={mesAno} arquivoUrl={pdfItem?.arquivo_url} onDownload={onDownload} style={{ background: ouroGrad }}>Baixar PDF</MonthlyPdfButton>}
+          </div>}
+        </div>
+      </section>
 
-    <div className="interactive-calendar-package-status"><span style={{ color: temPdf ? '#55c99a' : cores.tx3 }}>{formatos.length === 2 ? '✓ Feed e Stories disponíveis' : temPdf ? '✓ PDF disponível' : '○ Sem PDF'}</span><span style={{ color: actions.length ? ouro : cores.tx3 }}>{actions.length} {actions.length === 1 ? 'ação interativa' : 'ações interativas'}</span></div>
+      <div className="interactive-calendar-package-status"><span style={{ color: temPdf ? '#55c99a' : cores.tx3 }}>{formatos.length === 2 ? '✓ Feed e Stories disponíveis' : temPdf ? '✓ PDF disponível' : '○ Sem PDF'}</span><span style={{ color: actions.length ? ouro : cores.tx3 }}>{actions.length} {actions.length === 1 ? 'ação interativa' : 'ações interativas'}</span></div>
+    </div>
 
-    <div className="interactive-calendar-package-body">
+    <div className="interactive-calendar-package-body monthly-tool-content">
       {actions.length > 0 && <>
 
       {porData[hoje]?.length > 0 && <button type="button" className="interactive-calendar-today" onClick={() => setDataSelecionada(hoje)} style={{ borderColor: ouro, background: cores.card, color: cores.tx }}><AppIcon name="calendar" size={18} /><span><strong>Você tem {porData[hoje].length} {porData[hoje].length === 1 ? 'ação' : 'ações'} para hoje</strong><small style={{ color: cores.tx2 }}>Toque para abrir o plano do dia</small></span><b style={{ color: ouro }}>→</b></button>}

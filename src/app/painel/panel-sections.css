@@ -94,6 +94,24 @@
 .rotina-panel-section[data-secao] > :is(div, section, article):not(.premium-hub) { max-width: none !important; }
 .rotina-panel-section[data-secao]:is([data-secao="dados"], [data-secao="suporte"], [data-secao="assistente"]) > div { max-width: 920px !important; margin-inline-start: 0 !important; }
 
+.rotina-panel-months {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 1px 1px 7px;
+  margin-bottom: 12px;
+}
+.rotina-panel-months button {
+  flex-shrink: 0;
+  padding: 9px 15px;
+  border-radius: 9px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.monthly-tool-overview { display: contents; }
+
 .rotina-panel-section .rotina-panel-months button,
 .rotina-panel-section .routine-week-days button {
   min-height: 44px;
@@ -312,19 +330,19 @@
 .pricing-step-summary { display: none; }
 
 @media (min-width: 980px) {
-  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) {
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"], [data-secao="campanhas"], [data-secao="calendario"]) {
     padding-top: 20px;
   }
-  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) .rotina-panel-section-header {
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"], [data-secao="campanhas"], [data-secao="calendario"]) .rotina-panel-section-header {
     margin-bottom: 18px;
   }
-  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) .rotina-panel-section-title {
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"], [data-secao="campanhas"], [data-secao="calendario"]) .rotina-panel-section-title {
     padding-bottom: 16px;
   }
-  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) .rotina-panel-section-title h1 {
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"], [data-secao="campanhas"], [data-secao="calendario"]) .rotina-panel-section-title h1 {
     font-size: clamp(42px, 3.8vw, 62px);
   }
-  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"]) .rotina-panel-section-title h1::before {
+  .rotina-panel-section:is([data-secao="rotina"], [data-secao="precificacao"], [data-secao="campanhas"], [data-secao="calendario"]) .rotina-panel-section-title h1::before {
     margin-bottom: 8px;
   }
 
@@ -456,4 +474,49 @@
   }
   .rotina-panel-section .tool-tutorial-layout .pricing-expense-totals { display: none; }
   .rotina-panel-section .tool-tutorial-layout .pricing-step-content .pricing-center { max-width: none; }
+
+  .rotina-panel-section .monthly-tool-layout {
+    grid-template-areas: "tutorial meses" "tutorial resumo" "acoes acoes";
+    grid-template-rows: auto 1fr auto;
+    row-gap: 12px;
+  }
+  .monthly-tool-layout > .rotina-panel-tutorial { grid-area: tutorial; }
+  .monthly-tool-layout > :is(.campaign-journey, .interactive-calendar-package) { display: contents; }
+  .monthly-tool-layout :is(.rotina-panel-months, .monthly-tool-overview, .monthly-tool-content) {
+    min-width: 0;
+    border: 1px solid var(--mobile-line);
+    border-radius: 14px;
+    background: var(--mobile-surface);
+  }
+  .monthly-tool-layout > .rotina-panel-months {
+    grid-area: meses;
+    margin: 0;
+    padding: 10px;
+  }
+  .monthly-tool-layout .monthly-tool-overview {
+    grid-area: resumo;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .monthly-tool-layout .monthly-tool-content { grid-area: acoes; margin-top: 10px; }
+  .rotina-panel-section .monthly-tool-layout :is(.campaign-journey-header, .interactive-calendar-package-header) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 16px;
+  }
+  .monthly-tool-layout .campaign-journey-mark { display: none; }
+  .monthly-tool-layout .campaign-journey-header p {
+    font-size: clamp(19px, 1.5vw, 25px);
+    line-height: 1.2;
+  }
+  .monthly-tool-layout .campaign-journey-progress { flex: 1; border-bottom: 0; }
+  .monthly-tool-layout .campaign-journey-progress p { font-size: 13px; line-height: 1.5; }
+  .monthly-tool-layout .campaign-journey-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monthly-tool-layout .interactive-calendar-package-header h3 {
+    font-size: clamp(20px, 1.6vw, 26px);
+    line-height: 1.2;
+  }
+  .monthly-tool-layout .interactive-calendar-package-side { justify-items: start; }
+  .monthly-tool-layout .interactive-calendar-package-status { flex: 1; align-content: start; border-bottom: 0; }
 }
