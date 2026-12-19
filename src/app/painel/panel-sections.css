@@ -294,9 +294,9 @@
   .rotina-panel-lesson.rotina-mobile-visual { --desktop-rail: 68px; }
   .rotina-panel-lesson .rotina-desktop-sidebar { padding-inline: 8px; }
   .rotina-panel-lesson :is(.rotina-desktop-brand small, .rotina-desktop-brand strong, .rotina-desktop-nav-group p, .rotina-desktop-signout) { display: none; }
-  .rotina-panel-lesson .rotina-desktop-sidebar :is(button, summary) > span,
+  .rotina-panel-lesson .rotina-desktop-sidebar :is(button, summary, a) > span,
   .rotina-panel-lesson .rotina-desktop-nav-group summary svg:last-child { display: none; }
-  .rotina-panel-lesson .rotina-desktop-sidebar :is(button, summary) { justify-content: center; padding: 6px 0; }
+  .rotina-panel-lesson .rotina-desktop-sidebar :is(button, summary, a) { justify-content: center; padding: 6px 0; }
   .rotina-panel-lesson .rotina-desktop-brand { padding-inline: 4px; }
   .rotina-panel-lesson .rotina-desktop-nav-group details ul { margin: 2px 0 4px; padding: 0; border: 0; }
   .rotina-panel-lesson .rotina-panel-section { padding-top: 14px; }

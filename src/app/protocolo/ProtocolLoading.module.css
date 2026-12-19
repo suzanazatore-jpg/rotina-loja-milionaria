@@ -1,0 +1,37 @@
+.pagina {
+  --fundo: #f7f5f0;
+  --texto: #29231c;
+  --suave: #65594d;
+  --superficie: #ebe5d9;
+  --linha: #e0d7c5;
+  min-height: 100dvh;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+.pagina[data-tema="escuro"] {
+  --fundo: #121210;
+  --texto: #f1e9d9;
+  --suave: #c8beaa;
+  --superficie: #201e19;
+  --linha: #373227;
+}
+
+.conteudo {
+  width: min(100%, 1150px);
+  margin-inline: auto;
+  padding: clamp(24px, 5vw, 72px) clamp(18px, 3vw, 44px);
+}
+
+.conteudo h1 { margin: 0 0 22px; font: 400 clamp(30px, 4vw, 56px)/1.1 Georgia, serif; }
+.conteudo p { margin: 14px 0 0; color: var(--suave); font-size: 15px; }
+.pagina[data-no-painel] { min-height: 0; background: transparent; }
+.pagina[data-no-painel] .conteudo { padding-block: 20px; }
+.video {
+  width: min(100%, calc((100dvh - 210px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+}

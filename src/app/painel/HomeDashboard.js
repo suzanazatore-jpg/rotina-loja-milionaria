@@ -197,7 +197,6 @@ export default function HomeDashboard({
   const atalhosRapidos = [
     ...(trafegoLiberado ? [['campaigns', 'Relatórios de tráfego', 'Anúncios e resultados da sua loja', 'trafego']] : []),
     ...(cursosLiberados ? [['quickCourses', 'Meus Cursos', 'Aulas dos seus cursos', 'cursos']] : []),
-    ['content', 'Bônus', 'Seus PDFs de bônus', 'bonus'],
     ...(mentoriaLiberada ? [['quickCourses', 'Mentorias', 'Encontros e gravações', 'mentoria']] : []),
     ...(precificacaoLiberada ? [['content', 'Precificação e Lucro', 'Preço, margem e descontos', 'precificacao']] : []),
   ]

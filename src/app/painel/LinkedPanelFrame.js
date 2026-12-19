@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { DESAFIO_ESTOQUE_SLUG } from '@/lib/protocolRoutes'
 import { MobilePanelDrawer, MobilePanelHeader, MobilePanelNavigation, PanelDesktopSidebar, mobileAccessItems } from './MobilePanel'
 import { PanelSectionHeader } from './PanelSection'
 import { usePanelTheme } from './panel-theme'
@@ -21,7 +22,7 @@ const menu = [
   { id: 'escritorio', label: 'Meu escritório', icone: 'settings' },
 ]
 
-const atalhosDesktop = mobileAccessItems({
+const acessosDesktop = {
   trafegoLiberado: true,
   metasLiberadas: true,
   cursosLiberados: true,
@@ -30,8 +31,7 @@ const atalhosDesktop = mobileAccessItems({
   campanhasLiberadas: true,
   calendarioLiberado: true,
   mentoriaLiberada: true,
-  protocolos: [],
-})
+}
 
 export function useLinkedPanelPreview() {
   const [preview, setPreview] = useState(false)
@@ -63,10 +63,24 @@ export function useLinkedPanelPreview() {
   return preview
 }
 
-export default function LinkedPanelFrame({ preview, secao, titulo, descricao, onBack, textoVoltar, acao, modoAula = false, children }) {
+export default function LinkedPanelFrame({ preview, secao, titulo, descricao, onBack, textoVoltar, acao, modoAula = false, desafioAtual, children }) {
   const router = useRouter()
   const [drawer, setDrawer] = useState(null)
+  const [desafio, setDesafio] = useState(null)
   const { tema, preferencia, alterarTema } = usePanelTheme()
+
+  useEffect(() => {
+    if (!preview || desafioAtual) return undefined
+    const controller = new AbortController()
+    async function carregarDesafio() {
+      const { data } = await supabase.from('courses').select('id,slug,title')
+        .eq('slug', DESAFIO_ESTOQUE_SLUG).eq('protocol_enabled', true).eq('is_published', true)
+        .abortSignal(controller.signal).maybeSingle()
+      if (!controller.signal.aborted) setDesafio(data)
+    }
+    void carregarDesafio()
+    return () => controller.abort()
+  }, [preview, desafioAtual])
 
   function selecionar(id) {
     if (id === 'menu' || id === 'aparencia') {
@@ -88,6 +102,9 @@ export default function LinkedPanelFrame({ preview, secao, titulo, descricao, on
   }
 
   if (!preview) return children
+
+  const protocolo = desafioAtual || desafio
+  const atalhosDesktop = mobileAccessItems({ ...acessosDesktop, protocolos: protocolo ? [protocolo] : [] })
 
   return (
     <div className={`premium-painel rotina-mobile-visual rotina-panel-linked tema-${tema}${modoAula ? ' rotina-panel-lesson' : ''}`}>

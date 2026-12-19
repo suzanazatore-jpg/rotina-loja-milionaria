@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import AppIcon from '@/app/components/AppIcon'
 import { AgentChatPanel } from '@/app/components/AgentChat'
+import { DESAFIO_ESTOQUE_SLUG, prepararVisualDoDesafio } from '@/lib/protocolRoutes'
 
 const agents = [
   {
@@ -67,15 +68,18 @@ export function mobileAccessItems({
     ...(rotinaLiberada ? [{ id: 'rotina', title: 'Minha rotina', detail: 'Tarefas de hoje', icon: 'routine' }] : []),
     ...(precificacaoLiberada ? [{ id: 'precificacao', title: 'Calculadora de lucro', detail: 'Preço, custo e margem', icon: 'lucro' }] : []),
     { id: 'conteudos', title: 'Meus conteúdos', detail: 'Materiais disponíveis', icon: 'content' },
-    { id: 'bonus', title: 'Bônus', detail: 'Materiais extras', icon: 'content' },
     ...protocolos.map(({ id, slug, title }) => ({ id: `protocolo-${id}`, title, detail: 'Seu protocolo', icon: 'routine', href: `/protocolo/${encodeURIComponent(slug)}` })),
   ]
 }
 
-function AccessControl({ item, onSelect, className, children }) {
-  if (item.href) return <Link className={className} href={item.href} prefetch={false}>{children}</Link>
+function AccessControl({ item, onSelect, className, children, ...props }) {
+  if (item.href) {
+    const desafio = item.href === `/protocolo/${DESAFIO_ESTOQUE_SLUG}`
+    return <Link className={className} href={item.href} prefetch={desafio}
+      onNavigate={desafio ? prepararVisualDoDesafio : undefined} {...props}>{children}</Link>
+  }
 
-  return <button type="button" className={className} onClick={() => onSelect(item.id)}>{children}</button>
+  return <button type="button" className={className} onClick={() => onSelect(item.id)} {...props}>{children}</button>
 }
 
 function AccessIcon({ icon }) {
@@ -94,7 +98,6 @@ function AccessTiles({ items, onSelect, totalTarefas, tarefasFeitas }) {
         </h2>
         <div className="rotina-mobile-access-controls">
           <button type="button" className="rotina-mobile-only" onClick={() => onSelect('acessos')}>Ver todos <Control name="chevron" size={14} /></button>
-          <button type="button" className="rotina-desktop-only" onClick={() => onSelect('conteudos')}>Ver todos <Control name="chevron" size={14} /></button>
         </div>
       </header>
       <ul className="rotina-mobile-action-list" aria-label="Atalhos do plano">
@@ -215,16 +218,16 @@ const minhaMarcaItem = { id: 'minha-marca', title: 'Minha marca', icon: 'content
 
 export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdmin, minhaMarca = false }) {
   const porId = new Map(atalhos.map(item => [item.id, item]))
-  const biblioteca = ['cursos', 'mentoria', 'campanhas', 'calendario', 'bonus'].map(id => porId.get(id)).filter(Boolean)
-  const todosMateriais = porId.get('conteudos')
-  if (todosMateriais) biblioteca.push({ ...todosMateriais, title: 'Todos os materiais' })
+  const biblioteca = ['cursos', 'mentoria', 'campanhas', 'calendario'].map(id => porId.get(id)).filter(Boolean)
+  const desafio = atalhos.find(item => item.href === `/protocolo/${DESAFIO_ESTOQUE_SLUG}`)
+  if (desafio) biblioteca.push({ ...desafio, title: 'Desafio de 7 dias' })
 
   const grupos = [
     { titulo: 'Gestão da loja', items: [primeiroAcesso, ...atalhosGestao.map(id => porId.get(id)).filter(Boolean)] },
     { titulo: 'Aulas e materiais', items: biblioteca, recolhivel: true },
     { titulo: 'Conta', items: [...(minhaMarca ? [minhaMarcaItem] : []), ...conta, ...(isAdmin ? [escritorio] : [])] },
   ]
-  const ativo = ['suporte', 'assistente'].includes(secao) ? 'ajuda' : secao === 'protocolo' ? 'conteudos' : secao
+  const ativo = ['suporte', 'assistente'].includes(secao) ? 'ajuda' : secao === 'desafio' ? desafio?.id : secao
 
   return (
     <aside className="rotina-desktop-sidebar">
@@ -236,9 +239,9 @@ export function PanelDesktopSidebar({ atalhos, secao, onSelect, onSignOut, isAdm
         {grupos.map(({ titulo, items, recolhivel }) => {
           if (!items.length) return null
           const lista = <ul>{items.map(item => <li key={item.id}>
-            <button type="button" title={item.title} aria-current={item.id === ativo ? 'page' : undefined} onClick={() => onSelect(item.id)}>
+            <AccessControl item={item} onSelect={onSelect} title={item.title} aria-current={item.id === ativo ? 'page' : undefined}>
               <AccessIcon icon={item.icon} /><span>{item.title}</span>
-            </button>
+            </AccessControl>
           </li>)}</ul>
 
           return <div className="rotina-desktop-nav-group" key={titulo}>

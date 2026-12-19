@@ -23,10 +23,16 @@ export async function GET(request) {
       if (enrollments.error) throw new Error('Não foi possível conferir seus cursos.')
       courseIds = [...new Set((enrollments.data || []).map(row => row.course_id))]
     }
-    const id = new URL(request.url).searchParams.get('id')
+    const params = new URL(request.url).searchParams
+    const id = params.get('id')
+    const courseId = params.get('course_id')
+    if (courseId !== null && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(courseId)) {
+      return reply({ error: 'Curso inválido.' }, 400)
+    }
     if (!admin && !courseIds.length) return id ? reply({ error: 'Bônus não disponível.' }, 404) : reply({ materials: [] })
     let query = db.from('materials').select('id,title,course_id,file_url,courses(title)').eq('is_bonus', true).eq('is_published', true).is('lesson_id', null).order('sort_order')
     if (!admin) query = query.in('course_id', courseIds)
+    if (courseId) query = query.eq('course_id', courseId)
     if (id) query = query.eq('id', id)
     const result = await query
     if (result.error) throw new Error('Não foi possível carregar os bônus.')
