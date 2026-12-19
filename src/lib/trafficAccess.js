@@ -1,5 +1,5 @@
 export const TRAFFIC_OFFER_IDS = ['1773344369', '1715729806']
-const blocked = legacy => ['reembolsado', 'cancelado', 'blocked', 'inactive', 'expired', 'vencido', 'inadimplente'].includes(String(legacy?.status_assinatura || '').toLowerCase())
+const blocked = legacy => ['reembolsado', 'reembolsada', 'refunded', 'cancelado', 'cancelada', 'canceled', 'cancelled', 'blocked', 'inactive', 'inativo', 'inativa', 'expired', 'vencido', 'vencida', 'inadimplente', 'atrasado', 'past_due', 'unpaid'].includes(String(legacy?.status_assinatura || '').toLowerCase())
 const dateInBrazil = timestamp => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(timestamp)
 const trafficPlan = plan => TRAFFIC_OFFER_IDS.includes(String(plan.offer_id))
 export function trafficAccessAllowed({ profile, legacy, plans }, now = new Date()) {
