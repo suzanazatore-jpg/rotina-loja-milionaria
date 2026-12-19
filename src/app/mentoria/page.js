@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import LinkedPanelFrame, { useLinkedPanelPreview } from '@/app/painel/LinkedPanelFrame'
+import LinkedPanelFrame from '@/app/painel/LinkedPanelFrame'
 import { painelCores, useLegacyPanelTheme } from '@/app/painel/panel-theme'
 import { registerContentAccess } from '@/lib/contentAccess'
+import MentoriasAbrindo from './loading'
 
 const OURO = '#D4AF37'
 const GRADIENTE = 'linear-gradient(135deg, #D4AF37, #F5D76E)'
@@ -27,7 +28,7 @@ function urlVideo(url) {
 
 export default function Mentoria() {
   const router = useRouter()
-  const preview = useLinkedPanelPreview()
+  const [preview, setPreview] = useState(false)
   const [aulas, setAulas] = useState([])
   const [programas, setProgramas] = useState([])
   const [cursosMentoria, setCursosMentoria] = useState([])
@@ -53,35 +54,59 @@ export default function Mentoria() {
   const abaStyleTema = ativa => ({ background: 'transparent', color: ativa ? ouroTema : cores.tx3, border: 0, borderBottom: ativa ? `2px solid ${ouroTema}` : '2px solid transparent', padding: '0 0 10px', fontWeight: 800, cursor: 'pointer' })
 
   useEffect(() => {
+    const controller = new AbortController()
+
     async function carregar() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.replace('/login'); return }
-      setUsuarioId(user.id)
-      const { data: { session } } = await supabase.auth.getSession()
-      const resposta = await fetch('/api/mentoria', { headers: { Authorization: `Bearer ${session?.access_token || ''}` } })
-      const dados = await resposta.json()
-      if (resposta.status === 403) { setErro('As Aulas da Mentoria não estão incluídas no seu plano.'); setCarregando(false); return }
-      if (!resposta.ok) { setErro(dados.error || 'Não foi possível carregar as aulas da Mentoria.'); setCarregando(false); return }
-      const lista = dados.aulas || []
-      const liberados = dados.programas || []
-      const aulaNaUrl = new URLSearchParams(window.location.search).get('aula')
-      const programaNaUrl = new URLSearchParams(window.location.search).get('programa')
-      setAulas(lista)
-      setMateriais(dados.materiais || [])
-      setProgramas(liberados)
-      setCursosMentoria(dados.cursos || [])
-      setPrograma(programaNaUrl && liberados.includes(programaNaUrl) ? programaNaUrl : aulaNaUrl ? (lista.find(a => String(a.id) === String(aulaNaUrl))?.mentorship_type || null) : null)
-      setAulaId(atual => {
-        const selecionada = atual || aulaNaUrl
-        return selecionada && lista.some(aula => String(aula.id) === String(selecionada)) ? selecionada : lista[0]?.id || null
-      })
+      let indoParaLogin = false
       try {
-        const salvas = JSON.parse(window.localStorage.getItem(`mentoria-concluidas-${user.id}`) || '[]')
-        setConcluidas(new Set(salvas.map(String)))
-      } catch (_) {}
-      setCarregando(false)
+        const { data: { session } } = await supabase.auth.getSession()
+        if (controller.signal.aborted) return
+        if (!session?.access_token) {
+          indoParaLogin = true
+          router.replace('/login')
+          return
+        }
+        const resposta = await fetch('/api/mentoria', {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          signal: controller.signal,
+        })
+        if (resposta.status === 401) {
+          indoParaLogin = true
+          if (!controller.signal.aborted) router.replace('/login')
+          return
+        }
+        const dados = await resposta.json()
+        if (controller.signal.aborted) return
+        if (resposta.status === 403) { setErro('As Aulas da Mentoria não estão incluídas no seu plano.'); return }
+        if (!resposta.ok) { setErro(dados.error || 'Não foi possível carregar as aulas da Mentoria.'); return }
+        const lista = dados.aulas || []
+        const liberados = dados.programas || []
+        const parametros = new URLSearchParams(window.location.search)
+        const aulaNaUrl = parametros.get('aula')
+        const programaNaUrl = parametros.get('programa')
+        setUsuarioId(dados.usuario_id)
+        setPreview(dados.mobile_visual_preview === true)
+        setAulas(lista)
+        setMateriais(dados.materiais || [])
+        setProgramas(liberados)
+        setCursosMentoria(dados.cursos || [])
+        setPrograma(programaNaUrl && liberados.includes(programaNaUrl) ? programaNaUrl : aulaNaUrl ? (lista.find(a => String(a.id) === String(aulaNaUrl))?.mentorship_type || null) : null)
+        setAulaId(atual => {
+          const selecionada = atual || aulaNaUrl
+          return selecionada && lista.some(aula => String(aula.id) === String(selecionada)) ? selecionada : lista[0]?.id || null
+        })
+        try {
+          const salvas = JSON.parse(window.localStorage.getItem(`mentoria-concluidas-${dados.usuario_id}`) || '[]')
+          setConcluidas(new Set(salvas.map(String)))
+        } catch (_) {}
+      } catch {
+        if (!controller.signal.aborted) setErro('Não foi possível carregar as aulas da Mentoria.')
+      } finally {
+        if (!controller.signal.aborted && !indoParaLogin) setCarregando(false)
+      }
     }
-    carregar()
+    void carregar()
+    return () => controller.abort()
   }, [router])
 
   const aulasPrograma = useMemo(() => aulas.filter(aula => (aula.mentorship_type || 'evs') === programa), [aulas, programa])
@@ -153,7 +178,7 @@ export default function Mentoria() {
     })
   }
 
-  if (carregando) return <Estado texto="Carregando Mentoria..." />
+  if (carregando) return <MentoriasAbrindo />
   if (erro) return <Estado texto={erro} botao={() => router.push('/painel?secao=conteudos')} />
 
   function voltarMentorias() {

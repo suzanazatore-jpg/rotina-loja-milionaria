@@ -384,6 +384,7 @@ export default function Painel() {
     if (carregando) return undefined
 
     const preload = () => {
+      if (mentoriaLiberada) router.prefetch('/mentoria')
       void Promise.allSettled([
         import('./CursosArea'),
         import('./SalesCenter'),
@@ -400,7 +401,7 @@ export default function Painel() {
 
     const timer = window.setTimeout(preload, 600)
     return () => window.clearTimeout(timer)
-  }, [carregando])
+  }, [carregando, mentoriaLiberada, router])
 
   useEffect(() => {
     if (carregando || !usuario?.id) return
