@@ -21,6 +21,8 @@ function iniciais(nome, email) {
 
 function formatarData(iso) {
   if (!iso) return '—'
+  // SQL DATE is a civil date, not a UTC instant. Do not subtract a day in Brazil.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return String(iso).split('-').reverse().join('/')
   try {
     return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza' }).format(new Date(iso))
   } catch {
@@ -66,10 +68,14 @@ function lerCsv(conteudo) {
   }).filter(item => item.nome || item.email)
 }
 
+function fimDoVencimento(iso) {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(iso)) ? `${iso}T23:59:59.999-03:00` : iso).getTime()
+}
+
 // "Desativada" = acesso com data no passado (mesmo mecanismo que o botão de desativar usa).
 function estaDesativada(aluna) {
   if (!aluna.acesso_expira_em) return false
-  return new Date(aluna.acesso_expira_em) < new Date()
+  return fimDoVencimento(aluna.acesso_expira_em) < Date.now()
 }
 
 // Regra de status exibida: ativa a menos que o acesso tenha vencido
@@ -97,13 +103,13 @@ function situacaoFinanceira(aluna) {
 function vencimentoInfo(aluna) {
   const agora = Date.now()
   if (aluna.acesso_expira_em) {
-    const t = new Date(aluna.acesso_expira_em).getTime()
+    const t = fimDoVencimento(aluna.acesso_expira_em)
     if (t < agora) return { label: 'venceu em', data: formatarData(aluna.acesso_expira_em), tom: 'exp' }
     const trintaDias = 30 * 24 * 60 * 60 * 1000
     return { label: 'acesso até', data: formatarData(aluna.acesso_expira_em), tom: t - agora <= trintaDias ? 'warn' : '' }
   }
   if (aluna.proxima_cobranca_em) {
-    const t = new Date(aluna.proxima_cobranca_em).getTime()
+    const t = fimDoVencimento(aluna.proxima_cobranca_em)
     return { label: t < agora ? 'renovar em' : 'renova em', data: formatarData(aluna.proxima_cobranca_em), tom: t < agora ? 'warn' : '' }
   }
   return { label: '—', data: '', tom: '' }
