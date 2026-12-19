@@ -3,6 +3,7 @@ import { PaymentError, normalizeCustomer, cardReference, orderPayload, confirmed
 
 import { loadOrderBumps, buildCheckoutCart, normalizeBumpSelection } from './checkoutCart.js'
 import { isReservationProduct } from './checkoutProductPolicy.js'
+import { recordTrafficCycleShadow } from './checkoutTrafficSubscriptionCycle.mjs'
 
 async function result(query) {
   const { data, error } = await query
@@ -139,5 +140,10 @@ export async function reconcileSubscriptionCharge(db, charge) {
   }
   await result(db.from('orders').update(update).eq('id', order.id))
   await result(db.from('subscriptions').update({ status: remote.status === 'canceled' ? 'canceled' : state === 'failed' ? 'past_due' : 'active', current_period_end: remote.current_cycle?.end_at || null, canceled_at: remote.canceled_at || null }).eq('id', subscription.id))
+  // Read-only homologation, explicitly disabled until the first verified native invoice.
+  if (process.env.TRAFFIC_SUBSCRIPTION_CYCLE_SHADOW_ENABLED === 'true' && state === 'paid') {
+    try { await recordTrafficCycleShadow(db, charge.id, subscriptionId, {gateway:pagarme,enabled:true}) }
+    catch { console.warn('traffic_invoice_shadow_unavailable') }
+  }
   return { order_id: order.id, ...update }
 }
