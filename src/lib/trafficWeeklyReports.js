@@ -65,7 +65,11 @@ export async function runTrafficWeekly(now=new Date(),{notify=true,collectMissin
   prepared.push({...report, client_id:account.id, account_name:account.name})
  }
  if(notify)for(const group of groupWeeklyReports(prepared,links)){
-   if(!await loadTrafficAccess(db,group.user_id)){skipped++;continue}
+   try {
+    if(!await loadTrafficAccess(db,group.user_id,{requireCurrentTrafficPeriod:true,now})){skipped++;continue}
+   } catch {
+    skipped++;pending.push({user_id:group.user_id,reason:'Não foi possível confirmar a vigência do plano de tráfego.'});continue
+   }
    const profile=await checked(await db.from('profiles').select('id,name,email,phone').eq('id',group.user_id).single())
    const legacy=await checked(await db.from('perfis').select('whatsapp').eq('id',group.user_id).maybeSingle())
    const recipient={...profile,phone:profile.phone||legacy?.whatsapp}
